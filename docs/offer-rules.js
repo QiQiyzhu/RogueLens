@@ -24,7 +24,12 @@ function grantLife(Field,current,name){
   if(name==='王命凡形')v.current=v.max=1;
   else if(name==='国王的铠甲')v.current=null;
   else{
-    if(g.maxLife&&v.max!=null)v.max+=g.maxLife;
+    // In rogue_4 the cap increase itself grants the same amount of
+    // current life. Any separate healing reward then uses the new cap.
+    if(g.maxLife){
+      if(v.max!=null)v.max+=g.maxLife;
+      if(v.current!=null)v.current+=g.maxLife;
+    }
     if(g.life&&v.current!=null)v.current=v.max==null?null:Math.min(v.max,v.current+g.life);
   }
   return Field.life(v);
@@ -169,6 +174,7 @@ function create({Engine,Field,Ops,db,book,rules}){
       if(!swap&&lifeGain(name)){
         if(projected){
           notes.push('立刻开战按 '+describeLife(after.field.life)+' 试算');
+          if(gift.maxLife)notes.push('上限和当前生命各加 '+gift.maxLife+(gift.life?'，再回复 '+gift.life+' 点，最多回到上限':''));
           if(name==='国王的铠甲')notes.push('转换后剩余目标生命需在游戏内核实');
         }else notes.push('未推算获取后的生命或护盾变化');
       }

@@ -85,7 +85,7 @@ test('获取后的生命变化必须显式选择立即开战，之前拿到的�
   const alt={current:2,max:3,shield:'no'};
   assert.deepEqual(O.grantLife(F,alt,'王命凡形'),full);
   assert.deepEqual(O.grantLife(F,alt,'国王的铠甲'),{current:null,max:3,shield:'yes'});
-  assert.deepEqual(O.grantLife(F,alt,'特殊抑制器'),{current:4,max:5,shield:'no'});
+  assert.deepEqual(O.grantLife(F,alt,'特殊抑制器'),{current:5,max:5,shield:'no'});
   assert.deepEqual(O.grantLife(F,alt,'阿卡胡拉饭碗'),{current:3,max:3,shield:'yes'});
   const names=['湖中神盾','长生者之证'];
   const opts={relics:['魔王的祭器']};
@@ -94,10 +94,32 @@ test('获取后的生命变化必须显式选择立即开战，之前拿到的�
   assert.equal(fixed.lines[0].after.units[0].field.hpPct,.8);
   assert.equal(fixed.lines[1].after.units[0].field.hpPct,.8);
   assert.equal(now.lines[0].after.units[0].field.hpPct,1.4);
-  assert.equal(now.lines[1].after.units[0].field.hpPct,undefined);
+  assert.equal(now.lines[1].after.units[0].field.hpPct,.8);
   assert.deepEqual(O.advise(now,'hp').indices,[0]);
   assert.equal(O.between(now,'hp'),null);
 });
+
+test('萨卡兹主题提升生命上限时，当前值先获得等量生命，再结算单独的治疗',()=>{
+  for(const [name,amount] of [['热水壶',1],['特殊抑制器',2],['石像鬼塑像',3],['血魔的寝床',4],['长生者之证',6]]){
+    assert.deepEqual(O.grantLife(F,full,name),{current:1+amount,max:1+amount,shield:'yes'});
+    const v=O.grantLife(F,{current:1,max:6},name);
+    assert.equal(v.current,1+amount+(name==='特殊抑制器'?2:0));
+    assert.equal(v.max,6+amount);
+  }
+  assert.deepEqual(O.grantLife(F,{current:1},'长生者之证'),{current:7,max:null,shield:''});
+  assert.deepEqual(O.grantLife(F,{max:9},'长生者之证'),{current:null,max:15,shield:''});
+  const names=['长生者之证','老蒲扇'];
+  const r=compare(full,{},names,{immediate:true});
+  assert.equal(r.lines[0].after.field.life.current,7);
+  assert.equal(r.lines[0].after.field.life.max,7);
+  assert.ok(r.lines[0].after.report.active.includes('魔王的祭器（三件套）'));
+  assert.ok(r.lines[0].after.report.off.includes('国王的新枪'));
+  assert.equal(r.lines[0].after.units[0].v.hp,r.lines[1].after.units[0].v.hp);
+  assert.equal(r.lines[0].after.units[0].v.speed,r.lines[1].after.units[0].v.speed-50);
+  const swap=model.compare({...state,relics:[...relics,'长生者之证']},'exchange',['长生者之证'],{life:full,immediate:true});
+  assert.deepEqual(swap.lines[0].after.field.life,full);
+});
+
 test('每 2 秒加技力，混乱只影响自然回复，技能结束后保留首个部署刻度',()=>{
   assert.equal(C.recharge(6,1,2),4);
   assert.equal(C.recharge(5,.8,2),4);
