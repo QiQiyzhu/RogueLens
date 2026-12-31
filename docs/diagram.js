@@ -17,7 +17,8 @@ function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[
     for(let i=region.min;i<region.max;i++){
       const ch=board.grid[j][i],pos=[i,j],key=T.tileKey(pos),type=T.surface(ch);
       if(ch==='#')continue;
-      const c=x(i),r=y(j),name=S.coord(pos),title=name+' · '+T.legend[ch]+(blocked.has(key)?' · 已占用':'');
+      const exposed=!mini&&scene.danger?.has(key);
+      const c=x(i),r=y(j),name=S.coord(pos),title=name+' · '+T.legend[ch]+(blocked.has(key)?' · 已占用':'')+(exposed?' · 莲座经过':'');
       const isRange=layer==='skill'?place?.active.has(key):layer==='idle'?place?.idle.has(key):false;
       const cls=[type||'road',ch==='G'?'dest':'',ch==='S'||ch==='A'?'src':'',ch==='U'||ch==='I'?'gate':'',
         path.has(key)?'cross':'',isRange?'cover':'',keys.has(key)?'chosen':''].join(' ');
@@ -26,6 +27,7 @@ function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[
         ${type==='ground'&&!glyph[ch]?'<circle cy="0" r="1.4" fill="#a3b7c3" opacity=".35"/>':''}</g>`);
       if(blocked.has(key))notes.push(`<path d="M${c-7},${r-7}l14,14m-14,0l14,-14" stroke="#e2ac84" opacity=".87" stroke-width="2.8"/>`);
       else if(glyph[ch])notes.push(label(c,r,glyph[ch],'stamp '+(ch==='G'?'blue':'SA'.includes(ch)?'coral':'')));
+      if(exposed)badges.push(`<path class="seatAlert" d="M${c-15} ${r-15}h10l-10 10Z" fill="#f8a1dc"/>`);
       if(key===selected)badges.push(`<rect x="${c-18}" y="${r-18}" width="36" height="36" rx="4" fill="none" stroke="#fff" stroke-width="2"/>`);
       if(occupied.has(key)){
         const order=occupied.get(key),m=moves[order];

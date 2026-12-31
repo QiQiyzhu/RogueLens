@@ -6,11 +6,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>岔路 RogueLens · 萨卡兹的无终奇语 关前决策助手</title>
 <meta name="description" content="按你的难度、队伍和藏品比较关卡，查看紧急变化、开局出怪与过往战绩。无需登录，数据留在本机。">
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="reader.css"><link rel="stylesheet" href="routes.css">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="reader.css"><link rel="stylesheet" href="routes.css"><link rel="stylesheet" href="voyage.css">
 </head><body>
 <header>
 <div class="brand"><img src="mark.svg" alt="" width="33" height="33"><strong>岔路</strong><b>RogueLens</b></div>
-<nav><button data-screen="play" class="active">作战台</button><button data-screen="log">复盘<span id="nlog"></span></button><button data-screen="about">说明</button></nav>
+<nav><button data-screen="play" class="active">作战台</button><button data-screen="voyage">整局</button><button data-screen="log">复盘<span id="nlog"></span></button><button data-screen="about">说明</button></nav>
 <div id="platform"></div>
 </header>
 <div id="capture" hidden></div>
@@ -24,6 +24,7 @@
 </aside>
 <div id="focus">
 <div class="mobile row"><button data-action="find">更换关卡</button><button data-action="team">队伍与藏品</button></div>
+<section id="tripHint" hidden></section>
 <article id="brief"></article>
 <section id="comparison" hidden></section>
 <section id="routes"></section>
@@ -38,6 +39,7 @@
 <section id="record"></section>
 </aside>
 </main>
+<main id="voyage" hidden></main>
 <main id="log" hidden></main><main id="about" hidden></main>
 <dialog id="modal"><div class="dialogTop"><h2 id="modalTitle"></h2><button data-action="close" aria-label="关闭">×</button></div><div id="modalBody"></div></dialog>
 <dialog id="atlasDialog" aria-labelledby="atlasTitle">
@@ -91,6 +93,7 @@
   </div>
   <input id="pictureFile" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
 </dialog>
+<input id="trip-file" type="file" accept="application/json,.json" hidden>
 <input id="importer" type="file" accept="application/json,.json" hidden>
 <div id="toast" role="status" hidden></div>
 <script src="facts.js"></script><script src="atlas.js"></script><script src="schedule.js"></script><script src="engine.js"></script><script src="transit.js"></script><script src="profiles.js"></script><script src="operators.js"></script><script src="crew.js"></script>
@@ -99,5 +102,6 @@
 <script src="unit-effects.js"></script><script src="field.js"></script><script src="lineup.js"></script>
 <script src="tempo.js"></script><script src="combat.js"></script><script src="planner.js"></script>
 <script src="pressure.js"></script><script src="diagram.js"></script><script src="routes.js"></script>
+<script src="voyage.js"></script><script src="voyage-ui.js"></script>
 <script src="app.js"></script>
 </body></html>

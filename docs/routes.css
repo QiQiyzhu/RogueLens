@@ -5,6 +5,7 @@ button.laneLaunch{background:#12171a;border:1px solid #343d43;padding:7px 9px;di
 button.laneLaunch:hover{background:#151b1f;border-color:var(--accent)}
 .laneMap{display:block;width:100%;max-height:min(51vh,535px);font:600 14px var(--mono);user-select:none}
 .laneMap.smallMap{max-height:152px}
+.busWarning{color:#f8a1dc;display:block;margin-top:6px}
 .laneMap .cell rect{stroke:#3b464d;fill:#252e34;stroke-width:1}
 .laneMap .cell.ground rect{fill:#334047;stroke:#49555c}
 .laneMap .cell.high rect{fill:#525d68;stroke:#83909c}
@@ -68,6 +69,7 @@ button.laneLaunch:hover{background:#151b1f;border-color:var(--accent)}
 .laneLegend{gap:8px 14px;font-size:12px;color:var(--muted);margin:0 0 13px}
 .laneLegend span:before{content:"";display:inline-block;width:9px;height:9px;background:var(--chip);border:1px solid #ffffff40;border-radius:2px;margin-right:5px}
 .laneLegend .red{--chip:#dc726a}.laneLegend .blue{--chip:#78bff7}.laneLegend .grey{--chip:#77828e}.laneLegend .low{--chip:#334047}
+.laneLegend .lotus:before{--chip:#f8a1dc;clip-path:polygon(0 0,100% 0,0 100%);border-radius:0}
 .laneLegend .tan{--chip:#e2ac84}.laneLegend .mint{--chip:#4adcb1}
 .laneReadout{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin:11px 0}
 .laneReadout div{padding:9px 11px;border-radius:8px;background:#12171a}

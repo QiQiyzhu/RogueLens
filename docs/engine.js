@@ -160,7 +160,8 @@ function roster(ctx,clock){
     const row=unitStats(ctx,index,ref),found=actual.get(index);
     if(found){
       row.count=String(found.count);
-      row.minor=found.conditional||row.lifeCost===0;
+      row.transport=row.name==='托生莲座'&&!!board?.karma;
+      row.minor=found.conditional||row.lifeCost===0&&!row.transport;
     }
     added.add(index);
     out.push(row);

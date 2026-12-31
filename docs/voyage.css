@@ -1,0 +1,90 @@
+#voyage{width:min(1100px,100%);margin:28px auto 60px;padding:0 20px;line-height:1.6}
+#voyage h1{font-size:26px;line-height:1.4;margin:3px 0}
+#voyage small{font-size:12px;color:var(--muted)}
+.tripTitle,.tripArchive>.between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tripTitle{margin-bottom:20px}
+.tripTitle .row{gap:5px}
+.tripGrid{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(290px,1fr);align-items:start;gap:16px}
+.tripGrid>*{min-width:0}
+.tripSide{display:grid;gap:16px}
+.tripMini{display:none}
+.tripHistory{grid-column:1/3}
+#voyage section>p,#voyage section>.row,.tripOpen,.tripChecks{margin-top:12px}
+#voyage .tripSteps .tripNext{font-weight:600;color:var(--accent);font-size:20px;margin:6px 0 13px}
+.tripSteps ol{list-style:none;margin:0;padding:0 0 5px}
+.tripSteps li{display:grid;grid-template-columns:30px 1fr;position:relative;padding:12px 0;gap:12px}
+.tripSteps li:not(:last-child)::before{position:absolute;content:'';top:41px;left:14px;bottom:-11px;background:#454f59;width:1px}
+.tripSteps .between button{font-size:13px;color:var(--accent);padding:0 0 0 5px;white-space:nowrap}
+.tripSteps li p,.tripState>p:not(.tiny){color:#c4ccd2;font-size:13px}
+.tripSteps h3{margin:2px 0 5px;font-size:16px}
+.tripDot{background:#242a30;border:1px solid #48535c;border-radius:50%;width:29px;height:29px;display:grid;place-items:center;color:var(--muted);font:13px var(--mono)}
+.cleared .tripDot{background:#203d35;border-color:#336b59;color:var(--mint)}
+.pending .tripDot{background:var(--accent);color:#211912;font-weight:700;border-color:var(--accent)}
+.cleared h3{color:var(--mint)}
+.tripWarn{background:#392523;color:#ffb4a6;border-left:3px solid var(--red);padding:8px 11px;border-radius:3px;font-size:13px}
+.tripOpen{display:grid;grid-template-columns:1.2fr 1fr;gap:7px}
+.tripOpen button{padding:9px 5px}
+.tripChecks,.tripAttach{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
+.tripAttach{margin:10px 0 13px;flex-direction:column;align-items:start}
+.tripChecks input,.tripAttach input{margin:0 6px 0 0;vertical-align:-1px}
+.tripState h3{margin-top:20px}
+.tripState .row{gap:6px}
+.tripState .tripItem{font-size:13px;padding:5px 9px}
+.tripState .wide{margin-top:15px}
+#voyage .tripStat{margin-top:16px}
+.tripStat strong{font:600 16px var(--mono)}
+#voyage .tripStat small{margin-left:10px;font-weight:400;font-family:var(--mono)}
+.tripStat p+p{margin-top:4px}
+.tripScale{height:5px;background:#313a41;margin:8px 0;border-radius:3px;position:relative}
+.tripScale::after{content:'';position:absolute;top:-2px;bottom:-2px;left:50%;width:1px;background:var(--gold)}
+.tripScale i{display:block;height:100%;background:var(--mint);border-radius:3px}
+.tripNumbers details,.tripArchive details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+#voyage summary{cursor:pointer;font-size:13px}
+#voyage details p{margin-top:7px}
+.tripArchive{margin-top:16px}
+.tripArchive>.bare{margin-top:14px}
+.tripEvents{padding:0;margin:0;list-style:none}
+.tripEvents li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:13px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.tripEvents li:first-child{margin-top:8px}
+.tripEvents time{font:12px var(--mono);color:var(--muted)}
+.tripEvents small{display:block}
+#tripHint{padding:9px 15px;border-color:#665042}
+#tripHint button{font-size:13px;color:var(--accent)}
+#tripHint p{font-weight:600}
+#trip-check{color:var(--accent);min-height:24px;margin:7px 0}
+@media(max-width:850px){
+  #voyage{max-width:660px;padding:0 14px;margin-top:18px}
+  .tripGrid{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+  .tripSide{display:contents}
+  .tripState{order:-1}
+  .tripMini{display:block;margin:0 0 12px;font-weight:600}
+  .tripMini:not(.danger){color:var(--accent)}
+  .tripHistory{order:1}
+  .tripNumbers{order:2}
+  .tripTitle{margin-bottom:14px}
+}
+@media(max-width:540px){
+  header{gap:9px;padding-inline:9px}
+  nav{gap:5px}
+  nav button{padding-inline:3px}
+  #platform a.repo{display:none}
+  #voyage h1{font-size:22px}
+  #voyage .row{gap:5px}
+  #voyage .row button{padding:6px 9px;font-size:13px}
+  .tripSteps li{gap:8px}
+  #voyage .tripSteps .tripNext{font-size:18px}
+  #voyage .tripSteps h3{font-size:15px}
+}
+@media(max-width:460px){
+  .brand strong,#platform a{display:none}
+  #platform{white-space:nowrap}
+  nav button{font-size:13px}
+  #nlog{display:none}
+}
+@media(max-width:355px){
+  header{gap:6px;padding-inline:6px}
+  nav{gap:1px}
+  #platform button{padding-inline:4px}
+  .tripChecks{gap:5px}
+  #voyage .tripSteps .row>span{width:100%}
+}

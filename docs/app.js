@@ -11,7 +11,7 @@ const link=(url,t,cls='')=>`<a class="${cls}" href="${esc(url)}" target="_blank"
 const opts=(values,current,label=x=>x)=>values.map(v=>`<option ${String(v)===String(current)?'selected':''} value="${esc(v)}">${esc(label(v))}</option>`).join('');
 const range=n=>Array.from({length:n},(_,i)=>i);
 const STAGE=new Map(D.stages.map(x=>[x.name,x])), CARD=new Map(D.cards.map(x=>[x.name,x])), RELIC=new Map(D.relics.map(x=>[x.name,x]));
-const REASONS=['费用不够','早期漏怪','漏飞行单位','主力倒下','输出不足','技能时机','部署顺序','机制没处理','其他'];
+const REASONS=window.RLVoyage.REASONS;
 const load=(k,f)=>{try{return JSON.parse(localStorage.getItem('rl2:'+k))??f;}catch{return f;}};
 function save(k,v){try{localStorage.setItem('rl2:'+k,JSON.stringify(v));return true;}catch{toast('本机存储不可用，请在关闭前导出备份');return false;}}
 const baseState=()=>({name:'坏邻居',d:15,depth:0,hard:false,roles:{},block:0,cost:0,age:'',tech:false,cluster:false,confusion:false,relics:[],ore:0,other:'',otherHard:false,otherDepth:0,squad:[],field:FX.config(null,EffectData),details:{},inferred:[]});
@@ -41,9 +41,9 @@ function dialog(title,body,focus){
 const closeModal=()=>$('modal').close();
 function changeScreen(next){
   screen=next;
-  for(const k of ['play','log','about'])$(k).hidden=next!==k;
+  for(const k of ['play','log','about','voyage'])$(k).hidden=next!==k;
   document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('active',n.dataset.screen===next));
-  if(next==='log')logView();else if(next==='about')about();else main();
+  if(next==='voyage')voyage.render();else if(next==='log')logView();else if(next==='about')about();else main();
   window.scrollTo(0,0);
 }
 const showFloor=s=>s.floor==='?'?'特殊节点':'第 '+s.floor+' 层';
@@ -100,6 +100,13 @@ function routeUrl(){
 function readRoute(){
   if(bridge || !location.hash || location.hash.length>800)return;
   const p=new URLSearchParams(location.hash.slice(1)), s=STAGE.get(p.get('stage'));
+
+  const target=p.get('goal');
+  if(Object.hasOwn(window.RLVoyage.TARGETS,target)&&!s){
+    closeModal();voyage.preview(target);changeScreen('voyage');
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    return;
+  }
   if(!s)return;
   const other=STAGE.get(p.get('vs'));
   const depth=(s,k)=>s&&(s.floor==='?'||s.floor.includes('/'))&&/^[1-7]$/.test(p.get(k))?Number(p.get(k)):0;
@@ -266,7 +273,7 @@ function sandbox(){
 }
 
 function intel(a){
-  const rows=(minor)=>a.enemies.map((e,i)=>e.minor!==minor?'':`<tr><td>${b('sim',esc(e.name),'',i)}<small>${[a.fx.age==='魔王'&&e.sarkaz?'萨':'',e.flying?'空中':e.airPhase?'可升空':'',e.minBlock>1?'挡'+e.minBlock:'',e.unblockable?'不受阻挡':'',e.rank==='普通'?'':e.rank].filter(Boolean).join(' ')}</small></td><td>${num(e.health)}</td><td>${num(e.power)}</td><td>${num(e.armor)}</td><td>${e.resistance??'—'}</td></tr>`).join('');
+  const rows=(minor)=>a.enemies.map((e,i)=>e.minor!==minor?'':`<tr><td>${b('sim',esc(e.name),'',i)}<small>${[a.fx.age==='魔王'&&e.sarkaz?'萨':'',e.flying?'空中':e.airPhase?'可升空':'',e.transport?'带走干员':'',e.minBlock>1?'挡'+e.minBlock:'',e.unblockable?'不受阻挡':'',e.rank==='普通'?'':e.rank].filter(Boolean).join(' ')}</small></td><td>${num(e.health)}</td><td>${num(e.power)}</td><td>${num(e.armor)}</td><td>${e.resistance??'—'}</td></tr>`).join('');
   const table=v=>`<div class="table"><table><thead><tr><th>敌人</th><th>生命</th><th>攻击</th><th>防御</th><th>法抗</th></tr></thead><tbody>${v}</tbody></table></div>`;
   const min=rows(true),core=rows(false);
   $('intel').innerHTML=`<div class="between"><h2>敌人面板估算</h2>${b('sim','单体试算 ↗','bare',Math.max(0,a.enemies.findIndex(x=>!x.minor)))}</div>
@@ -333,7 +340,7 @@ function runSettings(){
   $('modalBody').oninput();
 }
 function team(a){
-  $('team').innerHTML=`<div class="between"><h2>本局配置</h2>${b('reset','新一局','bare')}</div>
+  $('team').innerHTML=`<div class="between"><h2>本局配置</h2>${voyage.ongoing()?b('tripOpen','整局进度','bare'):b('reset','新一局','bare')}</div>
     <label class="pair">直面魂灵<select id="difficulty">${opts(range(19).reverse(),state.d,n=>'N'+n)}</select></label>
     ${a.s.floor.includes('/')||a.s.floor==='?'?depthField(a.s,state.depth):''}
     <label class="pair">起手干员费用<input id="cost" title="不含藏品额外费用，留空表示未知" type="number" min="0" max="99" value="${state.cost||''}" placeholder="未知"></label>
@@ -390,6 +397,18 @@ function toggleRelic(name){
   state.relics=state.relics.filter(x=>family(x)!==family(name));if(!rm)state.relics.push(name);
   main();
 }
+
+const voyage=window.LensVoyageUI({$,esc,opts,link,dialog,closeModal,toast,stateOf:()=>state,stageMap:STAGE,show:changeScreen,inventory:toggleRelic,
+  activate({stage,pair,reset}){
+    if(stage||pair){
+      if(pair){state.other='洞天福地';state.otherHard=false;state.otherDepth=6;}
+      setStage(pair?'“外道”':stage);return;
+    }
+    if(reset)state={...baseState(),name:state.name,tech:state.tech};
+    state.d=18;main();
+  }
+});
+
 function recordPanel(a){
   const h=a.history;
   $('record').innerHTML=`<div class="between"><h2>本关记录</h2>${b('history','全部复盘 ↗','bare')}</div>
@@ -405,21 +424,23 @@ function outcome(win){
     ${win?'':`<label class="pair">主要原因<select id="reason">${opts(REASONS,'其他')}</select></label>`}
     <label style="display:block" for="note">下次要记得什么？</label>
     <textarea id="note" rows="3" maxlength="220" placeholder="可选，例如左路留一格，第二波再开技能"></textarea>
-    <p class="tiny">会一并保存当前能力、藏品、起手费用和难度，仅留在本机。</p>${b('submitRun','保存战绩','primary wide',win?'pass':'fail')}`);
+    ${voyage.attach()}<p class="tiny">会一并保存当前能力、藏品、起手费用和难度，仅留在本机。</p>${b('submitRun','保存战绩','primary wide',win?'pass':'fail')}`);
   noteKey=JSON.stringify(state);
 }
 function saveRun(win){
   if(noteKey!==JSON.stringify(state)||!$('note'))return;
   const rec={...state,...Ops.clean(Book,state.squad,state.details),roles:{...state.roles},relics:[...state.relics],depth:view.depth,when:Date.now(),win,note:$('note').value.trim(),reason:win?'':$('reason').value};
   delete rec.other;delete rec.otherHard;delete rec.otherDepth;
-  records.unshift(rec);save('log',records);closeModal();main();toast('已保存 · 可在复盘页删除或重看');
+  if(!voyage.record(rec))return;
+  records.unshift(rec);const ok=save('log',records);closeModal();main();
+  if(ok)toast('已保存 · 可在复盘页删除或重看');
 }
 function main(){
   const s=STAGE.get(state.name);
   state.relics=Array.isArray(state.relics)?[...new Set(state.relics.filter(n=>RELIC.has(n)))]:[];
   state.field=FX.battle(state.field,EffectData,state.relics);
   view=E.advise(s,CARD.get(s.name),state,D,records);
-  list();hero(view);compare(view);atlasUI.preview(view);tactics(view);wave(view);intel(view);team(view);relicView(view);recordPanel(view);
+  list();hero(view);compare(view);atlasUI.preview(view);tactics(view);wave(view);intel(view);team(view);relicView(view);recordPanel(view);voyage.banner();
   $('nlog').textContent=records.length||'';save('state',state);
 }
 function historyRow(x,i){
@@ -437,7 +458,7 @@ function logView(){
   $('log').innerHTML=`<div class="between"><h1>我的复盘</h1><div class="row">${b('import','导入 JSON')}${b('export','导出备份')}${b('csv','导出 CSV')}</div></div>
     <div class="grid3">${['记录数','通过','失利'].map((l,i)=>`<div><span class="tiny">${l}</span><b>${[h.n,h.win,h.n-h.win][i]}</b></div>`).join('')}</div>
     ${ranked.length?`<section><h2>优先复习</h2><p class="tiny">按失利次数排列，重复挑战多的关卡也可能排在前面。</p><div class="tags">${ranked.map(([name,n])=>b('stage',esc(name)+' · '+n,'',name)).join('')}</div><div class="line"></div><p>${h.failures.map(([r,n])=>esc(r)+' '+n).join('　/　')}</p></section>`:''}
-    <section><h2>对局记录</h2><p class="tiny">本机数据 · 每条代表一场战斗，网页版与桌面版需手动导入备份互通。</p>${h.n?'<label class="pair">筛选关卡<select id="historyFilter">'+opts(['全部',...new Set(records.map(r=>r.name))],'全部')+'</select></label><div id="entries"></div>':'<div class="note">打完在作战台点「通过」或「失利」，这里会保留当时的配置与笔记。</div>'}</section>`;
+    <section><div class="between"><h2>单关记录</h2>${b('tripOpen','查看整局 →','bare')}</div><p class="tiny">本机数据 · 每条代表一场战斗，网页版与桌面版需手动导入备份互通。</p>${h.n?'<label class="pair">筛选关卡<select id="historyFilter">'+opts(['全部',...new Set(records.map(r=>r.name))],'全部')+'</select></label><div id="entries"></div>':'<div class="note">打完在作战台点「通过」或「失利」，这里会保留当时的配置与笔记。</div>'}</section>`;
   if(h.n)entries();
 }
 function entries(){const f=$('historyFilter').value;$('entries').innerHTML=records.map((x,i)=>f==='全部'||x.name===f?historyRow(x,i):'').join('');}
@@ -474,6 +495,7 @@ function about(){
   <p>1. 选关、选难度，确认是否为紧急作战。网页端和 Windows 版都能导入截图核对编队与藏品。Windows 版还能读取你指定的游戏窗口。窗口最小化或显卡只输出黑画面时，可在系统截图后按 Ctrl+V。</p>
   <p>2. 点队伍能力标签，标明本局有或缺的手段。快活指快速复活或能临时处理漏怪的机动位。填起手费用时，使用不含收藏品额外费用的面板值。加入收藏品后，点击「对比另一关」。</p>
   <p>3. 查敌人面板、点击敌人名试算输出。打完点「通过」或「失利」，下次能看到相同关名、难度、层数和模式下的战绩。普通开局图下可点「出怪计时」，同步暂停或变速要手动操作。按 / 搜索，按 Esc 退出弹层。</p>
+  <p>4. N18 开局前在「整局」选目标并登记。按实际情况确认路线藏品、楼层和进节点后的构想。记战斗时关联本局，结算时选择游戏给出的结局。本机练习单独保存。整局档案和单关复盘分别导出。</p>
   <p>Windows 版只查已选窗口。连续模式约每 3.4 秒采样，未匹配时会保留上一关并提示，暂停后不再读屏。读屏默认只给候选关名，点击确认。连接窗口后可点「手动确认」切到自动切关，仅对唯一匹配生效。紧急状态请自行确认，识别到的收藏品需要逐件点选。切勿根据识别内容盲目进关。</p></section>
   <section><h2>判断边界</h2>
   <p>现有 ${D.stages.length} 关，${D.cards.length} 张按关卡编写的提示卡，支持 78 份关卡表、49 种紧急变体，开局图按当前难度和变体计算。能力清单来自关卡机制和候选敌人；「覆盖」只代表已勾选，不代表通关。敌方名单可能混有变体、随机或友方单位。请结合下方原始资料核实。</p>
@@ -638,6 +660,7 @@ document.addEventListener('click',ev=>{
     case 'checkBlock':$('block').scrollIntoView({block:'center'});$('block').focus();toast('请选择一名干员接敌时空余的阻挡数');return;
     case 'cycle':if(v==='阻挡')state.block=0;state.inferred=state.inferred.filter(x=>x!==v);state.roles[v]=state.roles[v]===1?-1:state.roles[v]===-1?0:1;break;
     case 'clearRoles':state.block=0;state.roles={};state.squad=[];state.details={};state.inferred=[];break;
+    case 'tripOpen':changeScreen('voyage');return;
     case 'reset':dialog('开始新一局？','<p>清空本局队伍、收藏品和对比项。保留已选难度、关卡、重构部署位及全部战绩。</p>'+b('confirmReset','开始新一局','primary wide'));return;
     case 'confirmReset':state={...baseState(),d:state.d,name:state.name,tech:state.tech};closeModal();break;
     case 'relics':relicPicker();return;
@@ -662,8 +685,12 @@ document.addEventListener('click',ev=>{
     case 'native':if(bridge){if(['off','choose','load','paste'].includes(v)){savedNotice='';$('notice').hidden=true;}if(['off','choose'].includes(v))autoSwitch=false;bridge.postMessage(v);}return;
     case 'delete':dialog('删除这条本地记录？','<p>'+esc(records[+v].name)+'　'+esc(new Date(records[+v].when).toLocaleString())+'</p>'+b('confirmDelete','删除这条记录','primary wide',v));return;
     case 'confirmDelete':records.splice(+v,1);save('log',records);closeModal();logView();return;
-    case 'replay':{
+    case 'replay':case 'replaceTeam':{
       const r=records[+v];
+      if(action==='replay'&&voyage.ongoing()){
+        dialog('用复盘配置覆盖当前作战台？','<p>会替换队伍、藏品和难度。保留正在登记的整局与既有关卡记录。</p>'+b('replaceTeam','载入配置','primary wide',v));return;
+      }
+      closeModal();
       state={...baseState(),...fxLoad(r),name:r.name,d:r.d,depth:r.depth,hard:r.hard,roles:{...r.roles},relics:[...r.relics],...Ops.clean(Book,r.squad,r.details),inferred:[...(r.inferred||[])],cost:r.cost,block:r.block||0,ore:r.ore};
       floor='全';$('query').value='';changeScreen('play');toast('已载入这场战斗的配置');return;
     }

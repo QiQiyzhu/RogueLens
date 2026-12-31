@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -116,6 +116,27 @@ sealed class Lens : Form {
             }
             if(!done)throw new Exception("Route planner unavailable in packaged WebView");
             using(var stream=new FileStream(test+".plan.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            string voyageCheck=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x),click=x=>q(x).click();" +
+                "click('[data-map=close]');click('nav [data-screen=voyage]');" +
+                "click('[data-trip=start][data-value=practice]');click('[data-trip=begin]');" +
+                "click('[data-trip=item][data-value=巴别塔誓言]');click('[data-trip=item][data-value=片瓣]');" +
+                "click('[data-trip=item][data-value=阿纳萨羯磨]');" +
+                "const f=q('#trip-floor');f.value='5';f.dispatchEvent(new Event('change',{bubbles:true}));" +
+                "q('#toast').hidden=true;" +
+                "return q('.tripNext').textContent==='朝谒' && q('.tripState').innerText.includes('练习')})()");
+            if(voyageCheck!="true")throw new Exception("Itinerary test failed");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".trip.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            string riskCheck=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x),click=x=>q(x).click();" +
+                "click('[data-trip=stage][data-value=朝谒]');click('#routes [data-map=open]');" +
+                "return q('#intel').innerText.includes('托生莲座')&&document.querySelectorAll('#routeView .seatAlert').length===10})()");
+            if(riskCheck!="true")throw new Exception("Karma route unavailable");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".risk.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

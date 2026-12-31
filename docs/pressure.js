@@ -170,11 +170,50 @@ function cashier(team,bank){
     }
   };
 }
+
+// A non-damaging carrier can remove up to three deployed units. This
+// conservative scenario assumes it survives. Uncalibrated waves stay out.
+function transportCheck(rides,places){
+  if(!rides?.length)return null;
+  const moving=rides.map(r=>({
+    index:r.index,windows:r.intervals.filter(c=>!c.uncertain&&places.has(c.key)),next:0,
+    first:null,count:0
+  })).filter(r=>r.windows.length);
+  if(!moving.length)return null;
+  const pending=[];
+  return now=>{
+    for(let j=pending.length-1;j>=0;j--){
+      const {unit,ride,at,movement}=pending[j];
+      if(now+EPS<at)continue;
+      pending.splice(j,1);
+      if(ride.count>=3||unit.dead)continue;
+      if(ride.count===0)ride.first=movement;
+      ride.count++;
+      unit.dead=true;unit.end=now;unit.fallsTo='托生莲座装载';unit.carrier=ride.index;
+    }
+    for(const ride of moving){
+      if(ride.count>=3)continue;
+      for(let j=ride.next;j<ride.windows.length;j++){
+        const w=ride.windows[j],base=ride.first;
+        const start=w.start+(base==null?0:Math.max(0,w.moveFrom-base));
+        const end=w.end+(base==null?0:Math.max(0,w.moveTo-base));
+        if(now+EPS<start)break;
+        if(now>end+EPS){if(j===ride.next)ride.next++;continue;}
+        const unit=places.get(w.key);
+        if(!linked(unit)||pending.some(p=>p.unit===unit))continue;
+        const movement=Math.min(w.moveTo,w.moveFrom+Math.max(0,now+.1-start));
+        pending.push({unit,ride,at:now+.1,movement});
+      }
+    }
+  };
+}
+
 function measure(trial,request,options={}){
   const fps=Math.max(1,Math.min(30,options.fps||10)),dt=1/fps;
   const params={attack:options.attack??1,output:options.output??1,
     fires:Math.min(30,Math.max(0,options.fires||0)),brand:new Set(options.brand||[])};
   const team=trial.moves.map(ally),places=new Map(team.map(p=>[p.m.key,p]));
+  const carry=transportCheck(request.rides,places);
   const list=request.rows.map(foe).sort((a,b)=>a.r.enter-b.r.enter);
   const queue=[],gaps=[],missed=[],fund=cashier(team,trial.bank);
   let idx=0;
@@ -184,6 +223,7 @@ function measure(trial,request,options={}){
     const now=step*dt;
     fund(now);
     for(const p of team)advance(p,now,dt);
+    if(carry)carry(now);
     while(idx<list.length&&list[idx].r.enter<=now+EPS)queue.push(list[idx++]);
     if(!queue.length)continue;
     for(const f of queue)locate(f,now,dt,places);
@@ -296,7 +336,7 @@ function improve(search,opts={}){
   }
   return {best,baseline,accepted,probes};
 }
-const api={measure,choose,improve,harmBudget,safer,cashier};
+const api={transportCheck,measure,choose,improve,harmBudget,safer,cashier};
 if(common)module.exports=api;
 else root.LensPressure=api;
 })(globalThis);

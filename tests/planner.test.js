@@ -21,6 +21,56 @@ const setup=(name='坏邻居',names=common,conf={},stage={})=>{
   const scene=T.assemble(view,stage);
   return {view,crew,scene,specs:crew.map(C.descriptor)};
 };
+
+test('莲座以圆形接触范围判断，斜擦、隐身等待、传送分开计算',()=>{
+  const r={segments:[{a:[0,0],b:[2,2],start:0,end:2},{a:[4,2],b:[6,2],start:5,end:7}],
+    waits:[{pos:[2,2],start:2,end:4,hidden:false},{pos:[3,2],start:4,end:5,hidden:true}]};
+  const spans=T.contacts(r,[1,1]);
+  assert.equal(spans.length,1);
+  assert.ok(Math.abs(spans[0].start-(1-.3/Math.SQRT2))<1e-6);
+  assert.equal(T.contacts(r,[1,0]).length,0);
+  assert.equal(T.contacts(r,[3,2]).length,0);
+  const waits=T.contacts(r,[2,2]);
+  assert.equal(waits.length,2);
+  assert.equal(waits[1].moveFrom,waits[1].moveTo);
+  assert.equal(waits[1].end,4);
+  const last=T.contacts(r,[5,2])[0];
+  assert.ok(Math.abs(last.moveFrom-2.7)<1e-6);
+  assert.equal(T.pickupWindow([last],6.01,10),6.01);
+  assert.equal(T.pickupWindow([last],6.31,10),null);
+  assert.equal(T.pickupWindow([{...last,uncertain:true}],0,10),null);
+});
+test('朝谒羯磨强制莲座进敌人主表，部署遇装载时不再预支回费',()=>{
+  const {scene,crew,view}=setup('朝谒','桃金娘 维什戴尔',{relics:['阿纳萨羯磨']});
+  assert.equal(view.enemies.find(e=>e.name==='托生莲座').minor,false);
+  assert.equal(scene.rides.length,2);
+  assert.equal(scene.danger.size,10);
+  assert.equal(setup('朝谒').scene.danger.size,0);
+  assert.equal(setup('授法',common,{}, {trigger:18}).scene.rides.length,0);
+  const pins=[{name:'桃金娘',key:T.tileKey([6,6]),dir:2},{name:'维什戴尔'}];
+  const plan=P.rank(scene,crew,{pins,slots:2});
+  const {best:w}=W.improve(plan,{fps:30,probes:3});
+  const [a,b]=w.team;
+  assert.equal(a.fallsTo,'托生莲座装载');
+  assert.equal(a.m.pickup,4.25);
+  assert.ok(a.end>4.34&&a.end<4.4);
+  assert.ok(!a.m.wallet.credits.length);
+  assert.ok(!b.short);
+  assert.equal(b.m.at,25);
+  assert.equal(a.skillHits,0);
+  assert.equal(w.gaps.some(g=>g.r.enemy.name==='托生莲座'),false);
+});
+test('空载到半速只延长移动，上限三人，不把已离场的算作首人',()=>{
+  const rows=[0,1,2,3,4].map((i)=>({key:i,start:i*2+(i>=2?2:0),end:i*2+(i>=2?2:0)+.6,moveFrom:i*2,moveTo:i*2+.6}));
+  const team=rows.map((s,i)=>({up:true,dead:i===0}));
+  const ride=W.transportCheck([{index:4,intervals:rows}],new Map(team.map((p,i)=>[i,p])));
+  for(let i=0;i<600;i++)ride(i/30);
+  assert.deepEqual(team.map(p=>p.carrier),[undefined,4,4,4,undefined]);
+  assert.ok(Math.abs(team[1].end-2.1)<1e-4);
+  assert.ok(Math.abs(team[2].end-8)<1e-4);
+  assert.ok(Math.abs(team[3].end-12)<1e-4);
+});
+
 test('first use facts resolve for every skill, with no phantom conditional DP',()=>{
   assert.equal(Object.keys(Z.info).length,26);
   assert.equal(Object.keys(Z.gain).length,33);

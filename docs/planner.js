@@ -22,7 +22,7 @@ function shape(scene,spec,place,dir){
   const {pos,key,type}=place,board=scene.board;
   const idle=keys(board,spec.idle.range,pos,dir);
   const active=spec.active.range===spec.idle.range?idle:keys(board,spec.active.range,pos,dir);
-  return {spec,key,pos,type,dir,idle,active};
+  return {spec,key,pos,type,dir,idle,active,danger:scene.danger?.get(key)};
 }
 function demands(scene,limit){
   const first=scene.first?.eta||30;
@@ -35,7 +35,7 @@ function demands(scene,limit){
     const weight=value*(i<2?1.8:i<5?1.3:1)/(1+Math.max(0,r.eta-first)/55);
     return {...r,twin:T.twin(scene.board)&&r.enemy.name==='特雷西斯，黑冠尊主'?scene.board:null,index:i,weight:weight*(r.eta>until ? .48:1),phys:scene.view.m.phys,arts:scene.view.m.arts};
   });
-  return {rows,until,total:rows.reduce((z,r)=>z+r.weight,0),last:Math.min(until,Math.max(0,...rows.map(r=>r.eta)))};
+  return {rows,until,rides:scene.rides,total:rows.reduce((z,r)=>z+r.weight,0),last:Math.min(until,Math.max(0,...rows.map(r=>r.eta)))};
 }
 function pass(row,loc,until){
   const {spec,key,idle,active}=loc;
@@ -91,7 +91,8 @@ function alternatives(scene,spec,request){
       if(care)for(const cell of loc.active)if(ground.has(cell)&&cell!==loc.key)heals++;
       if(!tracks.length&&!care&&!spec.grant)continue;
       const aoe=T.aoeRisk(scene,loc);
-      const pick={...loc,tracks,score:(score+.2*heals)*(aoe.length ? .72:1),heals,aoe};
+      const risk=T.pickupWindow(loc.danger,0,request.until);
+      const pick={...loc,tracks,score:(score+.2*heals)*(aoe.length ? .72:1)*(risk==null?1:.54),heals,aoe};
       slots.push(pick);
       const best=leaders.get(loc.key);
       if(!best||best.score<pick.score)leaders.set(loc.key,pick);
@@ -152,7 +153,9 @@ function survival(u,r,form){
   return rate<=0?18:Math.min(18,health/rate);
 }
 function mark(loc,wallet,prev,request,manual){
-  const {spec,tracks}=loc,u=spec.u,at=wallet.at,until=request.until;
+  const {spec,tracks}=loc,u=spec.u,at=wallet.at;
+  const pickup=T.pickupWindow(loc.danger,at,request.until);
+  const until=pickup==null?request.until:Math.min(request.until,pickup+.1);
   const start=at+Math.max(u.freeze||0,.33);
   const cast=pressAt(loc,at,prev.rem,until,manual);
   const on=cast??Infinity,off=cast==null?Infinity:on+spec.length;
@@ -166,7 +169,7 @@ function mark(loc,wallet,prev,request,manual){
     const basic=C.harm(idle,r),heavy=C.harm(form,r);
     let raw=0,work=0,boost=0,moment=Infinity,delay=0;
     for(const w of t.windows){
-      const a=Math.max(w.start,start),b=w.end;
+      const a=Math.max(w.start,start),b=Math.min(w.end,until);
       if(b<=a)continue;
       const special=overlap(a,b,on,off);
       const normal=t.windows.length&&w.one?Math.max(0,b-a-special):0;
@@ -226,7 +229,11 @@ function mark(loc,wallet,prev,request,manual){
   // quantities is a probability. The selected alternatives are replayed.
   score+=aid+benefit;
   if(loc.aoe?.length)score*=.75;
-  return {...loc,at,start,cast,off,form,grantAt,wallet,score,pressure,first,held,links,indexes,chunks,chokes};
+  if(pickup!=null){
+    score*=.45;
+    if(spec.grant)wallet={...wallet,credits:wallet.credits.filter(c=>c.name!==u.name||c.at<until)};
+  }
+  return {...loc,at,start,pickup,cast,off,form,grantAt,wallet,score,pressure,first,held,links,indexes,chunks,chokes};
 }
 function extend(prev,move,request){
   const rem=prev.rem.slice(),held=new Set(prev.held),busy=new Set(prev.busy),used=new Set(prev.used);

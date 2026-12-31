@@ -132,6 +132,58 @@ function duelQueue(board,config){
   }
   return {...base,events,waves:base.waves.map(w=>({...w,end:events.length})),duel:true};
 }
+
+// Intersect the path with the 0.3 tile pickup circle, not the full tile.
+// Keep motion time separate from wait time: half speed doubles only travel.
+function contacts(r,point,radius=.3){
+  const spans=[];
+  const timeMoving=t=>r.segments.reduce((z,s)=>z+Math.max(0,Math.min(t,s.end)-s.start),0);
+  function span(start,end){
+    spans.push({start,end,moveFrom:timeMoving(start),moveTo:timeMoving(end),key:tileKey(point)});
+  }
+  for(const {a,b,start,end} of r.segments){
+    const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;
+    if(l2<EPS)continue;
+    const x=point[0]-a[0],y=point[1]-a[1];
+    const mid=(x*dx+y*dy)/l2;
+    const squared=radius*radius-((x-mid*dx)**2+(y-mid*dy)**2);
+    if(squared< -EPS)continue;
+    const w=Math.sqrt(Math.max(0,squared)/l2);
+    const u=Math.max(0,mid-w),v=Math.min(1,mid+w);
+    if(u<=v+EPS)span(start+u*(end-start),start+v*(end-start));
+  }
+  for(const s of r.waits)if(!s.hidden&&Math.hypot(point[0]-s.pos[0],point[1]-s.pos[1])<=radius+EPS)
+    span(s.start,s.end);
+  return spans.sort((a,b)=>a.start-b.start);
+}
+function carriers(board,routes,spaces){
+  const rides=[],danger=new Map();
+  // The stage-six transport is an ally's intentional transfer. The duel
+  // instead has a kill objective. Only the karma fight uses this threat.
+  if(board.karma)for(const [index,r] of routes.entries()){
+    if(r.enemy.name!=='托生莲座'||r.event.friendly||r.event.pen)continue;
+    const intervals=[];
+    for(const p of spaces){
+      for(const raw of contacts(r,p.pos)){
+        const s={...raw,index,uncertain:r.event.conditional||r.event.optional};
+        if(!danger.has(p.key))danger.set(p.key,[]);
+        danger.get(p.key).push(s);intervals.push(s);
+      }
+    }
+    rides.push({index,intervals:intervals.sort((a,b)=>a.start-b.start)});
+  }
+  for(const list of danger.values())list.sort((a,b)=>a.start-b.start);
+  return {rides,danger};
+}
+function pickupWindow(intervals,at,until){
+  for(const w of intervals||[]){
+    if(w.uncertain||w.end+EPS<at)continue;
+    const contact=Math.max(w.start,at);
+    if(contact<until)return contact;
+  }
+  return null;
+}
+
 function assemble(view,config={}){
   const board=view.board;
   if(!board)return null;
@@ -158,7 +210,7 @@ function assemble(view,config={}){
     const pos=[x,y],key=tileKey(pos);
     if(type&&!blocked.has(key))spaces.push({pos,key,terrain,type});
   }
-  return {view,board,part,region,clock,routes,targets,first,blocked,spaces,units};
+  return {view,board,part,region,clock,routes,targets,first,blocked,spaces,units,...carriers(board,routes,spaces)};
 }
 function groupByPath(routes){
   const groups=new Map();
@@ -219,7 +271,7 @@ function aoeRisk(scene,loc){
   }
   return lines;
 }
-const api={twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,duelIds,assemble,groupByPath};
+const api={contacts,carriers,pickupWindow,twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,duelIds,assemble,groupByPath};
 if(common)module.exports=api;
 else root.LensTransit=api;
 })(globalThis);

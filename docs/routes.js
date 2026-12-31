@@ -142,6 +142,9 @@ function mapDetail(){
   const selected=scene.spaces.find(x=>x.key===status.cell);
   const pos=status.cell>=0?T.cell(status.cell):null;
   const legend=[['red','入口'],['blue','保护目标'],['grey','高台'],['low','地面'],['tan','占用'],['mint','射程']];
+  if(scene.danger?.size)legend.push(['lotus','莲座装载']);
+  const danger=scene.danger?.get(status.cell)||[];
+  const pickup=danger.length?'<div class="row"><small>莲座接触</small>'+danger.map(d=>btn('linkRoute',(d.uncertain?'最早 ':'')+S.title(d.start)+'–'+S.title(d.end),'miniLink',d.index)).join('')+'</div>':'';
   const info=pos?`<div class="tileLine"><b>${S.coord(pos)} · ${T.legend[b.grid[pos[1]][pos[0]]]}</b>
     ${scene.blocked.has(status.cell)?pill('占用','caution'):''}
     ${T.surface(b.grid[pos[1]][pos[0]])?btn('lock',scene.blocked.has(status.cell)?'设为可用':'标为占用','bare'):''}
@@ -161,7 +164,7 @@ function mapDetail(){
     <div class="laneSvg">${chart(scene,r,{layer:status.layer,selected:status.cell,place,moves,highlight:[...status.pickup,...status.brand],
       passed:(answer?.team||[]).filter(x=>x.dead).map(p=>p.order)})}</div>
     <div class="laneLegend">${legend.map(([c,t])=>`<span class="${c}">${t}</span>`).join('')}</div>
-    ${info?`<div class="tileInfo">${info}<div class="row">${hits||'<small>所选序列中没有经过该格的目标。</small>'}${times.length>5?'<small>另有 '+(times.length-5)+' 次经过</small>':''}</div><div id="placeEdit"></div></div>`:''}
+    ${info?`<div class="tileInfo">${info}${pickup}<div class="row">${hits||'<small>所选序列中没有经过该格的目标。</small>'}${times.length>5?'<small>另有 '+(times.length-5)+' 次经过</small>':''}</div><div id="placeEdit"></div></div>`:''}
     ${place?`<div class="provisional">站位 ${status.step+1} · ${esc(place.spec.u.name)}　${S.coord(place.pos)} 朝${P.DIR[place.dir]}　${status.layer==='path'?'可切换至普攻或技能范围':status.layer==='idle'?'普攻范围':'技能范围估算'}</div>`:''}
     ${r?`<div class="laneReadout">
       <div><small>${mode} · 出场</small><strong>${S.title(r.spawn)}</strong></div>
@@ -198,6 +201,10 @@ function mechanics(){
   }else if(b.title==='坏邻居'){
     body='<b>注意正交弹道</b><p>萨克斯手全力吹奏会向上下左右发射弹道。先看它停在哪一格，避开同排同列。模型只提示这个风险。</p>';
   }
+  if(scene.danger?.size)body=`<b class="busWarning">◤ 莲座装载 · ${scene.danger.size} 个可部署格</b>
+    <p>地图粉色角标标出碰触风险。点格子看半径 0.3 格内的时段。按空载估时，带走第一人后移速减半。每座至多装 3 人。</p>
+    <p>站位复核保守假设莲座存活，装载后不再输出或回费。未校时的条件波只提示风险。</p>
+    <div class="row">${scene.rides.map(({index},i)=>btn('linkRoute','莲座 '+(i+1),'miniLink',index)).join('')}</div>${body}`;
   return body?`<div class="laneNotes">${body}</div>`:'';
 }
 function waves(){
@@ -317,10 +324,10 @@ function showAnswer(){
     '简化压力检验，未覆盖隐藏波、特殊技能和所有战场机制。';
   const cards=w.team.map((p,i)=>{
     const m=p.m,u=p.u,s=m.spec,burst=m.cast!=null&&m.cast<w.until;
-    const grant=s.grant?(status.spread&&s.first>s.ready?'最晚 ':'约 ')+S.title(m.grantAt)+' 回 '+s.grant+' 费':'';
-    const press=s.conditional?'回技依赖接敌':!s.supports?'仅估普攻':burst?(s.manual?'建议开技 ':'自动 / 生效 ')+S.title(m.cast):'窗口外';
+    const grant=s.grant&&p.dead&&p.end<=m.grantAt?'离场前回费可能不完整':s.grant?(status.spread&&s.first>s.ready?'最晚 ':'约 ')+S.title(m.grantAt)+' 回 '+s.grant+' 费':'';
+    const press=p.short?'未能部署':p.dead&&burst&&m.cast>=p.end?'开技前离场':s.conditional?'回技依赖接敌':!s.supports?'仅估普攻':burst?(s.manual?'建议开技 ':'自动 / 生效 ')+S.title(m.cast):'窗口外';
     const bits=[press,grant,p.perHitDP?'命中回费约 '+p.perHitDP+'（未预支）':''].filter(Boolean).join(' · ');
-    const note=p.short?'费用不足':p.dead?`约 ${S.title(p.end)} 离场 · ${esc(p.fallsTo)}`:m.aoe?.length?'留意萨克斯手弹道':'';
+    const note=p.short?'费用不足':p.dead?`约 ${S.title(p.end)} 离场 · ${esc(p.fallsTo)}`:m.pickup!=null?'留意托生莲座 · 空载接触约 '+S.title(m.pickup):m.aoe?.length?'留意萨克斯手弹道':'';
     return `<div class="planMove${i===status.step?' focus':''}">
       <button data-map="step" data-key="${i}" aria-pressed="${i===status.step}">
       <span class="moveIndex">${i+1}</span><span><b>${esc(u.name)} <small>· ${u.v.dp} 费</small></b>

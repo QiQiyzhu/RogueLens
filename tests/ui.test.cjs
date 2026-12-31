@@ -333,6 +333,91 @@ scenario('单体试算按首击为零秒计算，校验输入并切换目标', a
   assert.ok(await $('#modal').isHidden());
 });
 
+
+function trips($){
+  return (key,value)=>$('[data-trip="'+key+'"]'+(value?'[data-value="'+value+'"]':'')).first().click();
+}
+scenario('双王转四从开局到结算，关卡复盘和整局档案相互独立，备份幂等',async({page,$,click,text})=>{
+  const trip=trips($);
+  const stats=()=>text('.tripStat[data-target="24"]');
+  await page.evaluate(()=>{location.hash='goal=24';});
+  await $('#voyage').waitFor();
+  assert.equal(await $('#voyage [data-trip=choice].selected').getAttribute('data-value'),'24');
+  assert.match(await stats(),/暂无登记/);
+  await trip('start','live');await trip('begin');
+  await page.evaluate(()=>{location.hash='goal=2';});
+  await page.waitForFunction(()=>location.hash==='');
+  assert.equal(await $('#voyage [data-trip=choice].selected').getAttribute('data-value'),'24');
+  await $('#trip-floor').selectOption('5');
+  await trip('item','片瓣');await trip('item','巴别塔誓言');
+  await $('#trip-thought').fill('1');await $('#trip-thought').press('Tab');
+  assert.match(await text('.tripSteps'),/还差 1 缕/);
+  assert.match(await stats(),/1 进行中/);
+  assert.equal(await $('[data-trip=choice][data-value="2"]').isDisabled(),true);
+  await trip('item','阿纳萨羯磨');await trip('stage','朝谒');
+  assert.equal(await $('#difficulty').inputValue(),'18');
+  assert.match(await text('#intel'),/托生莲座/);
+  await $('#routes').getByRole('button',{name:'查看路线'}).click();
+  assert.equal(await $('#routeView .seatAlert').count(),10);
+  await $('#routeView [data-xy="390"]').click();
+  assert.match(await text('#routeView .tileInfo'),/莲座接触/);
+  await $('#atlasDialog [data-map=close]').click();
+  await click('outcome','pass');await $('#tookPlan').check();
+  await $('#note').fill('private note');await click('submitRun');
+  await page.reload();await trip('go');
+  assert.match(await text('.tripNext'),/授法/);
+  await trip('stage','授法');await click('outcome','pass');await click('submitRun');await trip('go');
+  await trip('finish');await $('#trip-result').selectOption('four');
+  assert.match(await text('#trip-check'),/符合/);
+  await trip('end');
+  assert.match(await stats(),/1 \/ 1/);
+  assert.match(await stats(),/参考站位 1 局/);
+  assert.match(await text('.tripStat[data-target="4"]'),/暂无登记/);
+  const raw=await download(page,trip,'export','.json');
+  const {trips:items}=JSON.parse(raw);
+  assert.deepEqual(items[0].events.map(e=>e.name),['朝谒','授法']);
+  assert.deepEqual(items[0].events.map(e=>e.planned),[true,false]);
+  assert.equal(raw.includes('private note'),false);
+  await trip('erase');await trip('eraseAll');assert.match(await stats(),/暂无/);
+  await upload(page,trip,raw,'新增 1 局');
+  await upload(page,trip,raw,'新增 0 局');
+  assert.match(await stats(),/1 \/ 1/);
+  items[0].result='quit';
+  await upload(page,trip,Buffer.from(JSON.stringify({rogueLensTrips:1,trips:items})),'冲突');
+  assert.match(await stats(),/1 \/ 1/);
+  await $('nav [data-screen=log]').click();
+  assert.equal(await $('#entries .item').count(),2);
+  assert.match(await text('#entries'),/private note/);
+});
+scenario('窄窗路径、练习、关卡误记、非 N18 隔离和待核结局',async({page,$,click,text})=>{
+  const trip=trips($);
+  await page.setViewportSize({width:320,height:780});
+  await $('nav [data-screen=voyage]').click();
+  await trip('choice','4');await trip('start','practice');await trip('begin');
+  await trip('item','滚动先祖');await trip('item','阿纳萨羯磨');
+  assert.match(await text('.tripMini'),/思维矫正/);
+  assert.equal(await page.evaluate(()=>document.body.scrollWidth),320);
+  await trip('pair');assert.match(await text('#comparison'),/洞天福地/);
+  await $('#difficulty').selectOption('14');
+  await click('outcome','fail');assert.equal(await $('#joinTrip').count(),0);
+  await click('submitRun');await trip('go');
+  assert.match(await text('.tripHistory'),/还没有/);
+  await trip('restore');await trip('stage','思维矫正');
+  await click('outcome','pass');await click('submitRun');await trip('go');
+  await trip('undo');await trip('confirmUndo');
+  assert.match(await text('.tripHistory'),/还没有/);
+  await trip('finish');await $('#trip-result').selectOption('four');
+  assert.match(await text('#trip-check'),/待核/);await trip('end');
+  assert.match(await text('.tripStat[data-target="4"]'),/暂无登记/);
+  await trip('start','live');await trip('begin');
+  await trip('finish');await $('#trip-result').selectOption('quit');await trip('end');
+  assert.match(await text('.tripStat[data-target="4"]'),/1 放弃/);
+  await trip('start','live');await trip('begin');
+  await trip('finish');await $('#trip-result').selectOption('four');await trip('end');
+  const results=await text('.tripStat[data-target="4"]');
+  assert.match(results,/0 \/ 2/);assert.match(results,/1 待核/);
+});
+
 async function download(page, click, action, ext) {
   const [file] = await Promise.all([page.waitForEvent('download'), click(action)]);
   assert.ok(file.suggestedFilename().endsWith(ext));
