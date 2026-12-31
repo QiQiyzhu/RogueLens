@@ -1191,3 +1191,63 @@ scenario('阵雷预警 · 校时、换算法、补救、虚线格和 335 像素�
     assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),k);
   await click('close');
 });
+
+scenario('历史对照 · 本地 JSON 和多账户 SQLite 分离，不覆盖实战，不向网络请求',async({page,$,text})=>{
+  const {execFileSync}=require('node:child_process');
+  const fixture=execFileSync('python',[require('node:path').join(__dirname,'history_fixture.py'),'512','39','63','2']);
+  const panel=k=>$('#historyDesk '+k);
+  const click=(kind,value)=>panel('[data-hist="'+kind+'"]'+(value==null?'':'[data-hv="'+value+'"]')).first().click();
+  const snapshot=()=>page.evaluate(()=>JSON.stringify(localStorage));
+  const upload=async(name,buffer)=>{
+    await $('#historyFile').setInputFiles({name,buffer,mimeType:'application/octet-stream'});
+    await page.waitForFunction(()=>!!document.querySelector('#hhBody .hhWarning, #hhBody .hhNav'));
+  };
+  const before=await snapshot();
+  await page.goto(url+'#demo=history');
+  await panel('.hhNav').waitFor();
+  assert.match(await text('.hhBadge'),/合成演示/);
+  assert.match(await text('.hhHero'),/41.7%/);
+  await click('pane','openers');
+  assert.match(await text('#hhBody'),/不作实战推荐/);
+  await click('pane','cross');
+  assert.match(await text('#hhBody'),/禁用时间匹配/);
+  await click('pane','losses');await click('fail','0');
+  await $('#atlasDialog[open]').waitFor();
+  assert.match(await text('#atlasTitle'),/轻舟共渡.*历史试排/);
+  await $('#atlasDialog [data-map="tab"][data-key="plan"]').click();
+  assert.match(await text('.labConditions'),/合成演示/);
+  await $('#atlasDialog [data-map="close"]').first().click();
+  await page.waitForFunction(()=>document.getElementById('atlasTitle').textContent==='');
+  await upload('two.db',fixture);
+  assert.match(await text('#hhSet'),/档案 1 · 20 局/);
+  assert.match(await text('#hhBody'),/计入 13 局得分/);
+  await $('#hhSet').selectOption('1');
+  assert.match(await text('.hhScope'),/19 局/);
+  await click('pane','rows');await panel('.hhRow summary').first().click();
+  assert.doesNotMatch(await $('#historyDesk').innerHTML(),/PRIVATE_|UNRELATED_|fixture-/);
+  await upload('one.json',Buffer.from(JSON.stringify({history:{records:[{
+    id:'example',modeGrade:18,startTs:1750000000,band:{id:'rogue_4_band_7'},
+    success:1,lastStage:'授法',endingText:'<img src=bad>',uid:'PRIVATE_SENTINEL'
+  }]}})));
+  assert.match(await text('.hhBadge'),/JSON/);
+  assert.match(await text('.hhHero'),/100%/);
+  assert.equal(await panel('#hhSet').count(),0);
+  await page.setViewportSize({width:335,height:840});
+  for(const pane of ['summary','losses','openers','cross','rows']){
+    await click('pane',pane);
+    assert.ok(await $('#hhBody').evaluate(e=>e.scrollWidth<=e.clientWidth+1),pane);
+    assert.doesNotMatch(await $('#historyDesk').innerHTML(),/PRIVATE_|src=bad/);
+  }
+  await upload('broken.db',fixture.subarray(0,380));
+  assert.equal(await panel('.hhHero').count(),0);
+  assert.match(await text('.hhWarning'),/数据库不完整/);
+  await click('close');
+  await page.waitForFunction(()=>!document.querySelector('#historyDesk *'));
+  assert.equal(await $('#historyFile').inputValue(),'');
+  assert.equal(before,await snapshot());
+  await $('.tailChoices summary').click();
+  assert.match(await text('.tailChoices'),/一片寂静/);
+  await $('[data-trip="historic"]').first().click();
+  assert.match(await text('#historyDesk'),/rogue_data.db/);
+  await click('close');
+});

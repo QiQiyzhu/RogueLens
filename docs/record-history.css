@@ -1,0 +1,66 @@
+/* Read-only historical comparison */
+#historyDesk{width:min(968px,96vw);max-width:98vw;max-height:94vh;background:#151b20;font-variant-numeric:tabular-nums}
+#historyDesk[open]{display:flex;flex-direction:column}
+#historyDesk small{font-size:12px;color:#a7b6c0}
+#historyDesk button{font-size:13px;min-height:32px;padding:6px 11px}
+#historyDesk .picked{background:#263b36;border-color:#537e71;color:#a5ebd2}
+#historyDesk summary{font-size:13px;cursor:pointer;line-height:1.65;color:#d6e1e8}
+.hhHead,.hhBetween,.hhHeading,.hhPair,.hhNav,.hhSummary,.hhFail,.hhMetrics{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hhHead,.hhBetween,.hhPair,.hhSummary,.hhFail{justify-content:space-between}
+.hhHead{border-bottom:1px solid #343e46;background:#1c242a;padding:17px 24px}
+.hhHeading{margin-bottom:2px}
+.hhBadge{font-size:12px;line-height:1.4;font-weight:600;color:#ffcd96;background:#483323;border:1px solid #78573b;border-radius:6px;padding:3px 8px}
+#hhBody{overflow:auto;overscroll-behavior:contain;padding:17px 24px;display:flex;flex-direction:column;gap:14px}
+#hhBody>*{flex:none;min-width:0}
+.hhNav{gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#historyDesk .hhNav button:not(.picked){background:transparent;border-color:transparent}
+#historyDesk .hhNav button{font-size:14px;padding:6px 14px}
+#historyDesk .hhNav button:hover{background:#2a373d}
+.hhScope{gap:8px;color:#adbac4;font-size:13px}
+.hhIntro{padding:26px 20px 30px;line-height:1.7}
+.hhIntro h3{font-size:23px;line-height:1.5;margin:8px 0 16px}
+.hhIntro code{color:#afefda}
+.hhIntro p{max-width:720px;font-size:14px}
+.hhIntro p.hhNote,.hhLimits p{margin-top:8px}
+.hhSummary{border:1px solid #3b5f55;border-radius:14px;padding:20px 24px;gap:30px;background:#1b2c2a}
+.hhHero{flex:1.15;min-width:210px}
+.hhHero strong{display:block;font:600 34px/1.35 var(--mono);color:#a2f1d7;letter-spacing:-1.4px}
+.hhGoal,.hhLine div{position:relative;border-radius:9px;background:#304341;height:6px;display:flex}
+.hhGoal{margin:8px 0}
+.hhGoal:after{content:"";display:block;position:absolute;width:2px;background:#e8c7a0;top:-3px;bottom:-3px;left:50%}
+.hhGoal i,.hhLine i{display:block;background:#73d7ba;border-radius:inherit}
+.hhGoal i.hhUnclear{background:#d89b6f}
+.hhMetrics{flex:1.7;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.hhMetrics b{display:block;font:600 24px/1.5 var(--mono)}
+.hhWin{color:#86debd}.hhLost{color:#ffb388}
+.hhNote,.hhLimits,.hhPart small{font-size:13px;line-height:1.7;color:#aabac4}
+.hhGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hhPart{border:1px solid #313e47;border-radius:12px;padding:16px 19px;min-width:0;display:flex;flex-direction:column;gap:11px;background:#1d252c}
+.hhPart h3{font-size:15px}
+.hhPart .subtle{align-self:start;color:#a6e3d0;background:#202f33}
+.hhLine{display:grid;grid-template-columns:108px 1fr 28px;align-items:center;gap:8px;font-size:13px;min-height:21px}
+.hhLine div{background:#303941}
+.hhLine i{background:#718291}
+.hhLine.focus i{background:#83dabe}
+.hhLine b{text-align:right;font:600 15px var(--mono)}
+.hhFail,.hhPair,.hhRow{font-size:14px;border-bottom:1px solid var(--line);padding:0 0 9px;overflow-wrap:anywhere}
+.hhPair>div,.hhFail>div{flex:1;min-width:98px}
+.hhPair small,.hhFail small{display:block}
+.hhPair strong{font:600 16px var(--mono);color:#93ddbc}
+.hhPair span{font-size:13px}
+.hhCall{padding:10px 14px;background:#29383a;color:#ace1d1;font-size:14px;border-radius:8px}
+.hhWarning{border:1px solid #75453c;background:#3f2b25;color:#ffd2ae;font-size:14px;padding:12px;border-radius:10px}
+.hhRow[open] summary{margin-bottom:7px}
+.hhRow button{margin-top:8px}
+.hhLimits{padding:9px 0}
+@media(max-width:720px){
+ .hhGrid{grid-template-columns:1fr}.hhHead,#hhBody{padding:12px}
+ .hhSummary{gap:16px;flex-direction:column;padding:16px;align-items:stretch}
+ .hhMetrics{gap:7px}.hhHero{min-width:0}.hhPart{padding:13px}.hhHeading{gap:6px}
+ .hhNav{gap:4px}.hhHead .row,.hhScope .row{gap:6px}
+ #historyDesk button,#historyDesk .hhNav button{padding:5px 8px;font-size:12px}
+ .hhIntro{padding:14px 3px}.hhIntro h3{font-size:18px}
+ .hhMetrics b{font-size:18px}.hhPair>div{min-width:130px}
+ .hhHero strong{font-size:28px}
+}
+@media(max-width:410px){.hhPart .hhMetrics{grid-template-columns:1fr 1fr}.hhHead .row{gap:4px}}

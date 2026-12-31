@@ -2,7 +2,13 @@
 'use strict';
 
 // One entry per exploration. Stage clears are receipts, never independent runs.
-const BUILD='0.19.0';
+const BUILD='0.20.0';
+const H=typeof module==='object'&&module.exports?require('./record-terms'):root.RLHistoryTerms;
+function tailChoice(rolling,karma,dual){
+  const title=H.titles[4*Number(karma)+2*Number(rolling)+Number(!dual)];
+  const stage=(dual?KINGS:FIFTH)[Number(rolling)];
+  return {title,stage};
+}
 const TARGETS={'2':'二结局','4':'四结局','24':'双王转四'};
 const RESULTS={two:'双王记',four:'遁入阇那',other:'其他结局',loss:'探索失败',quit:'中途放弃',unknown:'未核实'};
 const REASONS=['费用不够','早期漏怪','漏飞行单位','主力倒下','输出不足','技能时机','部署顺序','机制没处理','其他'];
@@ -151,9 +157,12 @@ function guide(run,bag=[]){
     if(!karma&&!cleared&&petal&&run.thought!==null&&run.thought<2)warnings.push('狭路相逢需要 2 缕构想，当前还差 '+(2-run.thought)+' 缕。');
     if(!karma&&!cleared&&layer===5)warnings.push('先去狭路相逢拿阿纳萨羯磨，再进五层关底。');
   }
-  const fight=want2?KINGS[+rolling]:FIFTH[+rolling];
-  const via=r.fifth?.name||fight;
-  const note=want2?'尾页报出魔王的名讳。十戒能减半尊主残影的生命。':'可不报名讳走紧急授课线，打双王也可转四。';
+  const planned=want4&&!cleared||karma;
+  const pick=tailChoice(rolling,planned,want2);
+  const via=r.fifth?.name||pick.stage;
+  const trigger=want4&&!karma?'先取得阿纳萨羯磨，再选':'选';
+  const route=want2?'需巴别塔誓言。十戒能减半尊主残影的生命。':'如果已有巴别塔誓言，也可打双王转四。';
+  const note=cleared?'本次已通过「'+via+'」。':trigger+'「'+pick.title+'」。'+route;
   add('五层 · 尾页',via,note+(want4?' 阿纳萨羯磨使精英和领袖生命 +50%，五层关底还会强化并额外出现莲座。':' 结算前避开时与光、阿纳萨羯磨和无终之钥。'),cleared,via);
   if(want4){
     add('六层 · 逍遥兰若','授法','行商和非战斗节点后，在“外道”和洞天福地之间选路。经去伪存真进授法，提前安排莲座接送的人选，避开无终之钥。',r.four,'授法');
@@ -163,7 +172,7 @@ function guide(run,bag=[]){
   const next=steps.filter(x=>!x.done).sort((a,b)=>priority(a)-priority(b))[0];
   return {steps,warnings,stages,next,via};
 }
-const api={restore,REASONS,begin,validate,append,receipt,assess,interval,stats,merge,guide,BUILD,TARGETS,RESULTS,ITEMS,FIFTH,MAX,MAX_EVENTS};
+const api={tailChoice,restore,REASONS,begin,validate,append,receipt,assess,interval,stats,merge,guide,BUILD,TARGETS,RESULTS,ITEMS,FIFTH,MAX,MAX_EVENTS};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.RLVoyage=api;
 })(globalThis);

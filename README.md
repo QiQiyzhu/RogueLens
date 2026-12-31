@@ -8,6 +8,7 @@
 
 | 现在遇到的问题 | 打开对应的独立示例 |
 | --- | --- |
+| 以前的 N18 最常在哪关失利 | [用历史记录找练习重点](https://qiqiyzhu.github.io/RogueLens/#demo=history) |
 | 战斗中，当前费用和待部署卡费是多少 | [读战斗部署栏，从截图核对](https://qiqiyzhu.github.io/RogueLens/#demo=hand) |
 | 三处落雷圈住主力，晚下人还来得及吗 | [无忧觉 · 阵雷落点与补救](https://qiqiyzhu.github.io/RogueLens/#demo=thunder) |
 | 思维混乱时，缺人、少费或晚开技能怎么办 | [无忧觉 · 藏品与逐手容错](https://qiqiyzhu.github.io/RogueLens/#demo=storm) |
@@ -138,9 +139,28 @@
 
 计时器不读取游戏时钟。游戏暂停、变速或者提前清场，请手动对齐。战术图提供普通与紧急分支，未触发的增援需要从事件菜单切换。阵容试排只检查当前时间段的压力，不推断整局胜率。
 
+### 用旧战绩找练习重点
+
+[试读一份合成历史](https://qiqiyzhu.github.io/RogueLens/#demo=history) · [分母、配对规则和开局回测](EVALUATION.md#n18-历史对照)
+
+在「整局 → 历史对照」选本机已有的 [罗德岛集成战略分析仪](https://github.com/Choimoe/Rhodes-Rogue-Analyst) 数据库副本 `data/rogue_data.db` 或历史 JSON。请先正常关闭分析仪再复制。无需登录，文件留在本机。可按最近 20 局找常失利的关卡，再用当时能辨认的干员单独试排。
+
+历史对照保留低分和失利局。四结局记录里有巴别塔誓言，只能提示可能走过双王。请从「实战核对」检查预先登记的开局、双王和授法记录。图中数字来自合成样例。
+
+![历史对照，按最终结局和末次失利关卡查看合成样例](media/history.png)
+
 ### 双王与第四结局
 
 在 [二结局](https://qiqiyzhu.github.io/RogueLens/#goal=2)、[四结局](https://qiqiyzhu.github.io/RogueLens/#goal=4) 和 [双王转四](https://qiqiyzhu.github.io/RogueLens/#goal=24) 中先选一个目标。只想查路线可直接预览，半路跟进选「从中途练习」。实战在开局前登记，打完一关后点「通过」或「失利」关联该局，最后回「整局」登记结局或中止。单关记录与整局统计分开。失败、放弃、进行中和待核都计入实战开局数。[核算方法和局限](EVALUATION.md)
+
+五层「尾页」的文字随持有物变化。选双王需有巴别塔誓言，目标二转四还要在关底前取得阿纳萨羯磨。按[国服主题表](https://github.com/Kengxxiao/ArknightsGameData/blob/947d8064edd40d0b0174d6cb87525d5153944d84/zh_CN/gamedata/excel/roguelike_topic_table.json)核对八个选项。
+
+| 滚动先祖 | 阿纳萨羯磨 | 进双王 | 进另一关底 |
+| --- | --- | --- | --- |
+| 无 | 无 | 报出魔王的名讳 | 哎呀！ |
+| 有 | 无 | 你被捂住了嘴 | 死魂灵从口中涌出 |
+| 无 | 有 | 报出名讳 | 哎......啊！ |
+| 有 | 有 | 一片寂静 | 莲花瓣从口中飘落 |
 
 五层羯磨路线上的粉色角标表示托生莲座可能装载干员。点格子看接触时段。试排会保守扣除被带走后的输出与回费。参考时刻以未受干扰的空载移动估算。
 

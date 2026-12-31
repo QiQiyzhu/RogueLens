@@ -1,5 +1,5 @@
 'use strict';
-window.LensVoyageUI=function({$,esc,opts,link,dialog,closeModal,toast,stateOf,stageMap,show,activate,inventory}){
+window.LensVoyageUI=function({$,esc,opts,link,dialog,closeModal,toast,stateOf,stageMap,show,activate,inventory,review}){
 const V=window.RLVoyage, KEY='rl2:trips';
 const pct=x=>x===null?'—':Number((100*x).toFixed(1))+'%';
 const label=r=>r.mode==='practice'?'练习':'实战';
@@ -19,6 +19,7 @@ function read(){
   }catch{error=true;}
 }
 read();
+const historic=window.LensHistoryUI({$,esc,opts,local:()=>rows,stageMap,review});
 function commit(next,trips=rows){
   if(error){toast('整局档案不可读，未覆盖本地数据');return false;}
   try{
@@ -78,6 +79,7 @@ function intro(){
     <p>${({2:'打过双王，停在五层结算双王记。',4:'五层关底任选一条，最终完成遁入阇那。',24:'先过朝谒或魂灵朝谒，再完成授法并结算遁入阇那。'})[choice]}</p>
     <div class="tripOpen">${btn('start','登记 N18 实战','primary','live',error)}${btn('start','从中途练习','','practice',error)}</div>
     <p class="tiny">实战从登记时计入分母，失败和放弃都保留。练习只供核路线，独立保存。已有单关复盘不会自动转成整局。</p>
+    ${btn('historic','只读查看历史整局','wide')}
     <p class="tiny">本机自报，无法验证漏记或真实游戏画面。请连续登记，不挑选通关局。</p></section>`;
 }
 
@@ -85,6 +87,22 @@ function shortGuide(guide){
   const text=guide.warnings[0]||guide.next?.title||'核对结算页';
   return `<div class="tripMini ${guide.warnings.length?'danger':''}" role="status">${esc(text)}</div>`;
 }
+
+function leaves(){
+  const bag=active?stateOf().relics:[];
+  const pair=(r,k)=>{
+    const d=V.tailChoice(r,k,true),one=V.tailChoice(r,k,false);
+    const here=active&&r===bag.includes('滚动先祖')&&k===bag.includes('阿纳萨羯磨');
+    const condition=r&&k?'两件都有':r?'只有滚动先祖':k?'只有阿纳萨羯磨':'两件都没有';
+    return `<div class="tailPair${here?' here':''}"><b>${condition}${here?' · 当前':''}</b>
+      <div><span>${d.stage}</span><strong>「${esc(d.title)}」</strong></div>
+      <div><span>${one.stage}</span><strong>「${esc(one.title)}」</strong></div></div>`;
+  };
+  return `<details class="tailChoices"><summary>五层「尾页」该点哪一句？</summary>
+    <p class="tiny">先看有无滚动先祖和阿纳萨羯磨。每组上行是双王路线，需要巴别塔誓言。二转四还要在进五层关底前拿到阿纳萨羯磨。</p>
+    ${pair(false,false)}${pair(true,false)}${pair(false,true)}${pair(true,true)}</details>`;
+}
+
 function showGuide(guide){
   const next=guide.next;
   const steps=guide.steps.map((s,i)=>`<li class="${s.done?'cleared':s===next?'pending':''}">
@@ -94,7 +112,7 @@ function showGuide(guide){
   return `<section class="tripSteps"><div class="between"><h2>${active?'下一步':'路线预览'}</h2>${link('https://prts.wiki/w/萨卡兹的无终奇语','PRTS 依据','tiny')}</div>
     <p class="tripNext">${esc(next?.title||'核对游戏结算页，登记最终结局')}</p>
     ${guide.warnings.map(t=>`<p class="tripWarn">${esc(t)}</p>`).join('')}
-    <ol>${steps}</ol>
+    <ol>${steps}</ol>${leaves()}
     ${choice!=='2'?`<div class="row"><span class="tiny">六层选关</span>${btn('stage','“外道”','','“外道”')}${btn('stage','洞天福地','','洞天福地')}${btn('pair','比较两关','selected')}</div>`:''}
     <p class="tiny">遗愿解读和收集莲瓣可交错。楼层标注是整层生成条件，未保证从当前位置可达。预览关卡沿用当前队伍与藏品。</p></section>`;
 }
@@ -127,7 +145,7 @@ function archive(){
     return `<details><summary>${date(r.started)}　${V.TARGETS[r.target]} · ${label(r)}　${V.RESULTS[r.result]}　<span class="${a.hit?'tone0':'muted'}">${status}</span></summary>
       <p class="tiny">v${r.build} · ${Math.floor((r.end-r.started)/60000)} 分钟 · ${r.events.length} 战</p>${events(r)}</details>`;
   }).join('');
-  return `<section class="tripArchive"><div class="between"><h2>整局档案 · ${rows.length}</h2><div class="row">${btn('import','导入','', '',error)}${btn('export','导出 JSON','','',!rows.length&&!active)}</div></div>
+  return `<section class="tripArchive"><div class="between"><h2>整局档案 · ${rows.length}</h2><div class="row">${btn('historic','历史对照')}${btn('import','导入','', '',error)}${btn('export','导出 JSON','','',!rows.length&&!active)}</div></div>
     <p class="tiny">单关复盘独立存储。导出包括进行中的登记、时间、关卡、失败分类、路线藏品和队伍人数，省略截图、姓名与笔记。导入后核对作战台配置。只在本机保存。</p>
     ${list}${limit<rows.length?btn('more','更多记录','bare'):''}
     ${rows.length&&!active?btn('erase','清空整局档案','bare'):''}</section>`;
@@ -195,6 +213,7 @@ document.addEventListener('click',ev=>{
   const t=ev.target.closest('button[data-trip]');if(!t)return;
   const k=t.dataset.trip,v=t.dataset.value;
   if(k==='go'){show('voyage');return;}
+  if(k==='historic'){historic.open();return;}
   if(k==='choice'&&!active){choice=v;render();return;}
   if(k==='stage'){activate({stage:v});return;}
   if(k==='pair'){activate({pair:true});return;}
@@ -255,5 +274,5 @@ document.addEventListener('change',ev=>{
     banner();
   }else render();
 });
-return {render,banner,attach,record,duelFloor:()=>active?.floor>=3&&active.floor<=5?active.floor:0,preview:target=>{if(!active&&Object.hasOwn(V.TARGETS,target))choice=target;},ongoing:()=>!!active};
+return {render,banner,attach,record,review:historic.open,duelFloor:()=>active?.floor>=3&&active.floor<=5?active.floor:0,preview:target=>{if(!active&&Object.hasOwn(V.TARGETS,target))choice=target;},ongoing:()=>!!active};
 };

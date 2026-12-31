@@ -101,6 +101,11 @@ function readRoute(){
   if(bridge || !location.hash || location.hash.length>800)return;
   const p=new URLSearchParams(location.hash.slice(1)), s=STAGE.get(p.get('stage'));
 
+  if(!s&&p.get('demo')==='history'){
+    closeModal();changeScreen('voyage');voyage.review(true);
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    return;
+  }
   if(!s&&p.get('demo')==='hand'){
     closeModal();reader.show('hud');
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -491,7 +496,28 @@ function toggleRelic(name){
   main();
 }
 
-const voyage=window.LensVoyageUI({$,esc,opts,link,dialog,closeModal,toast,stateOf:()=>state,stageMap:STAGE,show:changeScreen,inventory:toggleRelic,
+function reviewPast(r,sample){
+  const stage=STAGE.get(r.stage);
+  if(!stage)return;
+  const config={...baseState(),d:18,name:r.stage};
+  const ended=r.team.filter(q=>Object.hasOwn(Book.units,q.name));
+  const members=ended.length?ended:r.crew.filter(n=>Object.hasOwn(Book.units,n)).map(name=>({name}));
+  let known=0;
+  for(const {name,phase,level} of members.slice(0,12)){
+    const phases=Book.units[name].phases;
+    const confirmed=Number.isInteger(phase)&&!!phases[phase]&&level>0&&level<=phases[phase][0];
+    const input=confirmed?{phase,level}:{};
+    if(confirmed)known++;
+    config.squad.push(name);
+    config.details[name]=Ops.normalize(Book,name,input);
+  }
+  const title=ended.length?'结束阵容':members.length?'首发参考':'无可用名单';
+  const group=(sample?'合成演示 · ':'')+title;
+  const v=E.advise(stage,CARD.get(config.name),config,D,[]);
+  if(!v.board){toast('这关还没有可用的战术图。');return;}
+  atlasUI.practice(config,v,{known,group});
+}
+const voyage=window.LensVoyageUI({$,esc,opts,link,dialog,closeModal,toast,review:reviewPast,stateOf:()=>state,stageMap:STAGE,show:changeScreen,inventory:toggleRelic,
   activate({stage,pair,reset}){
     if(stage||pair){
       if(pair){state.other='洞天福地';state.otherHard=false;state.otherDepth=6;}

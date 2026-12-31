@@ -57,6 +57,8 @@ function cancelJob(){
 }
 function available(){
   const v=status.sandbox?.view||viewOf();
+  if(status.sandbox?.history&&!status.demo)return window.LensField.roster(window.LensOps,window.RLProfiles,
+    window.RLEffects,status.sandbox.config,v);
   if(status.demo==='salute')return window.LensField.roster(window.LensOps,window.RLProfiles,window.RLEffects,
     {...(status.sandbox?.config||stateOf()),squad:['蕾缪安','逻各斯'],details:Object.fromEntries([['蕾缪安','DEA-Y/3'],['逻各斯','CCR-D/3']].map(
       ([name,module])=>[name,{phase:2,level:90,trust:100,potential:6,rank:10,skill:3,module,known:true}]))},v);
@@ -101,7 +103,7 @@ function branchName(i){
 function toolbar(){
   const v=scene.view;
   const board=scene.board,duel=isDuel(board);
-  $('atlasTitle').textContent=v.s.name+'　N'+v.d;
+  $('atlasTitle').textContent=v.s.name+'　N'+v.d+(status.sandbox?.history?' · 历史试排':'');
   $('atlasMode').textContent=duel?'第 '+v.depth+' 层估算 · '+board.duel.limit+' 秒':board.karma?'阿纳萨羯磨':v.hard?'紧急作战':'普通作战';
   let controls='';
   if(duel){
@@ -117,7 +119,7 @@ function toolbar(){
   const custom=Object.keys(status.pins).length||Object.keys(status.gates).length||status.extra.length;
   $('atlasTools').innerHTML=controls+
     (duel?'':btn('config',custom?'分支与校时 · 已改':'分支与校时',status.expanded?'selected':''))+
-    (status.sandbox?btn('close','退出示例','bare'):btn('roster','调整队伍','bare'))+btn('clear','重置战术图','bare');
+    (status.sandbox?btn('close',status.sandbox.history?'返回历史':'退出示例','bare'):btn('roster','调整队伍','bare'))+btn('clear','重置战术图','bare');
   $('atlasOptions').hidden=!status.expanded||duel;
   if(status.expanded&&!duel)alternates();
 }
@@ -334,8 +336,22 @@ function example(config,view){
   result.scrollTop=0;main.scrollTop=0;dlg.scrollTop=0;
   repaint();
 }
+function practice(config,view,meta){
+  cancelJob();reset();
+  status.source=view;status.sandbox={config,view,history:meta};
+  Object.assign(status,initial(view));
+  if(!dlg.open)dlg.showModal();
+  result.scrollTop=0;main.scrollTop=0;dlg.scrollTop=0;
+  repaint();
+}
 function labConditions(){
   if(!status.sandbox)return '';
+  if(status.sandbox.history){
+    const m=status.sandbox.history;
+    const text=status.demo?'已切换到示例队，干员不取自历史。':'有 '+m.known+' 位可核对精英阶段和等级。其余用默认练度。';
+    return `<div class="labConditions"><b>${esc(m.group)} · 独立试排</b>
+      <small>${text}技能、信赖和模组按预设估算，不计历史藏品。路线按普通关卡估算，未还原局中随机变化。</small></div>`;
+  }
   const n=status.sandbox.config.field.growth.atk;
   return `<div class="labConditions">
     <div class="between"><b>独立示例 · 第五层</b><small>仅带片瓣</small></div>
@@ -724,6 +740,7 @@ function act(action,key){
     case 'close':dlg.close();return;
     case 'roster':dlg.close();roster();return;
     case 'clear':
+      if(status.sandbox?.history){practice(status.sandbox.config,status.sandbox.view,status.sandbox.history);return;}
       if(status.sandbox){example(status.sandbox.config,status.sandbox.view);return;}
       status.source=null;open(status.tab);return;
     case 'techLab':{
@@ -819,7 +836,15 @@ function onclick(ev){
 }
 $('routes').addEventListener('click',onclick);
 dlg.addEventListener('click',onclick);
-dlg.addEventListener('close',cancelJob);
+dlg.addEventListener('close',()=>{
+  if(dlg.open)return;
+  cancelJob();
+  if(status.sandbox?.history){
+    reset();scene=measures=answer=null;crew=[];
+    main.replaceChildren();result.replaceChildren();
+    for(const id of ['atlasTitle','atlasMode','atlasTools','atlasTabs','atlasOptions'])$(id).replaceChildren();
+  }
+});
 dlg.addEventListener('keydown',ev=>{
   if((ev.key==='Enter'||ev.key===' ')&&ev.target.hasAttribute('data-xy')){
     ev.preventDefault();act('cell',ev.target.dataset.xy);
@@ -865,6 +890,6 @@ dlg.addEventListener('input',ev=>{
   if(title)title.textContent='出场清单 · '+count;
 });
 reset();
-return {preview,open,example};
+return {preview,open,example,practice};
 
 };

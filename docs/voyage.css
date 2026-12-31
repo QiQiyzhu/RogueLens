@@ -88,3 +88,12 @@
   .tripChecks{gap:5px}
   #voyage .tripSteps .row>span{width:100%}
 }
+
+.tailChoices{margin:14px 0 8px;padding:10px;background:#121a1f;border-radius:10px}
+.tailChoices summary{font-size:14px;color:#b1ead2;cursor:pointer}
+.tailPair{line-height:1.7;padding:8px 10px;border-radius:8px;font-size:13px;border:1px solid transparent}
+.tailPair.here{border-color:#538174;background:#1c362f}
+.tailPair b{font-weight:600;color:#bcc8d2}
+.tailPair>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 6px}
+.tailPair>div:first-of-type strong{color:#a9e6d2}
+.tailPair strong{font-weight:500}

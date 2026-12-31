@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.19.0.0")]
+[assembly: AssemblyVersion("0.20.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -389,6 +389,35 @@ sealed class Lens : Form {
                 "if(q('#reader').open||q('#frameView').width!==1||q('[data-sparam=sf_dp]').value!=='28')return false;" +
                 "q('[data-sact=fUndoHand]').click();return q('[data-sparam=sf_dp]').value!=='28'})()")!="true")
                 throw new Exception("Hand transfer or undo failed");
+            // Exercise the ordinary file selector with a synthetic, local
+            // JSON payload. No game or historical account data is required.
+            string historyOpen=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x);q('#sermonBoard').close();" +
+                "q('[data-screen=voyage]').click();q('[data-trip=historic]').click();" +
+                "q('[data-hist=sample]').click();return q('.hhBadge').textContent.includes('合成演示')})()");
+            if(historyOpen!="true")throw new Exception("Local history demo did not open");
+            await Task.Delay(200);
+            using(var stream=new FileStream(test+".history.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const e=document.getElementById('historyFile'),files=new DataTransfer();" +
+                "const records=[{id:'smoke',modeGrade:18,startTs:1750000000,endTs:1750001100," +
+                "success:0,score:40,band:{id:'rogue_4_band_7'},lastStage:'朝谒'}];" +
+                "files.items.add(new File([JSON.stringify(records)],'example.json',{type:'application/json'}));" +
+                "e.files=files.files;e.dispatchEvent(new Event('change',{bubbles:true}))})()");
+            done=false;
+            for(int i=0;i<100 && !done;++i){
+                await Task.Delay(120);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "!!document.querySelector('#historyDesk .hhBadge')?.textContent.includes('JSON')")=="true";
+            }
+            if(!done)throw new Exception("History file timed out");
+            string historyRow=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x);" +
+                "if(!q('.hhAnnotation').textContent.includes('1 局明确失利'))return false;" +
+                "if(!q('.hhFail').textContent.includes('朝谒'))return false;" +
+                "q('[data-hist=close]').click();return !q('#historyDesk').open&&!q('#historyFile').value})()");
+            if(historyRow!="true")throw new Exception("History results mismatched");
             Close();
         }catch(Exception ex){Fail(ex.ToString());}
     }
