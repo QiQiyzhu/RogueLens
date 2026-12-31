@@ -24,6 +24,8 @@ SPECS = {
         "gear": "attack@append_atk_scale attack@enable_third_attack",
     },
     "玛恩纳": {0: "atk_scale_base", "gear": "init_atk"},
+    "安洁莉娜": {0: "attack_speed", 1: "hp_recovery_per_sec"},
+    "歌蕾蒂娅": {0: "hp_recovery_per_sec_by_max_hp_ratio damage_resistance"},
     "逻各斯": {
         0: "prob atk_scale emit_count element_atk_scale sluggish",
         1: "duration magic_resistance atk_addition",
@@ -94,6 +96,9 @@ def compile_data(cache):
                             # SIE-X's additional trait and talent share a table index.
                             if slot == -1 or (label == "SIE-X" and extract(candidate, "value")):
                                 slot = "gear"
+                            # DEC-X adds a local aura. It does not override the global haste.
+                            if label == "DEC-X" and slot == 0:
+                                continue
                             if label == "ISW-A" and extract(candidate, "cast_interval"):
                                 continue
                             add(slot, candidate, selector)

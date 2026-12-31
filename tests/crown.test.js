@@ -179,3 +179,139 @@ test('二转四会装载干员，位置不变时关闭装载恢复后续输出�
   assert.equal(ctx.normal.count,5);
   assert.equal(ctx.normal.returns.length,4);
 });
+
+const relay=require('../docs/crown-relay'),W=require('../docs/pressure');
+const options10=(ctx,over={})=>relay.settings(ctx,{...defaults,tactics:true,...over});
+const set10=(ctx,over={})=>{
+  const opts=options10(ctx,over);
+  return J.setup(ctx,Q.displacement(ctx,hook(ctx),opts),opts);
+};
+test('临界返费向下取整，有限费用和满部署时不能提前塞入下一人',()=>{
+  const ctx=demo();
+  const shifts=ctx.crew.slice(0,2).map(u=>u.name);
+  const set=set10(ctx,{swap:shifts,reserve:4,dp:27,rate:0});
+  assert.equal(set.count,2);
+  assert.deepEqual(set.changes.map(c=>c.refund),[6,7]);
+  assert.ok(set.changes[0].at>=relay.endOf(set.path)+.8-1e-6);
+  near(set.changes[1].at-set.changes[0].at,.8);
+  const unit=price=>({...ctx.crew[2],v:{...ctx.crew[2].v,dp:price}});
+  const a=relay.schedule(set,[unit(13)]).list[2];
+  near(a.at,set.changes[1].at+.8);
+  near(a.bank,0);
+  assert.equal(relay.schedule(set,[unit(14)]).list[2].at,Infinity);
+  const cap=set10(ctx,{swap:shifts,reserve:4,dp:99});
+  const b=relay.schedule(cap,[unit(1)]).list[2];
+  assert.ok(b.at>=cap.changes[1].at+.8-1e-6);
+  assert.ok(b.bank<=98);
+  assert.deepEqual(set10(ctx,{swap:shifts,charged:true}).changes,[]);
+});
+
+test('先退场、接触后手撤、入场保护期和莲座退场的结果有别',()=>{
+  const one=(protectUntil=0)=>{
+    const u={up:true,dead:false,protectUntil};
+    const seat={index:4,key:'lotus',intervals:[
+      {start:0,end:.6,key:13,moveFrom:3,moveTo:3.6}
+    ]};
+    const foe={r:{event:{key:'lotus'},segments:[]},death:null,arrival:null};
+    const visit=W.transportCheck([seat],new Map([[13,u]]),[foe]);
+    return {u,visit,foe};
+  };
+  const before=one();before.u.up=false;before.visit(0);before.visit(.2);
+  assert.equal(before.u.carrier,undefined);
+  const during=one();during.visit(0);during.u.up=false;during.u.withdrew=true;during.visit(.06);
+  assert.equal(during.u.carrier,4);assert.ok(during.u.lateRetreat);
+  const guarded=one(.33);guarded.visit(0);guarded.visit(.12);
+  assert.ok(!guarded.u.dead);
+  guarded.visit(1/3);assert.equal(guarded.u.carrier,4);
+  const dead=one();dead.visit(0);dead.foe.death=.05;dead.visit(.2);
+  assert.equal(dead.u.carrier,undefined);
+});
+
+test('安洁莉娜的加速继承潜能，停技回血按生效时段积分，撤退不再回复',()=>{
+  const ctx=demo();
+  const {one,two}=L.talents(ctx.angel);
+  assert.equal(one.attack_speed,8);assert.equal(two.hp_recovery_per_sec,25);
+  const alt=setup('朝谒',{}, {'安洁莉娜':[3,'DEC-X/3']});
+  assert.equal(L.talents(alt.angel).one.attack_speed,8);
+  const heal=setup('朝谒',{}, {'安洁莉娜':[3,'DEC-Y/3']});
+  assert.equal(L.talents(heal.angel).two.hp_recovery_per_sec,40);
+  const set=set10(ctx);
+  const u=ctx.crew.find(q=>q.name==='逻各斯');
+  const m={...J.choices(set,u)[0],at:0,start:0,cast:null};
+  function run(leave){
+    const support=[{u:ctx.angel,at:0,key:99,speed:8,regen:25,begin:1,until:4,leave}];
+    return L.focus([m],ctx.enemy,set.positions,[{t:0,damage:500}],
+      {tactics:true,steps:180,support,mod:ctx.scene.view.m});
+  }
+  const full=run(),exit=run(5),early=run(.5);
+  near(full.party[0].hp-exit.party[0].hp,25);
+  near(full.party[0].hp-early.party[0].hp,62.5);
+  assert.equal(exit.support[0].withdrew,true);
+  assert.ok(exit.party[0].attacks>=early.party[0].attacks);
+});
+
+test('同一拉位显示不同撤退决策，压力重放保持干员和指向且不重复用位',()=>{
+  const ctx=demo(),out=J.solve(ctx,options10(ctx,{showChoices:true}));
+  const result=out[out.prefer],options=result.variants;
+  assert.equal(options.length,4);
+  assert.equal(options.filter(p=>p.active).length,1);
+  assert.ok(result.shot.fall<90);
+  assert.ok(options.find(q=>!q.swap.length).fall>result.shot.fall+10);
+  assert.deepEqual(result.set.changes.map(q=>q.name),['歌蕾蒂娅','安洁莉娜']);
+  assert.equal(result.shot.deploy.list.length,7);
+  assert.equal(result.final.length,5);
+  for(const v of options){
+    const r=v.row;
+    const keys=r.moves.map(m=>m.key+'/'+m.dir);
+    for(const {shot} of r.samples){
+      assert.deepEqual(shot.party.map(p=>p.m.key+'/'+p.m.dir),keys);
+      const actions=shot.deploy.list.flatMap(a=>[{at:a.at,d:1},...(a.retreat==null?[]:[{at:a.retreat,d:-1}])]);
+      let count=r.set.reserve,last=-Infinity;
+      for(const step of actions.sort((a,b)=>a.at-b.at)){
+        count+=step.d;
+        assert.ok(step.at>=last+.8-1e-6);
+        assert.ok(count<=ctx.scene.view.cap);
+        last=step.at;
+      }
+    }
+  }
+  assert.ok(structuredClone(result).variants[0].row.shot.life.length>0);
+});
+test('二转四有时只撤一人优于全撤，自动搜索尊重禁用撤退和就绪条件',()=>{
+  const ctx=demo('魂灵朝谒',true),opts=options10(ctx);
+  const path=Q.rank(ctx,ctx.crew[0],opts).suggested.path;
+  const result=J.search(ctx,path,opts);
+  assert.deepEqual(result.set.changes.map(c=>c.name),['歌蕾蒂娅']);
+  assert.ok(result.shot.remaining<result.variants.find(v=>v.swap.length===2).remaining);
+  assert.equal(J.search(ctx,path,{...opts,allowExit:false}).set.changes.length,0);
+  assert.ok(result.set.risk.size>0);
+  const k=J.search(ctx,Q.displacement(ctx,path.loc,{...opts,charged:true}),{...opts,charged:true});
+  assert.equal(k.set.changes.length,0);
+  assert.ok(k.shot.deploy.list.every(p=>p.bank==null));
+});
+
+test('先撤一人会改变莲座速度，重新逐帧核对接触时间、余血和退场时序',()=>{
+  const ctx=demo('朝谒',true);
+  const opts=options10(ctx,{protect:6,showChoices:true});
+  const plan=J.solve(ctx,opts);
+  const row=plan[plan.prefer],guard=row.evac;
+  assert.deepEqual([guard.old,guard.count],[3,1]);
+  assert.equal(row.moves.filter(m=>m.leave!=null).length,3);
+  assert.ok(row.shot.remaining>guard.before);
+  assert.ok(row.shot.remaining-guard.before<=.06*ctx.enemy.health);
+  const saved=row.moves.filter(m=>m.leave!=null);
+  for(const m of saved)assert.ok(m.contact-m.leave>=1.5-1e-6);
+  assert.deepEqual(row.shot.deploy.list.map(p=>p.bank),row.original.shot.deploy.list.map(p=>p.bank));
+  for(const {shot} of row.samples){
+    assert.ok(!shot.cut);
+    assert.ok(relay.separated(row.set,shot.deploy,row.moves));
+    assert.ok(shot.party.every(p=>!p.lateRetreat));
+  }
+  const prior=row.original.shot.party;
+  const away=prior.find(p=>p.u.name==='维什戴尔');
+  const test=row.original.moves.map(m=>m.spec.u.name===away.u.name?{...m,leave:away.touchedAt-1.5}:m);
+  const replay=J.scoreShot(row.set,test);
+  const touch=party=>party.find(p=>p.u.name==='逻各斯').touchedAt;
+  assert.ok(touch(replay.party)+10<touch(prior));
+  assert.ok(replay.damage<row.original.shot.damage);
+});

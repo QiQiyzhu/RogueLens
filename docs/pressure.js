@@ -200,9 +200,12 @@ function transportCheck(rides,places,foes=[]){
   return now=>{
     for(let j=pending.length-1;j>=0;j--){
       const {unit,ride,at,movement}=pending[j];
-      if(now+EPS<at)continue;
+      // Once contact applies the delayed retreat, even leaving manually
+      // before the delay expires can load the operator. A retreat before
+      // contact never enters this queue.
+      if(now+EPS<at&&linked(unit))continue;
       pending.splice(j,1);
-      if(ride.count>=3||unit.dead||gone(ride))continue;
+      if(ride.count>=3||unit.carrier!=null||gone(ride))continue;
       if(ride.count===0){
         ride.first=movement;
         if(ride.foe){
@@ -211,7 +214,9 @@ function transportCheck(rides,places,foes=[]){
         }
       }
       ride.count++;
-      unit.dead=true;unit.end=now;unit.fallsTo='托生莲座装载';unit.carrier=ride.index;
+      if(unit.withdrew){unit.withdrew=false;unit.lateRetreat=true;}
+      unit.dead=true;unit.end=Math.min(unit.end??Infinity,now);
+      unit.fallsTo='托生莲座装载';unit.carrier=ride.index;
     }
     for(const ride of moving){
       if(ride.count>=3||gone(ride))continue;
@@ -223,8 +228,10 @@ function transportCheck(rides,places,foes=[]){
         if(now>end+EPS){if(j===ride.next)ride.next++;continue;}
         const unit=places.get(w.key);
         if(!linked(unit)||pending.some(p=>p.unit===unit))continue;
-        const movement=Math.min(w.moveTo,w.moveFrom+Math.max(0,now+.1-start));
-        pending.push({unit,ride,at:now+.1,movement});
+        const at=Math.max(now+.1,unit.protectUntil??-Infinity);
+        const movement=Math.min(w.moveTo,w.moveFrom+Math.max(0,at-start));
+        unit.touchedAt=now;
+        pending.push({unit,ride,at,movement});
       }
     }
   };

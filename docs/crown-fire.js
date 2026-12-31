@@ -5,6 +5,7 @@
 const node=typeof module==='object'&&module.exports;
 const Q=node?require('./crown'):root.LensCrown;
 const L=node?require('./lotus'):root.LensLotus;
+const Y=node?require('./crown-relay'):root.LensCrownRelay;
 const P=node?require('./planner'):root.LensPlanner;
 const T=node?require('./transit'):root.LensTransit;
 const {FPS}=Q;
@@ -42,7 +43,8 @@ function setup(ctx,path,opts={}){
   const line=Q.timeline(ctx,path,opts),angel=hasAngel(ctx,path,opts);
   const reserve=clamp(Math.trunc(opts.reserve||0),0,ctx.scene.view.cap);
   const places=ctx.scene.spaces.filter(p=>p.key!==path.loc?.key);
-  const count=Math.max(0,ctx.scene.view.cap-reserve-Number(angel)-Number(!!path.loc));
+  const changes=Y.breaks(path,opts);
+  const count=Math.max(0,ctx.scene.view.cap-reserve-Number(angel)-Number(!!path.loc)+changes.length);
   const positions=path.path.map(pos=>({x:pos[0],y:pos[1],key:T.tileKey(pos),
     taken:Q.scaled(pos,ctx.map.sage,opts.margin||0).taken}));
   // Each target tile contributes its actual dwell time to angular pruning.
@@ -51,13 +53,15 @@ function setup(ctx,path,opts={}){
     const s=line.spans[j],n=line.spans[j+1]?.t??line.until;
     dwell.set(s.key,(dwell.get(s.key)||0)+(n-s.t)*s.taken);
   }
-  return {ctx,path,opts,line,positions,places,dwell,count,angel,reserve,rides:carriers(ctx,line,opts)};
+  const rides=carriers(ctx,line,opts),risk=opts.tactics?Y.arrival(rides):null;
+  return {ctx,path,opts,line,positions,places,dwell,count,angel,reserve,changes,rides,risk};
 }
 
 function scoreShot(set,m,over={}){
   const {ctx,opts,line,positions}=set;
-  const picks=m.map(v=>v.spec.u).sort(Q.priority);
-  const deploy=Q.spend(ctx,[...set.path.order.team,...picks],opts);
+  const picks=m.map(v=>v.spec.u);
+  if(!opts.order)picks.sort(Q.priority);
+  const deploy=Y.schedule(set,picks);
   const moves=m.map(p=>{
     const u=p.spec.u,slot=deploy.list.find(q=>q.u.name===u.name);
     const start=opts.charged===false?slot.at+Math.max(.33,u.freeze||0):0;
@@ -67,12 +71,15 @@ function scoreShot(set,m,over={}){
   });
   const support=deploy.list.slice(0,set.path.order.team.length).map(({u,at})=>
     ({u,at,key:u.name===set.path.loc.u.name?set.path.loc.key:freeAngel(set,moves)?.key}));
-  const shot=L.focus(moves,ctx.enemy,positions,line.pulses,{mod:ctx.scene.view.m,
+  if(opts.tactics)Y.effects(set,support);
+  const shot=L.focus(moves,ctx.enemy,positions,line.pulses,{mod:ctx.scene.view.m,tactics:opts.tactics,
     support,rides:set.rides,prelude:Q.targetFrames,cold:opts.charged===false,recover:opts.recover,steps:line.until,output:over.output,
     record:over.record,seed:over.seed});
   const lastPull=set.path.hooks.at(-1);
   const stop=lastPull?(lastPull.t+lastPull.path.length)/FPS:0;
-  const cut=shot.support.some(p=>p.dead&&p.end<stop);
+  const cut=!!set.path.invalid||shot.support.some(p=>p.dead&&(p.end<stop||p.lateRetreat||p.leave!==Infinity&&p.end<seconds(p.leave)))||
+    deploy.list.some(p=>!Number.isFinite(p.at))||
+    (m.some(p=>p.leave!=null)&&(!Y.separated(set,deploy,m)||shot.party.some(p=>p.lateRetreat)));
   return {...shot,deploy,cut};
 }
 
@@ -106,13 +113,13 @@ function choices(set,u){
     if(!seen.has(m.key)){seen.add(m.key);keep.push(m);}
     if(keep.length===7)break;
   }
-  return keep;
+  return Y.diversions(set,ordered,keep);
 }
 const merit=(shot,set)=>shot.cut?-1:shot.damage/set.ctx.enemy.health+
   (shot.fall===null?0:.3*(1-shot.fall/seconds(set.line.until)));
 
 function freeAngel(set,moves){
-  return set.angel?set.places.find(p=>p.type==='high'&&!moves.some(m=>m.key===p.key)):null;
+  return set.angel?Y.angle(set,moves):null;
 }
 function rightOf(moves,m){
   return moves.every(q=>q.key!==m.key&&q.spec.u.name!==m.spec.u.name);
@@ -162,7 +169,7 @@ function build(set){
     const value=merit(shot,set);
     if(!best||value>best.value)best={moves,value};
   }
-  return {set,solo,moves:best?.moves||[],units};
+  return {set,solo,moves:best?.moves||[],units,pool};
 }
 
 
@@ -190,8 +197,8 @@ function assess(set,moves,extras=false){
   }
   const finish=shot.fall!=null?shot.fall:seconds(line.until);
   const final=shot.fall==null?[]:[...shot.party,...shot.support].filter(p=>p.up&&p.at<=shot.fall*FPS).map(p=>{
-    const hit=Q.D.pulse.atk*Q.D.pulse.final*Math.max(.05,1-p.u.v.res/100);
-    const recovered=p.dead?0:Math.min(p.u.v.hp,p.hp+(opts.recover||0)*
+    const hit=Q.D.pulse.atk*Q.D.pulse.final*Math.max(.05,1-p.u.v.res/100)*(1-(p.shield||0));
+    const recovered=p.dead?0:opts.tactics?p.hp:Math.min(p.u.v.hp,p.hp+(opts.recover||0)*
       (finish-seconds(Math.max(p.at,line.pulses[shot.count-1]?.t||0))));
     return {name:p.u.name,hit,live:recovered>hit,need:Math.max(0,Math.floor(hit-recovered)+1)};
   });
@@ -200,8 +207,9 @@ function assess(set,moves,extras=false){
 }
 function search(ctx,path,opts={}){
   const set=setup(ctx,path,opts);
-  const b=build(set);
-  return {...b,...assess(set,b.moves,true)};
+  const {pool,...b}=build(set);
+  const seed={...b,...assess(set,b.moves,true)};
+  return opts.tactics&&pool.length?Y.improve(api,seed,pool):seed;
 }
 
 
@@ -212,7 +220,7 @@ function grade(row){
   return .6*scores[0]+.4*Math.min(...scores);
 }
 function solve(ctx,options={}){
-  const opts={...options};
+  const opts=Y.settings(ctx,{...options});
   const users=Q.pullers(ctx.crew);
   const u=users.find(u=>u.name===opts.pull)||users[0];
   const r=Q.rank(ctx,u,opts),table=r.table.map(q=>({
@@ -238,10 +246,21 @@ function solve(ctx,options={}){
   }
   const side=chosen&&(!best||grade(base)>grade(chosen)+.005)&&!opts.tile;
   const useBase=opts.noPull||!chosen||side;
-  return {base,chosen,prefer:useBase?'base':'chosen',why,table,compared:list.length};
+  const guard=row=>{
+    if(!row||!opts.protect)return row;
+    const best=Y.shelter(api,row);
+    if(!opts.showChoices||!row.variants)return best;
+    const variants=row.variants.map(v=>{
+      if(!v.row)return v;
+      const q=v.active?best:Y.shelter(api,v.row);
+      return {...v,row:q,fall:q.shot.fall,remaining:q.shot.remaining};
+    });
+    return {...best,variants};
+  };
+  return {base:guard(base),chosen:guard(chosen),prefer:useBase?'base':'chosen',why,table,compared:list.length};
 }
 
-const api={grade,solve,canUse,setup,scoreShot,choices,build,assess,search};
+const api={grade,merit,solve,canUse,setup,scoreShot,choices,build,assess,search};
 if(node)module.exports=api;
 else root.LensCrownFire=api;
 })(globalThis);

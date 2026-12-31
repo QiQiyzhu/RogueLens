@@ -4,11 +4,11 @@
 
 **[打开在线作战台](https://qiqiyzhu.github.io/RogueLens/)**　·　**[下载 Windows x64 版](https://github.com/QiQiyzhu/RogueLens/releases/latest)**　·　[试比「坏邻居」和「公害」](https://qiqiyzhu.github.io/RogueLens/#stage=坏邻居&n=15&vs=公害)　·　[计算方法](DATA.md)
 
-**[试 N18 双王转场](https://qiqiyzhu.github.io/RogueLens/#demo=crown)**
+**[试 N18 二转四，看看撤谁](https://qiqiyzhu.github.io/RogueLens/#demo=relay)**　·　[试不带羯磨的双王转场](https://qiqiyzhu.github.io/RogueLens/#demo=crown)
 
-第一条血打完还剩多少费？在「条件」改费用、预留部署位和羯磨，比较「不拉开」与拉位结果。点右侧干员看范围，拖动时间轴检查首钩、震荡和装载。击破后还要接增援。示例与本局数据互相独立。
+在「朝谒」带阿纳萨羯磨时，打空第一条血，记下当时剩余费用。在「条件」填费用与预留部署位，对比拉稳后撤一个、撤两个或都留。点黄色行可以跳到需要撤人的一刻。示例的保人预算为 6%，预期少被装载两人，代价是多剩约 3.7 万血。此时仍打不完第二条血，别把它当成必过站位。
 
-![N18 朝谒，转场后从 40 费部署，比较拉开与不拉开、震荡及收尾风险](media/crown.png)
+![N18 二转四的转场与换人，对比剩余生命、预计装载和逐步部署费用](media/crown.png)
 
 **[直接试 N18 第五层的双莲座推演](https://qiqiyzhu.github.io/RogueLens/#demo=lotus)**
 

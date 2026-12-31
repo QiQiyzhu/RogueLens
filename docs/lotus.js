@@ -266,7 +266,7 @@ function strength(p,t,h){
 }
 function acceleration(p,t,h){
   const v=p.u.v;
-  const bump=t/h.fps-p.m.at<10?(p.u.field?.haste||0):0;
+  const bump=(t/h.fps-p.m.at<10?(p.u.field?.haste||0):0)+(h.haste||0);
   const extra=p.using?p.m.spec.a.speed||0:0;
   const speed=clamp(v.speed+extra,10,600);
   return p.form.interval*speed/clamp(speed+bump,10,600);
@@ -977,18 +977,42 @@ function focus(moves,enemy,positions,waves,opts){
     rand:opts.seed==null?null:rng(opts.seed),output:opts.output??1,brand:new Set()};
   const party=moves.map((m,i)=>{
     const p=unit(m,i,h);
+    if(m.leave!=null)p.leave=step(m.leave,fps);
     p.up=p.at<=0;p.hp=opts.cold?Math.min(p.u.start??p.u.v.hp,p.u.v.hp):p.u.v.hp;p.lost=0;
     return p;
   });
-  const support=(opts.support||[]).map(({u,key,at})=>({
-    u,at:step(at,fps),up:at<=0,dead:false,key,lost:0,
+  const support=(opts.support||[]).map(({u,key,at,leave,speed,regen,begin,until,self,shield})=>({
+    u,at:step(at,fps),up:at<=0,dead:false,key,lost:0,leave:step(leave??Infinity,fps),
+    speed,regen,begin:step(begin||0,fps),until:step(until||0,fps),self,shield,
     hp:opts.cold?Math.min(u.start??u.v.hp,u.v.hp):u.v.hp
   }));
   const all=party.concat(support);
+  const angel=support.find(p=>p.speed||p.regen);
+  if(opts.tactics&&opts.cold)for(const p of all)p.protectUntil=p.at/fps+.33;
+  // Integrate passive regeneration only over frames the support spent on
+  // the field. During anti-gravity there is haste but no Part Time Job.
+  function heal(p,t,last){
+    const start=Math.max(p.at,last);
+    const elapsed=Math.max(0,t-start);
+    let amount=(recover+(p.self||0)*p.u.v.hp)*elapsed/fps;
+    if(angel?.regen){
+      const a=Math.max(start,angel.at);
+      const b=Math.min(t,angel.leave,angel.end==null?Infinity:step(angel.end,fps));
+      if(b>a){
+        const off=Math.max(0,Math.min(b,angel.until)-Math.max(a,angel.begin));
+        amount+=angel.regen*(b-a-off)/fps;
+      }
+    }
+    p.hp=Math.min(p.u.v.hp,p.hp+amount);
+  }
   const places=new Map(all.map(p=>[p.m?.key??p.key,p]));
   const visit=W.transportCheck(opts.rides,places);
   function board(t){
-    for(const p of all)if(!p.dead)p.up=t>=p.at;
+    for(const p of all)if(!p.dead&&!p.withdrew){
+      if(t>=p.leave){
+        p.up=false;p.withdrew=true;p.end=t/fps;
+      }else p.up=t>=p.at;
+    }
     if(visit){
       visit(t/fps);
       for(const p of all)if(p.dead)p.up=false;
@@ -999,7 +1023,7 @@ function focus(moves,enemy,positions,waves,opts){
   h.lm=party.find(p=>p.u.name==='蕾缪安');
   h.knight=party.find(p=>p.kind==='liberator');
   const life=opts.record?[]:null;
-  let next=0,last=0,bursts=0;
+  let next=0,last=opts.tactics?-(opts.prelude||0):0,bursts=0;
   const recover=opts.recover??0;
   for(let t=0;t<=steps;t++){
     f.pos=positions[Math.min(t,positions.length-1)];
@@ -1008,8 +1032,8 @@ function focus(moves,enemy,positions,waves,opts){
     while(waves[next]?.t===t){
       const pulse=waves[next++];
       for(const p of all)if(p.up){
-        p.hp=Math.min(p.u.v.hp,p.hp+recover*(t-Math.max(p.at,last))/fps);
-        const hit=pulse.damage*Math.max(.05,1-p.u.v.res/100);
+        heal(p,t,last);
+        const hit=pulse.damage*Math.max(.05,1-p.u.v.res/100)*(1-(p.shield||0));
         p.hp-=hit;p.lost+=hit;
         if(p.hp<=EPS){
           p.up=false;p.dead=true;p.end=t/fps;p.fallsTo='意志震荡';
@@ -1017,6 +1041,7 @@ function focus(moves,enemy,positions,waves,opts){
       }
       last=t;
     }
+    h.haste=angel?.up?angel.speed:0;
     for(const p of party)if(p.up){
       if(p.using&&t>=p.off)finish(p,t,h);
       if(skillReady(p,foes,t,h))activate(p,foes,t,h);
@@ -1034,6 +1059,7 @@ function focus(moves,enemy,positions,waves,opts){
       life.push({t,remaining:f.life,living:party.filter(p=>p.up).length});
     if(!alive(f))break;
   }
+  if(opts.tactics)for(const p of all)if(p.up)heal(p,f.death==null?steps:step(f.death,fps),last);
   return {party,support,remaining:f.life,damage:f.initial-f.life,fall:f.death,first:f.firstHit,bursts,
     count:next,life,hits:f.hits};
 }

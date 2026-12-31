@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyVersion("0.10.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -166,11 +166,13 @@ sealed class Lens : Form {
                 await Task.Delay(150);
                 done=await view.CoreWebView2.ExecuteScriptAsync(
                     "document.querySelector('#crownBoard[open]')?.dataset.busy==='false' && " +
-                    "document.querySelectorAll('.cStep').length===5 && document.querySelector('#cCompare').textContent.includes('G8')")=="true";
+                    "document.querySelectorAll('.cStep').length===7 && document.querySelectorAll('.cWithdraw').length===2 && " +
+                    "document.querySelector('#cCompare').textContent.includes('G8')")=="true";
             }
             if(!done)throw new Exception("Crown party or deployment unavailable");
             string crown=await view.CoreWebView2.ExecuteScriptAsync(
                 "(()=>{const q=x=>document.querySelector('#crownBoard '+x);" +
+                "q('[data-cmd=exit]').click();if(!q('.cCaption').textContent.includes('已撤回'))return false;" +
                 "q('[data-cmd=jump]').click();q('[data-cmd=tab][data-value=waves]').click();" +
                 "return q('#cOffset').textContent.includes('10.97') && q('#cPage').textContent.includes('震荡')})()");
             if(crown!="true")throw new Exception("Crown timing or reinforcements unavailable");

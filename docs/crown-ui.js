@@ -15,10 +15,11 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   const field=(key,caption,values,label=x=>x)=>`<label>${caption}<select data-param="${key}">${opts(values,settings[key],label)}</select></label>`;
   const maps=['朝谒','魂灵朝谒'];
   let source,demo,name,settings,ctx,plan,side,view,job=0,worker=null,timer,tab,frame,watch=0;
-  const selected=()=>plan[side];
+  let pick=null;
+  const selected=()=>plan[side].variants?.[pick]?.row||plan[side];
   function reset(data){
-    return {dp:40,reserve:1,charged:false,hit:1,angel:true,until:160,previous:0,sp:0,clear:0,
-      recover:0,count:12,carriers:true,karma:data.relics.includes('阿纳萨羯磨'),pull:'',tile:'',wait:0,killed:80,
+    return {dp:40,reserve:1,tactics:true,protect:demo==='relay'?6:2,allowExit:true,charged:false,hit:1,angel:true,until:160,previous:0,sp:0,clear:0,
+      recover:0,count:12,carriers:true,karma:demo==='relay'||data.relics.includes('阿纳萨羯磨'),pull:'',tile:'',wait:0,killed:80,
       growth:data.field?.growth?.atk||0,ore:data.ore||0,confusion:!!data.confusion};
   }
   function stop(){
@@ -99,11 +100,11 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       <span>${view.cap} 部署位 · ${crew.length} 位干员</span>`;
     $('cStatus').textContent='正在比较可行的落点…';
     $('crownBoard').dataset.busy='true';
-    const command={...settings,clear:settings.clear||null};
+    const command={...settings,showChoices:true,clear:settings.clear||null};
     function finish(out){
       if(local!==job||!box.open)return;
       clearTimeout(timer);worker?.terminate();worker=null;
-      plan=out;side=out.prefer;watch=0;
+      plan=out;side=out.prefer;watch=0;pick=null;
       present(first);
     }
     function fallback(){
@@ -118,7 +119,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       worker=new Worker('crown-worker.js');
       worker.onerror=e=>{e.preventDefault();fallback();};
       worker.onmessage=e=>e.data.error?fallback():finish(e.data);
-      timer=setTimeout(fallback,12000);
+      timer=setTimeout(fallback,30000);
       worker.postMessage({ctx,options:command});
     }catch{fallback();}
   }
@@ -146,14 +147,16 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   }
   function present(first=false){
     const r=selected(),path=r.set.path;
+    const lead=r.shot.deploy.list.findIndex(p=>r.shot.party.some(q=>q.u.name===p.u.name));
+    if(r.set.changes.length&&lead>=0)watch=lead;
     box.dataset.busy='false';
     $('cCompare').innerHTML=['base','chosen'].filter(k=>plan[k]).map(k=>{
-      const v=plan[k],loc=v.set.path.loc;
-      return btn('side',k,`<span>${loc?place(loc)+' · '+esc(loc.u.name):'不拉开'}${plan.prefer===k&&plan.chosen?'　优先试':''}</span>
+      const v=side===k?r:plan[k],loc=v.set.path.loc;
+      return btn('side',k,`<span>${loc?place(loc)+' · '+esc(loc.u.name):'不拉开'}${plan.prefer===k&&plan.chosen&&(k!==side||pick==null||plan[k].variants[pick]?.active)?'　优先试':''}</span>
         <b>${outcome(v)}</b>`,side===k);
     }).join('');
     $('cStatus').textContent=(demo?'示例不修改本局':'仅本次试算')+' · '+(plan.table.length?
-      '比较 '+plan.table.length+' 个拉位，复算 '+plan.compared+' 个队伍方案':'未选择有效钩索位');
+      '比较 '+plan.table.length+' 个拉位，复算 '+plan.compared+' 个拉位的队伍':'未选择有效钩索位');
     const line=r.set.line;
     const at=path.hooks[0]?.t||0,settle=Math.min(path.path.length-1,at+2*Q.FPS);
     frame=clamp(Math.max(5*Q.FPS,settle,Math.round((r.shot.first||0)*30)+30),0,line.until);
@@ -197,7 +200,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       const [cx,cy]=p.m.pos;
       const hint=`${place(p.m)} ${esc(p.name)} ${p.at<=0?'已下':sec(p.at)+' 入场'}`;
       const facing=p.m.dir==null?'':`<path transform="rotate(${90*p.m.dir})" d="M.347 -.117 L.473 0 .347 .117Z" fill="#d6ffee"/>`;
-      const cl=p.life?.dead&&t>=p.life.end*30?'gone':t<p.at*30?'waiting':p.isPull?'hook':'';
+      const cl=(p.life?.dead||p.life?.withdrew)&&t>=p.life.end*30-.01?'gone':t<p.at*30?'waiting':p.isPull?'hook':'';
       marks+=at(cx,cy,`<g class="pin ${cl}${p.i===watch?' focus':''}" data-person="${p.i}">
         <title>${hint}</title><circle r=".32"/>${tx(p.i+1)}${facing}</g>`);
     }
@@ -211,7 +214,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       <circle cx="${mx}" cy="${my}" r=".39" fill="none" stroke="#efa27f" stroke-width=".035"/>
       ${at(a,b,dot)}${at(x,y,boss)}</svg>`;
     $('cMap').innerHTML=svg+`<div class="cCaption">${fit?`<b>${fit.i+1}　${esc(fit.name)}　${place(fit.m)}</b>
-      <span>${shape?'浅绿为技能范围':'减重覆盖全场'}</span>`:'<span>紫色为圣贤，橙色为尊主</span>'}</div>`;
+      <span>${fit.life?.withdrew&&t>=fit.life.end*30-.01?'已撤回':fit.life?.dead&&t>=fit.life.end*30-.01?esc(fit.life.fallsTo):shape?'浅绿为技能范围':'减重覆盖全场'}</span>`:'<span>紫色为圣贤，橙色为尊主</span>'}</div>`;
     const span=Q.bucket(pos.pos,ctx.map.sage);
     $('cReading').innerHTML=`<b>${ft(t)}</b><span>${fmt(span.d)} 格</span>
       <span>物法承伤 ${pct(span.taken)}</span><span>${row.moves.length?'余 '+num(life.remaining):'回技 '+span.rate+'/秒'}</span>`;
@@ -224,6 +227,50 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
 
 
   function note(text,type=''){return `<p class="cNote ${type}">${text}</p>`;}
+
+  function switcher(){
+    const modes=plan[side].variants||[];
+    if(modes.length<2)return '';
+    const options=modes.map(({swap,cut,fall,remaining,active},i)=>{
+      const name=!swap.length?'都留场':swap.length===2?'两位都撤':'撤'+swap[0];
+      const value=cut?'可能中断':fall==null?'余 '+num(remaining):fmt(fall)+'s 击破';
+      return btn('policy',i,`<span>${esc(name)}${active?' · 优先':''}</span><b>${value}</b>`,
+        pick==null?active:i===pick);
+    });
+    return `<div class="cChoices" role="group" aria-label="换人对比">${options.join('')}</div>`;
+  }
+
+  function protectNote(r){
+    if(!r.set.rides.length||!settings.protect)return '';
+    const q=r.evac;
+    if(!q)return r.shot.party.some(p=>p.carrier!=null)?
+      note(`没有找到符合 ${settings.protect}% 血量预算的少装载方案。请看下方装载时刻。`,'amber'):'';
+    const to=n=>n==null?'超时':fmt(n)+'s';
+    const change=q.fall==null?'余血 '+num(q.before)+' → '+num(r.shot.remaining):
+      '击破 '+to(q.fall)+' → '+to(r.shot.fall);
+    return note(`预计被装载的输出从 ${q.old} 人减到 ${q.count} 人。${change}。提前撤退不再出手，本页不使用这笔返费。`);
+  }
+  function leavePlan(r,crew,trace){
+    const events=crew.map((p,i)=>({at:p.at,html:trace[i]}));
+    for(const q of r.set.changes){
+      const p=crew.find(u=>u.name===q.name);
+      if(!p||q.at>settings.until||r.shot.fall!=null&&q.at>r.shot.fall)continue;
+      const amount=p.life?.withdrew?'返 '+q.refund+' 费':'提前离场';
+      const at='+'+fmt(q.at+Q.targetFrames/30)+'s';
+      events.push({at:q.at,html:`<button class="cWithdraw" type="button" data-cmd="exit" data-value="${p.i}">
+        <b>${at}</b><span>撤 ${esc(q.name)} · ${place(p.m)}</span><b>${amount}</b></button>`});
+    }
+
+    for(const p of crew){
+      if(!p.p?.withdrew)continue;
+      const t=p.p.m.leave;
+      if(t==null)continue;
+      const at='+'+fmt(t+(settings.charged?0:Q.targetFrames/30))+'s';
+      events.push({at:t,html:`<button class="cWithdraw" type="button" data-cmd="exit" data-value="${p.i}">
+        <b>${at}</b><span>撤 ${esc(p.name)} · ${place(p.m)}</span><b>避开莲座</b></button>`});
+    }
+    return events.sort((a,b)=>a.at-b.at).map(e=>e.html).join('');
+  }
   function deployment(){
     const r=selected(),crew=people(r),records=r.shot.party;
     const trace=crew.map(p=>{
@@ -237,14 +284,14 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       return `<button type="button" class="cStep" data-cmd="who" data-value="${p.i}" aria-pressed="${p.i===watch}">
         <i>${p.i+1}</i><span><b>${esc(p.name)}</b><small>${at}${cost}</small></span>
         <span><b>${place(p.m)}</b><small>${action}</small></span>
-        <span><b>${pp?num(pp.damage):p.label}</b><small>${loss?.dead?'+'+fmt(loss.end+(settings.charged?0:Q.targetFrames/30))+'s '+(loss.carrier!=null?'被带走':'倒下'):pp?'总伤害':p.isPull?'首钩 +'+fmt((r.set.path.hooks[0]?.t||0)/30+(settings.charged?0:Q.targetFrames/30))+'s':'全图'}</small></span></button>`;
+        <span><b>${pp?num(pp.damage):p.label}</b><small>${loss?.withdrew?'计划撤退':loss?.dead?'+'+fmt(loss.end+(settings.charged?0:Q.targetFrames/30))+'s '+(loss.carrier!=null?'被带走':'倒下'):pp?'总伤害':p.isPull?'首钩 +'+fmt((r.set.path.hooks[0]?.t||0)/30+(settings.charged?0:Q.targetFrames/30))+'s':'全图'}</small></span></button>`;
     });
     const names=r.set.ctx.crew.filter(u=>!J.canUse(u)&&!crew.some(p=>p.name===u.name)).map(u=>u.name);
     const pending=crew.filter(p=>!p.u.c.known).map(p=>p.name);
     const head=`<h3>${settings.charged?'已在场，按第一轮技能就绪算':'一阶段击倒后，按序部署'}</h3>
       <p class="cHint">${settings.charged?'在场就绪模式。表内 + 秒数与地图都从尊主可被选中起算。':'表内 + 秒数从第一条血打空起算，地图下方可对照两种计时。'}
-      ${r.cost?'共 '+r.cost+' 费。':''} ${r.set.reserve?'为其他队友留 '+r.set.reserve+' 位。':''}</p>`;
-    const first=records.length?head+`<div class="cSteps">${trace.join('')}</div>`:
+      ${r.cost?'共 '+r.cost+' 费。':''}${r.set.changes.length?'拉稳后撤人，点黄色行查看时间。':''} ${r.set.reserve?'为其他队友留 '+r.set.reserve+' 位。':''}</p>`;
+    const first=records.length?switcher()+protectNote(r)+head+`<div class="cSteps">${leavePlan(r,crew,trace)}</div>`:
       note(!ctx.crew.length?'本局还没有干员。可先试 N18 示例，或关闭后用「识图」导入队伍。':
         r.set.count===0?'已无可用输出位，请调低预留人数或取消减重。':
         '当前队伍没有本页支持的输出技能，仍可查看拉位和震荡时钟。','amber')+
@@ -252,9 +299,9 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
     const focus=crew[watch];
     const selectedText=focus?.p?`<div class="cHint cDetail">${esc(focus.name)} · ${focus.p.casts.length?
       '开技 '+focus.p.casts.map(c=>sec(c.at)).join('、'):'未开技'}。${focus.p.first!=null?'首伤 '+sec(focus.p.first)+'。':''}按地图时间。</div>`:'';
-    const group=r.samples.map(({name,shot})=>`<div><span>${name}</span><b>${shot.fall==null?'余 '+num(shot.remaining):sec(shot.fall)}</b></div>`).join('');
+    const group=r.samples.map(({name,shot})=>`<div><span>${name}</span><b>${shot.cut?'计划中断':shot.fall==null?'余 '+num(shot.remaining):sec(shot.fall)}</b></div>`).join('');
     const ending=r.final.filter(p=>!p.live).map(p=>esc(p.name));
-    const summary=!records.length?'':r.shot.fall==null?
+    const summary=r.shot.cut?note('辅助提前离场或换人无效，请改用其他组合。当前伤害为上限。','amber'):!records.length?'':r.shot.fall==null?
       note('到 '+settings.until+' 秒还缺 '+num(r.shot.remaining)+' 伤害。'+(r.shot.party.some(p=>p.carrier!=null)?'莲座带走了输出，请检查装载时间。':r.shot.party.some(p=>p.dead)?'震荡已造成减员，请检查生存。':'可检查技能覆盖或加长时间。'),'amber'):
       note(`收尾还有 ${ctx.end.count} 个敌人。${ending.length?'按剩余生命，'+ending.join('、')+' 扛不住最后一次全屏法伤。请留撤退或保护。':'留意最后一次全屏法伤。'}`,ending.length?'amber':'');
     const removed=[...r.shot.party,...r.shot.support].filter(p=>p.carrier!=null);
@@ -265,7 +312,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       (records.length?`<h3>同一落位再试一次</h3><div class="cFacts">${group}</div>`:'')+
       (pending.length?note(esc(pending.join('、'))+' 仍有预设练度。','amber'):'')+
       (names.length?note('未计入输出　'+esc(names.join('、'))):'')+
-      note('假设第一形态已过。拉人和减重的干员只计站位、费用与功能，不计他们的输出。只估算技能覆盖，本次结果不能用于推断通关率。');
+      note('假设第一形态已过。已计安洁莉娜在场加速、停技回血和歌蕾蒂娅自身回复。两人只算辅助作用。未扣除小怪分火，不能用于推断整局通关率。');
   }
   function shiftPage(){
     const r=selected(),path=r.set.path;
@@ -340,13 +387,17 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
         ${input('sp','圣贤初始技力',0,99)}
         ${input('previous','已震荡次数',0,30)}
         ${field('clear','增援多久退场',[0,3,6,10,20,40],s=>s?'出场 '+s+' 秒后':'不模拟退场')}
-        ${input('recover','每人每秒治疗量',0,1500)}
+        ${input('recover','每人每秒额外治疗量',0,1500)}
         ${demo?input('growth','重构攻防生命（%）',0,30):''}
       </div>
       ${check('charged','已部署且首轮就绪，忽略转场费用')}
+      ${settings.charged?'':check('allowExit','拉稳后允许撤人换输出')}
       ${check('confusion','思维混乱')}
       ${check('karma','带阿纳萨羯磨，接第四结局')}
       ${settings.karma?check('carriers','莲座未击破，扣除装载后的输出'):''}
+      ${settings.karma&&settings.carriers?
+        '<div class="cFields">'+field('protect','保人预算',[0,2,6],n=>n?'可少打 '+n+'% 最大生命':'不提前撤退')+'</div>'+
+        note('按莲座接触前至少 1.5 秒安排撤退。每个对照场景原本能击破时须保持击破，其余场景限制额外剩余的领袖生命。') :''}
       <button class="cReset" data-cmd="reset">恢复初始条件</button>
       <h3>干员 · 星号含预设练度</h3><div class="cFacts">${party||'暂无干员'}</div>
       ${note('治疗量按每人在场时每秒实际收到的数值计算。预留位仅扣格数，队友消耗的费用请先扣除。默认不计额外治疗。')}`;
@@ -365,7 +416,16 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
     if(box.dataset.busy!=='false')return;
     if(cmd==='tab'){selectTab(value);return;}
     if(cmd==='who'){watch=+value;selectTab(tab);paint();return;}
-    if(cmd==='side'){side=value;watch=0;present();return;}
+    if(cmd==='side'){side=value;watch=0;pick=null;present();return;}
+    if(cmd==='policy'){
+      pick=+value;watch=0;present(true);return;
+    }
+    if(cmd==='exit'){
+      watch=+value;
+      const entry=people(selected())[watch];
+      if(entry?.life?.end!=null)frame=clamp(Math.round(entry.life.end*30),0,selected().set.line.until);
+      selectTab('moves');paint();return;
+    }
     if(cmd==='jump'){frame=clamp(+value,0,selected().set.line.until);paint();return;}
     if(cmd==='reset'){
       settings=reset(source);if(demo)settings.clear=6;run(true);

@@ -155,7 +155,7 @@ function barrage(loc,options={}){
   const count=bound(Math.trunc(options.count??12),1,30);
   let interval=0,n=1;
   if(skill.base_attack_time!=null){
-    interval=Math.max(1,Math.round((u.v.seconds+skill.base_attack_time)*100/u.v.speed*FPS));
+    interval=Math.max(1,Math.round((u.v.seconds+skill.base_attack_time)*100/Math.min(600,u.v.speed+(options.hookSpeed||0))*FPS));
     n=Math.ceil(Math.max(0,(u.skill.duration-.5)*FPS)/interval);
   }else if(skill.hit_interval){
     interval=frames(skill.hit_interval);
