@@ -4,10 +4,11 @@
 
 **[打开在线作战台](https://qiqiyzhu.github.io/RogueLens/)**　·　**[下载 Windows x64 版](https://github.com/QiQiyzhu/RogueLens/releases/latest)**　·　[试比「坏邻居」和「公害」](https://qiqiyzhu.github.io/RogueLens/#stage=坏邻居&n=15&vs=公害)　·　[计算方法](DATA.md)
 
-## N18 双王实战速查
+## N18 第二、第四结局速查
 
 | 现在遇到的问题 | 打开对应的独立示例 |
 | --- | --- |
+| 第四结局带谁上船，决战该面向哪里 | [授法 · 送船、清火与决战](https://qiqiyzhu.github.io/RogueLens/#demo=sermon) |
 | 第一刀摆哪里，前三球谁接 | [开局 · 挥砍与挡球](https://qiqiyzhu.github.io/RogueLens/#demo=guard) |
 | 刚打空第一条血，怎么拉开双王 | [朝谒 · 拉位与开技](https://qiqiyzhu.github.io/RogueLens/#demo=crown) |
 | 手里有羯磨，莲座要带走谁 | [二转四 · 撤退与换人](https://qiqiyzhu.github.io/RogueLens/#demo=relay) |
@@ -15,9 +16,18 @@
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
 
+打开[授法示例](https://qiqiyzhu.github.io/RogueLens/#demo=sermon)，从奎隆血量到 75% 时开始计时。示例首船在 +30.87 秒把蕾缪安放到 D9。格子被占就点「禁用登船格」重排。如果有人没能到达，在「队伍」标记后再看「清火」和「决战」。时间轴上能逐个看敌人的出场、路线与无阻挡到达时刻。[授法的计算与限制](METHODS.md#授法)
+
+![授法首船的登船次序和尼卢火范围](media/sermon.png)
+
+<details>
+<summary>展开查看双王第一刀与前三球</summary>
+
 打开[开局示例](https://qiqiyzhu.github.io/RogueLens/#demo=guard)，点「上一招」看第一刀。逻各斯在 H6 朝上能避开这次剑气，范围内有三处残影。「排班」可比较挡两球与三球的费用，漏球就到「转场技力」修正。实战中请先核对地图、移动速度与阻挡情况。[计算与验证](METHODS.md#双王开局)
 
 ![普通朝谒第一刀的叠线与逻各斯朝向建议](media/guard.png)
+
+</details>
 
 <details>
 <summary>展开看转场、清场和双莲座的操作示例</summary>
@@ -89,7 +99,7 @@
 五层羯磨路线上的粉色角标表示托生莲座可能装载干员。点格子看接触时段。试排会保守扣除被带走后的输出与回费。参考时刻以未受干扰的空载移动估算。
 
 - [N18 朝谒](https://qiqiyzhu.github.io/RogueLens/#stage=朝谒&n=18) 和 [N18 魂灵朝谒](https://qiqiyzhu.github.io/RogueLens/#stage=魂灵朝谒&n=18) 会根据阿纳萨羯磨切换敌组。点「推演双王转场」，先核对目标、预留位、费用和练度。切「拉位」查各钩的力度与距离，「震荡」查增援和收尾生存。带维娜、Mon3tr 或阿米娅的三技能，还能在「真伤」里看技能起止和分轮输出。
-- [N18 轻舟共渡](https://qiqiyzhu.github.io/RogueLens/#stage=轻舟共渡&n=18) 先核对层数。选择最右的双莲座，至多宣告 2 人，分别看两条路的装载时刻和剩余生命。在 [N18 授法](https://qiqiyzhu.github.io/RogueLens/#stage=授法&n=18) 切换「事件」查看承三身三个血线的上车点。进入无忧觉后勾选真正到场的人，按剩余费用重排。
+- [N18 轻舟共渡](https://qiqiyzhu.github.io/RogueLens/#stage=轻舟共渡&n=18) 先核对层数。选择最右的双莲座，至多宣告 2 人，分别看两条路的装载时刻和剩余生命。在 [N18 授法](https://qiqiyzhu.github.io/RogueLens/#stage=授法&n=18) 点「推演送船与决战」，可查三次血线触发后的部署时刻、条件出怪与清火。如有人没送达，在队伍页标记。
 
 ## 识图与本局面板
 

@@ -264,25 +264,9 @@ function duoStep(board,enemy,point){
   return sisters(board,point);
 }
 function seatStops(scene,picks=[]){
-  if(scene.board.title!=='授法')return [];
-  const bus=scene.routes.find(r=>r.enemy.name==='托生莲座'&&r.end[0]===13);
-  if(!bus||!bus.speed)return [];
-  const output=[];
-  let loaded=0,first=null;
-  const stops=new Set(picks);
-  for(const v of bus.visits){
-    const place=scene.spaces.find(p=>p.key===v.key);
-    if(!place)continue;
-    // All three transports fly horizontally from the left. Waiting at the
-    // second tile is fixed, so only *distance* after loading costs extra time.
-    const x=v.pos[0],contactX=x-.3;
-    const chosen=loaded<3&&stops.has(v.key);
-    const entry=v.start+(first==null?0:Math.max(0,x-.5-first)/bus.speed);
-    const contact=entry+.2*(loaded?2:1)/bus.speed;
-    output.push({...place,entry,contact,selected:chosen,full:loaded>=3});
-    if(chosen){if(!loaded)first=contactX;loaded++;}
-  }
-  return output;
+  if(scene?.board?.id!=='ro4_b_7')return [];
+  const ferry=common?require('./ferry'):root.LensFerry;
+  return ferry.stops(scene,picks);
 }
 function aoeRisk(scene,loc){
   // The saxophonist's orthogonal projectile is independent of melee contact.

@@ -206,12 +206,13 @@ test('invulnerability, independent arena, and lotus loading speed are respected'
   const stops=T.seatStops(first),carried=T.seatStops(first,stops.map(x=>x.key));
   assert.deepEqual(stops.map(x=>S.coord(x.pos)),['D3','D5','D7','D9','D11','D12']);
   assert.equal(carried.filter(x=>x.selected).length,3);
-  assert.equal(carried[1].contact-carried[0].contact,10);
+  // The lotus continues at full speed for the three-frame withdrawal delay.
+  assert.equal(Math.round(30*(carried[1].contact-carried[0].contact)),297);
   const second=setup('授法',common,{},{trigger:19}).scene;
   const c=T.seatStops(second);
   assert.equal(S.coord(c[0].pos),'C2');
   const loaded=T.seatStops(second,[c[0].key]);
-  assert.ok(Math.abs(loaded[1].contact-loaded[0].contact-30)<1e-7,'wait of ten seconds is not doubled');
+  assert.equal(Math.round(30*(loaded[1].contact-loaded[0].contact)),897,'300 wait frames and 597 moving frames');
 });
 test('twin separation changes mitigation and prevents interleaving gated waves',()=>{
   const a=setup('朝谒',common,{relics:[S.KARMA]});

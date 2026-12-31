@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.13.0.0")]
+[assembly: AssemblyVersion("0.14.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -236,6 +236,21 @@ sealed class Lens : Form {
             if(guard!="true")throw new Exception("Opening guard schedule mismatch");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".guard.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            string sermon=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{document.querySelector('#crownBoard [data-cmd=close]').click();" +
+                "document.querySelector('[data-action=sermonLab][data-v=demo]').click();" +
+                "const q=x=>document.querySelector('#sermonBoard '+x);" +
+                "if(!q('#sPanel').textContent.includes('30.87'))return false;" +
+                "q('[data-sact=tab][data-sv=end]').click();" +
+                "if(document.querySelectorAll('#sMap .mOrder').length!==4)return false;" +
+                "q('[data-sact=tab][data-sv=fires]').click();" +
+                "if(!q('#sPanel').textContent.includes('E18'))return false;" +
+                "q('[data-sact=tab][data-sv=ride]').click();" +
+                "return q('#sMessage').textContent.includes('11.03')})()");
+            if(sermon!="true")throw new Exception("Sermon transfer mismatched");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".sermon.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

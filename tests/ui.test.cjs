@@ -942,3 +942,56 @@ scenario('开局挡球与剑气能校正站位、切换预算并将逐球实况�
   }
   await $('#crownBoard [data-cmd=close]').click();
 });
+
+scenario('授法送船排位、减员与清火跨两区联动，无外部请求',async({page,$,text,change})=>{
+  page.setDefaultTimeout(12000);
+  const button=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const cmd=(k,v)=>button(k,v).click();
+  const pick=k=>$('#sermonBoard [data-sparam="'+k+'"]');
+  await page.goto(url+'#demo=sermon');
+  await $('#sermonBoard[open] #sNow').waitFor();
+  assert.match(await text('#sStrip'),/1,709,322/);
+  assert.match(await text('#sPanel'),/30\.87 秒 放/);
+  assert.equal(await $('#sMap .mOrder').count(),3);
+  assert.match(await text('#sMessage'),/11.03 秒/);
+  await cmd('mode','lock');await cmd('cell','D9');
+  assert.match(await text('#sPanel'),/168.83 秒/);
+  await cmd('mode','shade');await cmd('cell','D6');
+  assert.match(await text('#sPanel'),/169.9 秒/);
+  await cmd('resetRow');await cmd('trip',2);
+  assert.match(await text('#sPanel'),/Mon3tr\s+D7/);
+  await cmd('tab','end');
+  assert.equal(await $('#sMap .mOrder').count(),4);
+  assert.match(await text('#sPanel'),/6 \/ 6 部署位/);
+  await cmd('tab','fires');
+  assert.match(await text('#sPanel'),/Mon3tr\s+E18↑/);
+  assert.match(await text('#sPanel .sStats'),/治满消失\s*1 团/);
+  await pick('uptime').selectOption('0.65');
+  assert.match(await text('#sPanel .sStats'),/治满消失\s*0 团/);
+  await pick('uptime').selectOption('1');
+  await cmd('tab','crew');await cmd('lost','Mon3tr');
+  await cmd('tab','end');
+  assert.match(await text('#sPanel'),/已排除未送达的 Mon3tr/);
+  assert.equal(await $('#sMap .mMed').count(),0);
+  await cmd('tab','adds');await pick('batch').selectOption('10');
+  assert.match(await text('#sPanel'),/无羁的“盛怒”/);
+  assert.match(await text('#sPanel'),/190 个出场事件/);
+  await pick('pause').check();
+  assert.match(await text('#sPanel'),/159 个出场事件/);
+  await cmd('tab','clock');await cmd('relic','锈刃-久居');
+  await change('[data-sparam=stacks]','8');await cmd('fast');
+  assert.match(await text('#sMessage'),/无阻挡路线/);
+  await cmd('source');assert.match(await text('#sPanel'),/这趟空载/);
+  await cmd('source');assert.match(await text('#sMessage'),/决战可用 7 人/);
+  await page.setViewportSize({width:335,height:680});
+  for(const v of ['end','fires','adds','crew','clock','ride']){
+    await cmd('tab',v);
+    for(const k of ['#sermonBoard','#sPanel','#sTabs','.sChart'])
+      assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),v+' '+k);
+  }
+  await cmd('close');
+  await page.goto(url+'#stage='+encodeURIComponent('授法')+'&n=18');
+  await $('#routes [data-action=sermonLab]').first().click();
+  assert.match(await text('#sSource'),/本局队伍/);
+  await cmd('close');
+});
