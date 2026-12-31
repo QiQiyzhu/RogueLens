@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.16.0.0")]
+[assembly: AssemblyVersion("0.17.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -290,6 +290,28 @@ sealed class Lens : Form {
             if(sweep!="true")throw new Exception("Sermon escort results mismatched");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".sweep.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('#sermonBoard [data-sact=fPanel][data-sv=params]').click();" +
+                "document.querySelector('#sermonBoard [data-sact=fStorm]').click()");
+            done=false;
+            for(int i=0;i<400 && !done;++i){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "!!document.querySelector('#sermonBoard[open][data-computing=false] [data-sact=fPlan]')")=="true";
+            }
+            if(!done)throw new Exception("Sermon ranker unavailable");
+            string storm=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector('#sermonBoard '+x);" +
+                "if(!q('#sStrip').textContent.includes('思维混乱'))return false;" +
+                "if(!q('#sPanel').textContent.includes('111 套排法'))return false;" +
+                "q('[data-sact=fPage][data-sv=lag]').click();" +
+                "if(!q('.sgStep[data-sact]'))return false;" +
+                "q('[data-sact=fPage][data-sv=items]').click();" +
+                "return q('#sPanel').textContent.includes('两件都带 · 当前') && q('#sPanel').textContent.includes('只加投币玩具')})()");
+            if(storm!="true")throw new Exception("Sermon ranker results mismatched");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".storm.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

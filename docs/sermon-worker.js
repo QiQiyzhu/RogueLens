@@ -7,10 +7,12 @@ importScripts('schedule.js','operators.js','tempo.js','combat.js','sermon-data.j
   'sermon.js','sermon-run.js','sermon-sweep.js');
 self.onmessage=event=>{
   try{
-    const {ctx,z,options,sweep}=event.data;
+    const {ctx,z,options,sweep,guide,changes}=event.data;
     const set=LensSermonRun.prepare(ctx,z,options);
     const progress=info=>self.postMessage({info});
-    const report=sweep?LensSermonSweep.recommend(set,LensSermonSweep.resolve(set,sweep),{},progress):
+    if(guide&&!self.LensSermonGuide)importScripts('sermon-guide-data.js','sermon-guide.js');
+    const report=guide?LensSermonGuide.recommend(set,RLSermonGuideData,changes,progress):
+      sweep?LensSermonSweep.recommend(set,LensSermonSweep.resolve(set,sweep),{},progress):
       LensSermonRun.report(set,{},progress);
     self.postMessage({report});
   }catch(e){self.postMessage({failed:true});}

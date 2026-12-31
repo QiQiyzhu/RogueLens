@@ -1083,3 +1083,58 @@ scenario('无忧觉收尾 · 四种安排、击倒后地图与按敌人核对，
   assert.match(await text('#sMessage'),/首批漏 1 个/);
   await cmd('close');
 });
+
+scenario('无忧觉混乱排阵 · 模型、费用校正与藏品对照，335 像素可用',async({page,$,text})=>{
+  page.setDefaultTimeout(55000);
+  await page.goto(url+'#demo=storm');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const cmd=(k,v)=>b(k,v).click();
+  const box=k=>$('#sermonBoard [data-sparam="'+k+'"]');
+  const update=async(k,n)=>{await box(k).fill(String(n));await box(k).press('Tab');};
+  await $('#sermonBoard[data-computing=false] [data-sact=fPlan]').first().waitFor();
+  assert.match(await text('#sStrip'),/思维混乱/);
+  assert.match(await text('#sPanel'),/复测通过[\s\S]*复测通过数不代表整局胜率/);
+  assert.match(await text('#sPanel'),/111 套排法/);
+  assert.match(await text('#sPanel'),/47\.27 秒 清掉首批[\s\S]*29\.33 秒[\s\S]*171 费[\s\S]*24 \/ 24/);
+  assert.ok(await $('#sPanel [data-sact=fPlan]').count()>=2);
+  const cases=await $('#sPanel [data-sact=fAction]').count();
+  assert.ok(cases>=6);
+  await cmd('fPage','lag');
+  assert.equal(await $('#sPanel .sgStep[data-sact]').count(),cases);
+  await cmd('fAction');
+  assert.match(await text('#sMode'),/无忧觉|转场|现身/);
+  await cmd('fPage','units');
+  assert.ok(await $('#sPanel [data-sact=fEnemy]').count()>=4);
+  await cmd('fEnemy',1);
+  assert.match(await text('#sPanel'),/新硎/);
+  await cmd('fPage','damage');
+  await cmd('fSelect',1);
+  assert.match(await text('#sPanel'),/落地面板[\s\S]*潜能 6[\s\S]*专精 3/);
+  await cmd('fPlan',1);
+  await cmd('fPage','check');
+  assert.match(await text('#sPanel'),/少 3 费[\s\S]*晚半秒/);
+  assert.equal(await $('#sPanel .sfCase').count(),8);
+  await cmd('fPage','items');
+  assert.equal(await b('fPlan',0).getAttribute('aria-pressed'),'true');
+  assert.equal(await $('#sPanel .sgItem').count(),6);
+  assert.match(await text('#sPanel'),/两件都带 · 当前/);
+  assert.match(await text('#sPanel'),/236,207[\s\S]*6 \/ 24[\s\S]*1 \/ 24/);
+  assert.match(await text('#sStrip'),/95 源石锭/);
+  await page.setViewportSize({width:335,height:740});
+  for(const v of ['do','items','check','damage','units','lag']){
+    await cmd('fPage',v);
+    for(const k of ['#sermonBoard','#sPanel','#sTabs','.sChart'])
+      assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),v+' '+k);
+  }
+  await cmd('fPanel','params');
+  assert.equal(await box('sf_card_0').inputValue(),'34');
+  await update('sf_card_0',23);
+  assert.match(await text('#sPanel'),/实填/);
+  await cmd('fPrices');
+  assert.equal(await box('sf_card_0').inputValue(),'34');
+  await update('sf_reserve',4);
+  await cmd('fRun');
+  await $('#sermonBoard[data-computing=false] [data-sact=fStorm]').first().waitFor();
+  assert.match(await text('#sPanel'),/可用部署位只有 2 个/);
+  await cmd('close');
+});

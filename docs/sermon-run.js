@@ -42,10 +42,16 @@ function prepare(ctx,z,opts={}){
   const prelude=opts.wait?0:z.k.debut-z.k.transfer;
   const spacing=sec(fr(val(opts.spacing,.5,4,.8)));
   const slots=Math.max(0,ctx.view.cap-Math.floor(val(opts.reserve,0,ctx.view.cap,0)));
-  const prices=new Map(crew.map(u=>{
+  const estimated=new Map(crew.map(u=>{
     const seat=z.plan.sent.find(p=>p.u===u);
     const prior=opts.fresh?0:Math.min(2,seat.prior+1);
     return [u.name,Math.floor(u.v.dp*(1+prior*.5)+EPS)];
+  }));
+  // Fees shown on a post-transfer card supersede inferred redeployment
+  // multipliers. Only accept integer prices, never an empty input as zero.
+  const prices=new Map([...estimated].map(([name,guess])=>{
+    const observed=opts.card?.[name];
+    return [name,Number.isInteger(observed)&&observed>=0&&observed<=999?observed:guess];
   }));
   const lines=ctx.last.spaces.filter(p=>!opts.busy?.includes(p.key));
   const places=lines.filter(p=>opts.allowLane||!road.dwell.has(p.key));
@@ -58,7 +64,7 @@ function prepare(ctx,z,opts={}){
     const group=(t/fr(flame.flame)-1)%flame.groups.length;
     for(const pos of flame.groups[group])events.push({t,pos,key:T.tileKey(pos),at:S.coord(pos)});
   }
-  return {ctx,z,opts,crew,base,max,dp,rate,prelude,spacing,slots,prices,places,lines,healers,specs:safe,
+  return {ctx,z,opts,crew,base,max,dp,rate,prelude,spacing,slots,estimated,prices,places,lines,healers,specs:safe,
     events,road,side:escorts(ctx,road),steps:road.n-1};
 }
 function menu(set,spec,flank=false){
@@ -118,7 +124,7 @@ function pay(set,bank,m){
   const move={...m,at,price,bank:cost.dp,start,cast,notBefore:gate,
     chargeAt:cast,press:gate?[gate]:undefined};
   if(!m.core)return {move,wallet:cost};
-  const token=C.pay(cost,{u:{v:{dp:V.cost}}},0,set.spacing);
+  const token=C.pay(cost,{u:{v:{dp:V.cost}}},m.coreAfter==null?0:m.coreAfter+clock,set.spacing);
   if(!token||fr(token.at)-set.prelude>(set.bookUntil??set.steps))return null;
   return {move,wallet:token,core:{at:token.at-clock,bank:token.dp,price:V.cost}};
 }
@@ -419,6 +425,11 @@ function timeline(deploy,opts={}){
   function press(p,t){
     if(!p.m.spec.manual)return true;
     p.requestAt??=t;
+    if(opts.tapFrom){
+      const times=opts.tapFrom[p.u.name];
+      const index=events.reduce((n,e)=>n+Number(e.name===p.u.name),0);
+      if(times&&t<(times[index]??times.at(-1)))return false;
+    }
     if(t-p.requestAt<delay||t-last<gap||fixed.some(k=>Math.abs(t-k)<gap))return false;
     events.push({name:p.u.name,t,wanted:p.requestAt,key:p.m.key});
     p.requestAt=null;
@@ -529,10 +540,14 @@ function battle(set,deploy,over={}){
   const wave=threat(set,{...set.opts,...over});
   const income=[],hits=[],ledger={};
   const trace=!!over.trace;
+  let withhold=Math.floor(val(over.withhold??set.opts.withhold,0,99,0));
+  const bankLag=fr(val(over.bankLag??set.opts.bankLag,0,5,0));
   function earn(t,p,amount){
     // Credit only on the following frame. Never fund an operator
     // from an attack that the deployed agent has not yet made.
-    income.push({name:p.u.name,at:sec(t+prelude+1),amount});
+    const reserve=Math.min(withhold,amount);
+    withhold-=reserve;
+    if(amount>reserve)income.push({name:p.u.name,at:sec(t+prelude+1+bankLag),amount:amount-reserve,hit:t});
   }
   function log(t,p,type,amount,f){
     wave.notify(t,p,type,amount,f);
@@ -583,8 +598,30 @@ function validPayments(set,deploy,income){
   }
   return true;
 }
+
+// A skill and a paid deployment may compete for the same input frame.
+// Greedily advancing every placement can oscillate between two schedules.
+// Re-price a complete, already simulated schedule at its original frames.
+// No receipt generated on a different timeline can pay for this one.
+function lockPayments(set,deploy,income){
+  if(deploy.dropped.length||!validPayments(set,deploy,income))return null;
+  const bills=deploy.moves.concat(deploy.core?[deploy.core]:[]).sort((a,b)=>a.at-b.at);
+  let walletNow=wallet(set);
+  walletNow.credits=income.slice();
+  const paid=new Map();
+  for(const b of bills){
+    const t=b.at+sec(set.prelude);
+    const cost=C.pay(walletNow,{u:{v:{dp:b.price}}},t,set.spacing);
+    if(!cost||Math.abs(cost.at-t)>EPS)return null;
+    paid.set(b,cost.dp);
+    walletNow=cost;
+  }
+  const settle=m=>({...m,bank:paid.get(m)});
+  return {...deploy,moves:deploy.moves.map(settle),wallet:walletNow,
+    core:deploy.core?settle(deploy.core):null};
+}
 function run(set,order,over={}){
-  let deploy=book(set,order),first=null;
+  let deploy=book(set,order),first=null,fixed=null;
   const use=(over.credit??set.opts.credit)!==false;
   for(let i=0;i<5;i++){
     const shot=battle(set,deploy,over);
@@ -593,9 +630,14 @@ function run(set,order,over={}){
     const next=book(set,order,shot.income);
     if(sameTiming(deploy,next)&&validPayments(set,deploy,shot.income))
       return {...shot,deploy:next,loops:i+1};
+    if(i>0&&!fixed&&!set.opts.fastDraft&&shot.income.length){
+      const locked=lockPayments(set,deploy,shot.income);
+      if(locked)fixed={...shot,deploy:locked,settled:true};
+    }
     deploy=next;
   }
-  // A circular dependency is not a deployment plan.
+  if(fixed)return {...fixed,loops:5};
+  // A circular dependency without a paid replay has to use natural income.
   return {...first,conservative:true,loops:5};
 }
 
@@ -887,7 +929,7 @@ function show(set,line,raw){
     income:w.income.map(o=>({t:fr(o.at)-set.prelude,amount:o.amount,name:o.name})),
     left:w.remaining,damage:w.damage,fall,until,patients,released,waiting,
     times:w.lights.times,harm:w.lights.harm,clear:w.lights.clear,threat:w.threat,rest:rest.length,possible,
-    ignored:w.deploy.dropped.map(m=>m.name),conservative:!!w.conservative};
+    ignored:w.deploy.dropped.map(m=>m.name),conservative:!!w.conservative,settled:!!w.settled};
 }
 function report(set,opts={},progress=()=>{}){
   const plan=solve(set,{robust:24,...opts},progress);
@@ -904,7 +946,7 @@ function report(set,opts={},progress=()=>{}){
     initial:set.dp,seconds:sec(set.steps+1),prelude:set.prelude,slots:set.slots,rate:set.rate};
 }
 
-const api={path,prepare,menu,escorts,spearRoute,spearAt,threat,timeline,location,signature,tag,wallet,pay,conflict,book,wards,battle,validPayments,run,geometric,brief,solve,scenario,paired,variations,probes,compactTrial,show,report};
+const api={path,prepare,menu,escorts,spearRoute,spearAt,threat,timeline,location,signature,tag,wallet,pay,conflict,book,wards,battle,validPayments,lockPayments,run,geometric,brief,solve,scenario,paired,variations,probes,compactTrial,show,report};
 if(node)module.exports=api;
 else root.LensSermonRun=api;
 })(globalThis);

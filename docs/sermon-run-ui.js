@@ -1,17 +1,20 @@
 'use strict';
-window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt,sec,ft,pct,num,draw,move,change}){
+window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt,sec,ft,pct,num,draw,move,change,alter}){
   const N=window.LensSermonRun,F=window.LensFerry,T=window.LensTransit,S=window.LensSchedule;
   const {fr}=F,P=window.LensPlanner;
   const presets=['“文明的存续”','光环','《第二经济改革法》','骑士戒律·新编','医者-妙手'];
-  const toggles=[...presets,'金酒之杯','《大静谧》','“复仇者”','“苦痛的快乐”'];
+  const toggles=[...presets,'金酒之杯','《大静谧》','“复仇者”','“苦痛的快乐”','统帅肖像','投币玩具','折戟-破釜沉舟','老近卫军之锋','损坏的左轮弹巢'];
   const stamp=t=>(t>0?'+':t<0?'−':'')+ft(Math.abs(t));
-  const pages={moves:'操作',damage:'伤害',test:'容错',tail:'收尾',params:'条件'};
+  const pages={moves:'操作',damage:'伤害',test:'容错',tail:'收尾',guide:'排阵',params:'条件'};
   const Y=window.LensSermonSweep;
   const box=$('sermonBoard');
   const group=(key,items,current)=>`<div class="sSwitch">${items.map(([v,s])=>btn(key,v,s,v===current)).join('')}</div>`;
   let source,ctx,z,options,report,pane,side,pick,job=0,worker,timer,failed=false,working=false;
   let tail,branch=0,details='steps',enemyId=0;
-  const selection=()=>pane==='tail'&&tail?tail.rows[branch]:report?.rows[side];
+  let guide,planIndex=0,section='do',last='moves';
+  const info=()=>pane==='guide'?guide:report;
+  const selection=()=>pane==='guide'?guide?.rows[planIndex]:
+    pane==='tail'&&tail?tail.rows[branch]:report?.rows[side];
   const which=()=>selection()?.rows[pick];
   function stop(){
     ++job;clearTimeout(timer);
@@ -19,13 +22,13 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     box.dataset.computing='false';
   }
   function clear(){
-    stop();ctx=z=source=report=tail=null;failed=false;branch=0;details='steps';enemyId=0;
+    stop();ctx=z=source=report=tail=guide=null;planIndex=0;section='do';failed=false;branch=0;details='steps';enemyId=0;
   }
-  function init(end=false){
+  function init(end=false,storm=false){
     clear();
-    options={wave:true,credit:true,wait:false,tap:.3,spacing:.8,wind:1,skip:[],reserve:0,
+    options={card:{},bankLag:0,withhold:0,wave:true,credit:true,wait:false,tap:.3,spacing:.8,wind:1,skip:[],reserve:0,
       roundUp:false,fresh:false,treatOnly:false,reaction:1,slow:true,bindScale:1,inheritWait:false};
-    pane=end?'tail':'moves';side=0;pick=0;
+    pane=storm?'guide':end?'tail':'moves';last=pane;side=0;pick=0;
   }
   function bind(scene,record,data,cfg){
     if(z===record)return;
@@ -36,11 +39,13 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     pick=side=0;
   }
   function invalidate(){
-    stop();report=tail=null;failed=false;pick=side=branch=enemyId=0;details='steps';
+    stop();report=tail=guide=null;planIndex=0;section='do';failed=false;pick=side=branch=enemyId=0;details='steps';
   }
   function start(finish=false){
-    if(!ctx||working||(finish?tail||!report:report)||failed||!z.final.length)return;
-    const sweep=finish?report.outline:null;
+    const expert=finish==='guide';
+    if(!ctx||working||(expert?guide:finish?tail||!report:report)||failed||!z.final.length)return;
+    const sweep=!expert&&finish?report.outline:null;
+    const changes=expert?matchups():[];
     stop();
     const id=job;
     working=true;box.dataset.computing='true';
@@ -52,10 +57,12 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     const done=value=>{
       if(id!==job||!box.open)return;
       stop();
-      if(finish)tail=value;
+      if(expert)guide=value;
+      else if(finish)tail=value;
       else report=value;
       failed=!value;
-      if(value&&finish&&pane==='tail')focusFinish();
+      if(value&&expert&&pane==='guide'&&value.rows.length)focusPlan();
+      else if(value&&finish&&pane==='tail')focusFinish();
       else if(value&&!finish)move(Math.min(z.k.debut+fr(20.5),z.k.debut+value.rows[0].until));
       draw(true);
     };
@@ -68,7 +75,8 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
         if(id!==job)return;
         try{
           const set=N.prepare(ctx,z,options);
-          done(sweep?Y.recommend(set,Y.resolve(set,sweep),{},progress):N.report(set,{},progress));
+          done(expert?window.LensSermonGuide.recommend(set,window.RLSermonGuideData,changes,progress):
+            sweep?Y.recommend(set,Y.resolve(set,sweep),{},progress):N.report(set,{},progress));
         }catch{done(null);}
       },32);
     };
@@ -81,7 +89,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       };
       worker.onerror=e=>{e.preventDefault();fallback();};
       timer=setTimeout(fallback,75000);
-      worker.postMessage({ctx,z,options,sweep});
+      worker.postMessage({ctx,z,options,sweep,guide:expert,changes});
     }catch{fallback();}
   }
   function current(t){
@@ -95,11 +103,11 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     const amount=F.D.fire.resistance**live.length;
     const next=r.actions.find(o=>o.t>at);
     const entries=r.actions.filter(q=>!q.manual&&q.t<=now)
-      .map(q=>({t:q.t,value:-q.cost})).concat(r.income.filter(q=>q.t<=now).map(q=>({t:q.t,value:q.amount})));
+      .map(q=>({t:q.t,value:-q.cost})).concat(r.income.filter(q=>q.t<=now&&options.credit!==false&&!r.conservative).map(q=>({t:q.t,value:q.amount})));
     entries.sort((a,b)=>a.t-b.t||b.value-a.value);
-    let dp=report.initial,last=-report.prelude;
+    let dp=info().initial,last=-info().prelude;
     function advance(t){
-      dp=Math.min(z.plan.cfg.wallet.cap,dp+Math.max(0,t-last)*report.rate/F.FPS);
+      dp=Math.min(z.plan.cfg.wallet.cap,dp+Math.max(0,t-last)*info().rate/F.FPS);
       last=t;
     }
     for(const q of entries){advance(q.t);dp=Math.min(z.plan.cfg.wallet.cap,dp+q.value);}
@@ -136,7 +144,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   }
   function graph(s){
     const r=selection();
-    if(r.sweep)return tailGraph(s,r);
+    if(r.sweep&&(pane!=='guide'||s.now>=fr(20)&&r.released))return tailGraph(s,r);
     const x=t=>fmt(400*t/zDuration()),y=n=>fmt(68-64*n/ctx.enemy.health);
     const trend=r.life.map(([t,n])=>`${x(t)},${y(n)}`).join(' ');
     const keyT=Math.max(0,Math.min(zDuration(),s.at));
@@ -313,6 +321,141 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   }
 
 
+  function matchups(){
+    const p='统帅肖像',c='投币玩具',ore=source.ore||0;
+    const none=source.relics.filter(k=>k!==p&&k!==c);
+    const changes=['两件都不带','只加统帅肖像','只加投币玩具','两件都带'].map((title,i)=>{
+      const extra=[[],[p],[c],[p,c]][i];
+      const current=[p,c].every(n=>source.relics.includes(n)===extra.includes(n));
+      const crew=alter({relics:none.concat(extra)});
+      return {title:title+(current?' · 当前':''),crew};
+    });
+    for(const step of [-10,10]){
+      if(ore+step>=0&&ore+step<=999)
+        changes.push({title:'原藏品 · '+(ore+step)+' 锭',crew:alter({ore:ore+step})});
+    }
+    return changes;
+  }
+  function focusPlan(){
+    const r=selection();
+    if(!r)return;
+    pick=0;
+    enemyId=r.threat.units.find(v=>v.arrival!=null)?.id||r.threat.units[0]?.id||0;
+    move(z.k.debut+Math.min(r.until,fr(20.5)));
+  }
+  function feeInputs(){
+    const s=N.prepare(ctx,z,options);
+    const fields=z.final.map((u,i)=>{
+      const custom=options.card[u.name]!=null;
+      const title=esc(u.name)+(custom?' · 实填':' · 估');
+      return number('sf_card_'+i,title,0,999,s.prices.get(u.name));
+    });
+    return `${part('转场后头像费用',btn('fPrices','','恢复估算'))}
+      ${note('按当前面板逐人改。实填值优先，按首次费用试算也会保留实填。估算先合并局内加减费，再乘再部署倍率并向下取整。')}
+      <div class="sFields">${fields.join('')}</div>`;
+  }
+  function issue(r){
+    if(r.conservative)return warn('回费与开技互相影响，未找到能逐笔支付的完整排法。这套只花自然回费。');
+    if(r.settled)return note('开技与下人抢同一时刻。按表中时间延后落地，已复核每笔费用。');
+    return '';
+  }
+  function riskPanel(r){
+    const s=r.reserve,c=r.check;
+    const fees=s.groups.map(q=>q.from===q.to?q.from:q.from+'–'+q.to).join('、')||'无';
+    const rival=guide.rows.find(q=>q.id===guide.fastId);
+    const gained=rival?c.flags.filter((v,i)=>v&&!rival.check.flags[i]).length:0;
+    const lost=rival?c.flags.filter((v,i)=>!v&&rival.check.flags[i]).length:0;
+    return `${part('起手费用逐点复核')}
+      <div class="sgFees"><strong>${fees}</strong><small>${s.lo} 到 ${s.hi} 费内，可按本方案通过的整数起手费</small></div>
+      ${note('每档都重新安排最早落地和开技。多一费也可能改变时序，按当前档对表。')}
+      ${part('每次只改下列条件')}
+      <div class="sList">${r.away.map(q=>`<div class="sfCase ${q.ok?'ok':'miss'}">
+        <span>${esc(q.title)}</span><b>${q.paid?verdict(q.r):'未能全部落地'}</b></div>`).join('')}</div>
+      ${part('24 组交叉复测')}
+      ${stats([['按时落地',c.paid+' 组'],['落地并击倒',c.boss+' 组'],['触发后续',c.pending+' 组']])}
+      ${note('同时改变起手费、操作时间、增援前摇和落点，最早 0 到 3 点命中回费不动用，到账延后最多 0.46 秒。')}
+      ${rival&&rival!==r?note('和击倒优先相比，多过 '+gained+' 组，少过 '+lost+' 组。'):''}
+      ${note('预设复测不代表胜率。没按时下完、漏怪、未结算或触发第 40 秒后续都不计通过。')}`;
+  }
+  function comparePanel(){
+    return `${part('固定站位与下人顺序')}
+      ${note('按第一套「复测优先」试算。只比较这两件藏品或源石锭的影响，保留其他藏品、已送达的人和起手费用，重新计算开技时间。')}
+      <div class="sList">${guide.contrast.map(q=>`<div class="sgItem ${q.ok?'good':''}">
+        <span><strong>${esc(q.title)}</strong><small>${q.valid?verdict(q.r):'未能全部落地'}</small></span>
+        <b>${q.valid?q.check.passed+' / '+q.check.total:'—'}</b></div>`).join('')}</div>
+      ${note('右侧是 24 组交叉复测中通过的组数。仅在此作比较，不更改你的藏品清单。')}
+      ${btn('fPanel','params','改藏品或源石锭')}`;
+  }
+
+
+  function kit(p){
+    const u=z.final.find(x=>x.name===p.name);
+    const {c,v,skill}=u;
+    const gear=c.module?esc(c.module.replace('/',' · ')):'未装模组';
+    const cost=p.price+' 费'+(options.card[p.name]!=null?'（实填）':'（估算）');
+    const rank=c.rank>7?'专精 '+(c.rank-7):c.rank+' 级';
+    return `${part('落地面板',`<small>${c.known?'已录入':'含预设值'} · ${cost}</small>`)}
+      ${stats([['攻击',num(v.atk)],['攻速',num(v.speed)],['生命',num(v.hp)]])}
+      ${note('精英 '+c.phase+' · '+c.level+' 级 · 潜能 '+c.potential+' · 信赖 '+c.trust+' · '+gear)}
+      ${note('技能 '+c.skill+' · '+esc(p.skill||'普通攻击')+' · '+rank+(skill&&Number.isFinite(skill.sp)?
+        ' · 初始技力 '+fmt(skill.initial)+' / '+fmt(skill.sp):''))}
+      ${note('面板已计入局内修正。技能、天赋和临时效果在对应时点计入伤害。')}`;
+  }
+  function lagPanel(r){
+    const table=r.actions.map((q,i)=>{
+      const row=r.late[i];
+      const cells=row.map(v=>{
+        const reason=!v.earlier?'前序变化':v.t==null?'未执行':v.ok?'通过':
+          !v.complete?'未下完':v.hp>0?'未倒':v.pending?'后续':'漏怪';
+        const time=v.t!=null?' · 实际 '+stamp(v.t):'';
+        return `<i class="${v.ok?'ok':v.t==null?'idle':'miss'}" title="${reason+time}">${reason}</i>`;
+      });
+      return btn('fAction',q.i+'/'+q.t,`<span>${esc(q.name)}<small>${stamp(q.t)} ${q.manual?'开技':esc(q.label.split(' / ')[0])}</small></span>
+        ${cells.join('')}`,q.i===pick,'sgStep');
+    });
+    return `${part('单次操作慢几拍')}
+      ${note('固定此前所有操作，只推迟这一手，后面重新计算。点行可定位原计划时刻。')}
+      <div class="sgStep sgHeader"><span>计划时间</span><span>+0.3 秒</span><span>+0.6 秒</span><span>+1 秒</span></div>
+      <div class="sList">${table.join('')}</div>
+      ${note('未倒指奎隆未被击倒，后续指触发了第二批。灰格没有复现这一手，不能据此判断容错。')}`;
+  }
+
+
+  function guidePanel(){
+    if(!options.wave)return warn('排阵会检查首批增援。先在「条件」中勾选两路增援。');
+    if(!guide){
+      if(failed)return warn('本次排阵中断。可重试，或回到「操作」使用联合排位。')+btn('fRetry','','重试');
+      start('guide');
+      return `<div class="sfLoading"><b id="sfProgress">正在检查排法与费用…</b>
+        <p>候选最高伤害　<span id="sfDamage">—</span></p>
+        ${note('先排除缺人、错技能或费用不够的方案。模型只用于排序，时间表、复测和藏品对照均在本机重算。')}</div>`;
+    }
+    if(!guide.rows.length){
+      const reason=guide.slots<guide.min?'可用部署位只有 '+guide.slots+' 个，示例库至少要 '+guide.min+' 个。':
+        guide.need.length?'候选缺人或技能不符。可检查以下组合中的任一组。':'请检查转场费用、预留席位或可用格。';
+      return warn('没有匹配当前条件的完整排法。'+reason)+
+        (guide.slots>=guide.min?guide.need.map(x=>note(esc(x.replaceAll(' ','、')))).join(''):'')+
+        note('伊内丝用二技能，其余候选用三技能。其他队伍可以去「操作」从头搜索。')+
+        `<div class="sInline">${btn('fPanel','moves','联合排位')}${btn('fPanel','params','检查条件')}${btn('fStorm','','载入混乱示例')}</div>`;
+    }
+    const r=selection(),x=r.stats,q=r.check;
+    const status=`<div class="sfStatus ${r.ok?'ok':'warn'}"><strong>${verdict(x)}</strong>
+      <span>${x.fall!=null?'奎隆倒下 '+ft(x.fall):'首领未击倒'}</span></div>`;
+    const choices=group('fPlan',guide.labels.map((name,i)=>[i,name]),planIndex);
+    const tabs=group('fPage',[['do','出手'],['lag','慢按'],['check','容错'],['items','藏品'],['damage','面板'],['units','敌人']],section);
+    const data=stats([['支出',x.cost+' 费'],['我方退场',x.lost+' 人'],['复测通过',q.passed+' / '+q.total]]);
+    const content=section==='lag'?lagPanel(r):section==='items'?comparePanel():section==='check'?riskPanel(r):section==='damage'?damage():
+      section==='units'?(x.arrived?inspect(r):note('首领在第 20 秒前倒下，未触发首批。')):moves();
+    const caution=!r.ok?warn(x.pending?'已触发后续增援，当前排法不计通过。':'这套在当前条件下没有清场。可查看「藏品」比较差距。'):
+      q.passed<q.total/2?warn('这套在扰动下容易失误。请对照「容错」核实费用和开技时间。'):'';
+    return `${choices}${status}${data}${tabs}
+      ${section==='do'?note('只算第二条生命和首批增援。复测通过数不代表整局胜率。'):''}
+      ${caution}${content}
+      ${note('从 '+guide.count+' 套排法中找到 '+guide.visits+' 套能按时落地，当前条件过了 '+guide.accepted+' 套。模型与清场规则共挑出 '+guide.checked+' 套，另做 6 组干扰测试后排序。')}
+      ${note('基于 N18 授法的合成数据，「面板」可核对练度，「条件」可修改藏品。没有模拟第 40 秒后续增援、额外落雷和全局探索。')}`;
+  }
+
+
   function moves(){
     const r=selection();
     const plan=r.actions.map(q=>{
@@ -323,13 +466,13 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
         <span><b>${stamp(q.t)}</b><small>${tail}</small></span>`,q.i===pick,'sLine');
     }).join('');
     const absent=z.final.filter(u=>!r.rows.some(p=>p.name===u.name)).map(u=>esc(u.name));
-    return `${part('从奎隆现身起算',`<small>负数为现身前 · 净回费 ${fmt(report.rate)} / 秒</small>`)}
+    return `${part('从奎隆现身起算',`<small>负数为现身前 · 净回费 ${fmt(info().rate)} / 秒</small>`)}
       <div class="sList sfEvents">${plan||note('当前条件下未找到可执行的操作。请检查费用和可用人员。')}</div>
       ${absent.length?note('未排入这轮输出的乘客有 '+absent.join('、')+'。'):''}
-      ${note(`起手 ${fmt(report.initial)} 费，实际支出 ${r.cost} 费，命中回费 ${r.income.reduce((a,v)=>a+v.amount,0)} 费。`)}
-      ${r.fall!=null&&options.wave?btn('fPanel','tail','接着看增援与收尾',true):''}
+      ${note(`起手 ${fmt(info().initial)} 费，实际支出 ${r.cost} 费，命中回费 ${r.income.reduce((a,v)=>a+v.amount,0)} 费。`)}
+      ${pane!=='guide'&&r.fall!=null&&options.wave?btn('fPanel','tail','接着看增援与收尾',true):''}
       ${note('点操作行看对应时间与射程。位置数字按下场顺序标记。每次开技需等上一步操作完成。手动间隔 '+options.tap+' 秒。')}
-      ${r.conservative?warn('回费时点与后续部署相互影响，已改用只花自然回复的方案。'):''}
+      ${issue(r)}
       ${r.ignored.length?warn('费用或位置不足，已跳过 '+r.ignored.map(esc).join('、')):''}`;
   }
   function damage(){
@@ -341,6 +484,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
          <span><b>${num(q.damage)}</b><small>增援 ${num(q.side)}</small></span>
          <i style="width:${pct(q.damage/ctx.enemy.health)}"></i>`,i===pick,'sLine sfBand')).join('')}</div>
       ${p?`${part(esc(p.name)+' · '+esc(p.label))}
+        ${pane==='guide'?kit(p):''}
         ${stats([['物理',num(p.types.phys||0)],['法术',num(p.types.arts||0)],['真实与元素',num((p.types.true||0)+(p.types.element||0))]])}
         ${note(`首击 ${p.first==null?'无':stamp(p.first)}。${p.earned?'命中回费 '+p.earned+' 点。':''}${p.falls?'离场原因是 '+esc(p.falls)+'。':''}`)}`:''}
       ${part('首批两路增援',`<small>我方退场 ${deaths.length} 人</small>`)}
@@ -367,7 +511,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   }
   function params(){
     const price=options.dp??Math.min(z.plan.cfg.wallet.cap,z.plan.dp+z.plan.cfg.wallet.rate*sec(z.k.transfer-z.k.ko));
-    return `${part('转场准备',btn('fRun','','重新试算',true))}
+    return `${part('转场准备',btn('fRun','','重新试算',true)+btn('fPanel','guide','模型排阵'))}
       ${note('修改后点「重新试算」。先按已送达的乘客和登船前的部署次数算再部署费用，进入无忧觉时重置冷却。')}
       <div class="sFields">
       ${number('sf_dp','转场可支配费',0,z.plan.cfg.wallet.cap,price)}
@@ -377,6 +521,8 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       ${number('sf_wind','增援首击前摇（秒）',.1,3,options.wind,.1)}
       ${number('sf_ore','源石锭',0,999,source.ore||0)}
       ${number('sf_reaction','击倒后补位间隔（秒）',0,10,options.reaction,.1)}
+      ${number('sf_withhold','留存命中回费',0,99,options.withhold)}
+      ${number('sf_bankLag','到账延迟（秒）',0,5,options.bankLag,.05)}
       ${check('sf_credit','计先锋命中回费',options.credit)}
       ${check('sf_wait','等奎隆现身再部署',options.wait)}
       ${check('sf_wave','计首批两路增援',options.wave)}
@@ -386,9 +532,10 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       ${check('sf_roundUp','攻击间隔向上取帧',options.roundUp)}
       ${check('sf_treatOnly','Mon3tr 只普攻治疗',options.treatOnly)}
       ${check('sf_fresh','按首次部署费对照',options.fresh)}</div>
+      ${feeInputs()}
       ${part('参与决战的乘客')}
       <div class="sInline">${z.final.map(u=>btn('fWant',u.name,esc(u.name),!options.skip.includes(u.name))).join('')}</div>
-      ${part('试算藏品',btn('fPreset','','高配示例'))}
+      ${part('试算藏品',btn('fPreset','','高配示例')+btn('fStorm','','混乱示例'))}
       <div class="sInline">${toggles.map(n=>btn('fItem',n,esc(n),source.relics.includes(n))).join('')}</div>
       ${note('联排会同时考虑费用、开技、射程和首批接敌。默认避开奎隆行进格，不预支未来回费，只购买首个重构体。')}
       ${note('首领输出以无阻挡抵达时刻为限。击倒后，收尾计算至首批离场或第 95 秒。尼卢火按这次部署动态计算。未模拟额外留人、落雷、伊内丝对奎隆的控制，忽略首批以后的操船与增援。')}
@@ -399,6 +546,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     if(pane==='params')return nav+params();
     if(!z.final.length)return nav+warn('还没有到达无忧觉的乘客。先在队伍页安排送船，或试用高配示例。')+
       `<div class="sInline">${btn('tab','crew','选乘客')}${btn('fPreset','','高配示例')}</div>`;
+    if(pane==='guide')return nav+guidePanel();
     if(!report){
       if(failed)return nav+warn('这组条件未能完成试算。请核对参战干员和可用费用。')+btn('fRun','','重新试算');
       start();
@@ -420,9 +568,13 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   function action(key,v){
     if(!key.startsWith('f')||key==='face'||key==='fire'||key==='fast')return false;
     if(key==='fPanel'){
-      const prev=pane;pane=v;
+      const prev=pane;
+      if(v!==prev){stop();failed=false;}
+      pane=v;
+      if(v!=='params')last=v;
+      if(v==='guide'&&guide?.rows.length)focusPlan();
       if(v==='tail'&&tail)focusFinish();
-      if(prev==='tail'&&v!=='tail'){
+      if((prev==='tail'||prev==='guide')&&v!=='tail'&&v!=='guide'){
         pick=0;
         if(report)move(z.k.debut+Math.min(fr(20.5),selection().until));
       }
@@ -431,20 +583,32 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     if(key==='fRetry'){failed=false;draw(true);return true;}
     if(key==='fBranch'&&tail){branch=+v;focusFinish();draw(true);return true;}
     if(key==='fDetail'){details=v;draw(true);return true;}
-    if(key==='fEnemy'&&tail){
+    if(key==='fEnemy'&&(tail||pane==='guide'&&guide)){
       enemyId=+v;
       const q=selection().threat.units.find(x=>x.id===enemyId);
       if(q)move(z.k.debut+Math.max(q.at,(until(q)??selection().until)-1));
       draw();return true;
     }
-    if(key==='fRun'){invalidate();pane='moves';draw(true);return true;}
+    if(key==='fRun'){invalidate();pane=last==='guide'?'guide':'moves';draw(true);return true;}
+    if(key==='fStorm'){change('storm');return true;}
+    if(key==='fPlan'){
+      planIndex=+v;
+      if(section==='items')section='do';
+      focusPlan();draw(true);return true;
+    }
+    if(key==='fPage'){
+      section=v;
+      if(v==='items'){planIndex=0;focusPlan();}
+      draw(true);return true;
+    }
+    if(key==='fPrices'){options.card={};invalidate();draw();return true;}
     if(key==='fPreset'){change('preset');return true;}
     if(key==='fWant'){
       options.skip=options.skip.includes(v)?options.skip.filter(n=>n!==v):options.skip.concat(v);
       invalidate();draw();return true;
     }
     if(key==='fItem'){change('item',v);return true;}
-    if(!report)return true;
+    if(!info())return true;
     if(key==='fSide'){side=+v;pick=0;move(z.k.debut+Math.min(fr(20.5),selection().until));draw(true);return true;}
     if(key==='fSelect'){
       pick=+v;
@@ -462,7 +626,8 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     if(!k.startsWith('sf_'))return false;
     const key=k.slice(3);
     if(key==='ore'){change('ore',v);return true;}
-    if(key==='bind')options.bindScale=Number(v);
+    if(key.startsWith('card_'))options.card[z.final[+key.slice(5)].name]=v;
+    else if(key==='bind')options.bindScale=Number(v);
     else options[key]=v;
     invalidate();draw();return true;
   }

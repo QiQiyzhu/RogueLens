@@ -211,5 +211,5 @@ function check(){
   }
   return {navigation,decisions:24,manifest,fireCases,frames};
 }
-module.exports={context,initial,trace,crossTravel,brute,reference,check};
+module.exports={context,example,initial,trace,crossTravel,brute,reference,check};
 if(require.main===module)console.log(JSON.stringify(check()));

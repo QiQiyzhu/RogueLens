@@ -33,7 +33,8 @@ function cash(s,w){
   const bills=w.deploy.moves.map(m=>{
     const seat=s.z.plan.sent.find(q=>q.u.name===m.name);
     const counts=s.opts.fresh?0:Math.min(2,seat.prior+1);
-    const price=Math.floor(m.spec.u.v.dp*(2+counts)/2+1e-8);
+    const card=s.opts.card?.[m.name];
+    const price=Number.isInteger(card)&&card>=0&&card<1000?card:Math.floor(m.spec.u.v.dp*(2+counts)/2+1e-8);
     assert.equal(price,m.price);
     return {t:frame(m.at),price,bank:m.bank};
   });

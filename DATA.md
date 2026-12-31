@@ -12,6 +12,7 @@
 ## 干员与本局效果
 
 - [干员表生成器](tools/profiles.py)读取国服 [excel](https://github.com/Kengxxiao/ArknightsGameData/tree/master/zh_CN/gamedata/excel) 下的 character_table.json、skill_table.json、range_table.json。数值来自各精英阶段的等级端点和信赖加成，按等级线性插值、信赖至 100% 封顶，再加可解读的固定潜能及所选模组的单级固定属性。手填面板覆盖这些基础值，之后才套用本局条件。不要重复填入已经计算过的藏品效果。技能范围为通用表的格点，位移、召唤物、变形与部分模组效果未覆盖。
+- [无忧觉混乱排阵](METHODS.md#无忧觉混乱排阵)使用同版干员、敌人、关卡和藏品数据。阵容库和本地排序网络由公开数值推演生成，没有加入玩家战绩。费用计算另参考 [PRTS 部署费用](https://prts.wiki/w/部署费用) 和 [奎隆](https://prts.wiki/w/奎隆)。允许用转场后的实际头像费用覆盖推测值。
 - [无忧觉收尾](METHODS.md#无忧觉收尾)新增新硎、断刃和铁矛头的数值，阿米娅的击倒技力来自同版角色和模组表，重建命令同下。随机出生的时空范围与 30 次伤害规则另由社区资料交叉核对。
 - [无忧觉火力](METHODS.md#无忧觉火力)沿用同版配置。`python tools/lotus.py <cache>` 补充伊内丝、玛恩纳、维娜与 Mon3tr 技能和天赋参数、召唤物的阻挡与防御。`python tools/sermon.py <cache>` 提取首批增援标识与「妒」射程。增援的攻击前摇保留为可变假设。
 - [授法](METHODS.md#授法)用同版 `ro4_b_7.json`、敌人、装置、干员、收藏品和范围表。准备好与 atlas 相同的缓存后运行 `python tools/sermon.py <cache>` 重建 `docs/sermon-data.js`。首段位移、接触延迟和跳船窗口由社区算例单列在 [ferry.js](docs/ferry.js)，不视为配置值。

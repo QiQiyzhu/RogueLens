@@ -29,19 +29,23 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
   let sample,source,cfg,ctx,z,deploy,tab,clock,trip,zone,edit,row,focus,track,mode,face,activeSite;
 
   const lab=window.LensSermonRunUI({$,esc,btn,number,check,stats,part,note,warn,fmt,sec,ft,pct,num,
+    alter(mods){
+      const alt={...source,...mods};
+      return roster(alt,make(alt));
+    },
     draw(reset=false){if(tab==='fight')paint(reset);},move(t){if(tab==='fight')clock=t;},
     change(k,v){
-      if(k==='preset'){open('power');return;}
+      if(k==='preset'||k==='storm'){open(k==='storm'?'storm':'power');return;}
       if(k==='item')source.relics=switchItem(source.relics,v);
       if(k==='ore')source.ore=v;
       refresh();
     }});
 
   function init(){
-    lab.init(sample==='sweep');
+    lab.init(sample==='sweep',sample==='storm');
     const v=make({...source,name:'授法',depth:6,hard:false});
     ctx=U.prepare(T.assemble(v),roster(source,v),{chaos:source.confusion});
-    const wanted=(sample==='power'||sample==='sweep')?['伊内丝','玛恩纳','维娜·维多利亚','Mon3tr','阿米娅','蕾缪安','维什戴尔']:sample?['Mon3tr','蕾缪安','逻各斯','维什戴尔','伊内丝','玛恩纳','伊桑']:U.formation(ctx);
+    const wanted=(sample==='power'||sample==='sweep'||sample==='storm')?['伊内丝','玛恩纳','维娜·维多利亚','Mon3tr','阿米娅','蕾缪安','维什戴尔']:sample?['Mon3tr','蕾缪安','逻各斯','维什戴尔','伊内丝','玛恩纳','伊桑']:U.formation(ctx);
     cfg={wanted,pins:sample?{Mon3tr:{boat:2,at:'D7'}}:{},prior:{},ready:{},missing:[],
       first:10,gaps:[10,10,10],extend:0,pause:false,stacks:0,flex:1,funds:40,reserve:0,lead:1.5,spacing:.8,
       shadow:[[],[],[]],locked:[[],[],[]],meds:['',''],every:0,uptime:1,chain:true,pure:0,
@@ -52,11 +56,12 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
     sample=standalone;
     source=sample?example():structuredClone(read());
     source.name='授法';source.depth=6;source.hard=false;
-    if((sample==='power'||sample==='sweep')){source.ore=95;source.relics.push(...lab.presets);}
+    if((sample==='power'||sample==='sweep'||sample==='storm')){source.ore=95;source.relics.push(...lab.presets);}
+    if(sample==='storm'){source.confusion=true;source.relics.push('统帅肖像','投币玩具');}
     init();
-    if((sample==='power'||sample==='sweep'))tab='fight';
+    if((sample==='power'||sample==='sweep'||sample==='storm'))tab='fight';
     box.innerHTML=`<div class="sShell">
-      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
+      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${sample==='storm'?'N18 混乱示例':(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
         <div class="sSpace"></div>${btn('source','',sample?'用本局队伍':'试 N18 示例')}${btn('close','','关闭　×',false,'bare')}</div>
       <div class="sStrip" id="sStrip"></div>
       <div class="sWork">

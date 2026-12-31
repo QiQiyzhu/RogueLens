@@ -213,3 +213,30 @@
   .sfFinish svg{height:58px}
   .sfStatus strong{font-size:13px}
 }
+/* Local robustness ranking and fixed-roster comparisons */
+.sgFees,.sgItem{background:#151c20;padding:10px 12px;border-radius:8px}
+.sgItem{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px}
+.sgFees strong,.sgItem b{font:600 15px var(--mono);color:var(--mint)}
+.sgItem b{white-space:nowrap;color:#efb382}
+.sgItem.good b{color:var(--mint)}
+.sgFees small,.sgItem small{display:block;color:#b6c1c9;line-height:1.5;margin-top:3px}
+#sermonBoard[data-sermon=fight] #sPanel .sSwitch button[data-sact=fPage]{padding-inline:4px}
+#sermonBoard[data-sermon=fight] #sPanel .sSwitch button[data-sact=fPanel]{padding-inline:3px}
+#sermonBoard[data-sermon=fight] #sPanel .sSwitch button[data-sact=fPlan]{font-size:13px;padding-inline:4px}
+@media(max-width:560px){
+  #sermonBoard[data-sermon=fight] #sPanel .sSwitch button[data-sact=fPanel],
+  #sermonBoard[data-sermon=fight] #sPanel .sSwitch button[data-sact=fPage],
+  #sermonBoard[data-sermon=fight] #sPanel .sSwitch button[data-sact=fPlan]{font-size:12px}
+  .sgFees,.sgItem{padding:8px 10px}
+}
+#sermonBoard[data-sermon=fight] .sgStep{display:grid;grid-template-columns:minmax(116px,1.65fr) repeat(3,minmax(0,1fr));align-items:center;gap:4px;text-align:center;width:100%;padding:7px 9px;font-size:13px}
+#sermonBoard .sgStep span:first-child{text-align:left}
+#sermonBoard .sgStep small{display:block;color:#aab7bd}
+#sermonBoard .sgStep i{font-style:normal;background:#152120;padding:5px 1px;color:#96a3ad;font-size:12px;border-radius:5px}
+#sermonBoard .sgStep i.ok{color:var(--mint);background:#14352f}
+#sermonBoard .sgStep i.miss{color:#ffb785;background:#432c20}
+#sermonBoard .sgStep.sgHeader{color:#b7c5ca;font-size:12px}
+@media(max-width:560px){
+ #sermonBoard[data-sermon=fight] .sgStep{padding:5px 4px;grid-template-columns:minmax(96px,1.6fr) repeat(3,minmax(0,1fr));font-size:11px}
+ #sermonBoard .sgStep i,#sermonBoard .sgStep small,#sermonBoard[data-sermon=fight] .sgStep.sgHeader{font-size:10px}
+}
