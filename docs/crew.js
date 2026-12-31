@@ -88,6 +88,24 @@ window.LensCrew=function makeCrew({book,M,presets,E,$,dialog,b,esc,opts,range,li
     editingName=name;editing=info(name).c;
     showEditor();
   }
+
+  function gearControl(a,typing){
+    const node=$('gearLine');
+    if(!a.op.modules){node.hidden=true;return;}
+    const pending=typing&&$('unit_module')?.value;
+    const selected=pending||a.c.module;
+    const options=M.moduleChoices(a.op,a.c).map(m=>{
+      const label=m.code+'　'+m.name+' · '+m.level+' 级'+(m.missing.length?'　需 '+m.missing.join('、'):'');
+      return `<option value="${esc(m.id)}"${selected===m.id?' selected':''}${m.missing.length?' disabled':''}>${esc(label)}</option>`;
+    }).join('');
+    const stats=a.gear?Object.entries(a.gear.values).map(([k,n])=>{
+      const field=overrides[k]||(k==='redeploy'?'再部署':k);
+      return field+' '+(n>0?'+':'')+n+(k==='redeploy'?' 秒':'')+(k in a.c.manual?'（手填覆盖）':'');
+    }).join('　'):pending?'当前数值不满足装备条件，确认后将卸下模组。':'按当前精英阶段、等级和信赖开放。未装备时不加属性。';
+    node.innerHTML=`<label>模组<select id="unit_module"><option value="">未装备</option>${options}</select></label>
+      <small>${esc(stats)}</small>`;
+  }
+
   function showEditor(){
     const name=editingName,a=M.profile(book,name,editing),{op,c}=a;
     const original=M.profile(book,name,{...c,manual:{}}).v;
@@ -99,13 +117,13 @@ window.LensCrew=function makeCrew({book,M,presets,E,$,dialog,b,esc,opts,range,li
       ${select('potential','潜能',range(op.potential.length+1).map(i=>i+1),c.potential)}
       ${number('trust','信赖 %',c.trust,0,200)}
       ${c.skill?select('skill','携带技能',op.skills.map((s,i)=>i+1).filter(i=>op.skills[i-1].phase<=c.phase),c.skill,i=>'S'+i+' '+op.skills[i-1].name)+select('rank','技能等级',range(a.cap).map(i=>i+1),c.rank,i=>i<=7?i+' 级':'专精 '+(i-7)):''}
-      </div><div id="unitStats"></div>
+      </div><div id="gearLine"></div><div id="unitStats"></div>
       <details ${Object.keys(c.manual).length?'open':''}><summary>按面板修正 · 可选</summary>
-      <p class="tiny">空白沿用估算。填入值会覆盖基础面板。切换精英阶段、潜能或等级后请重新核对。</p><div class="profileFields">${Object.entries(overrides).map(([k,t])=>number('manual_'+k,t,c.manual[k],['atk','hp','speed'].includes(k)?1:0,M.fields[k],original[k])).join('')}</div></details>
-      <p class="tiny">按公开等级端点线性估算白值，计入信赖和潜能的固定属性。天赋、模组、分队、藏品及战中增益须另核对。技力按单独部署计算。</p>
+      <p class="tiny">填局外面板值，留空沿用估算。已经包含历史重构或藏品的战中数值会被再次加成。切换精英阶段、潜能、模组或等级后请重新核对。</p><div class="profileFields">${Object.entries(overrides).map(([k,t])=>number('manual_'+k,t,c.manual[k],['atk','hp','speed'].includes(k)?1:0,M.fields[k],original[k])).join('')}</div></details>
+      <p class="tiny">按公开等级端点线性估算白值，计入信赖、潜能和所选模组的固定属性。天赋、特性、分队、藏品及战中增益须另核对。技力按单独部署计算。</p>
       <div class="row">${!fromCard?b('backRoster','返回队伍','bare'):''}${b('confirmOperator',picked.has(name)?'确认这份练度':'确认并加入队伍','primary')}</div></div>`);
     $('crewEdit').addEventListener('input',ev=>{
-      if(ev.target.tagName==='INPUT'){readEditor();stats();}
+      if(ev.target.tagName==='INPUT'){readEditor();stats(true);}
     });
     $('crewEdit').addEventListener('change',ev=>{
       if(ev.target.tagName==='SELECT'){
@@ -127,13 +145,14 @@ window.LensCrew=function makeCrew({book,M,presets,E,$,dialog,b,esc,opts,range,li
       const key=el.id.slice(5);
       if(el.value==='')continue;
       if(key.startsWith('manual_'))vals.manual[key.slice(7)]=Number(el.value);
-      else vals[key]=Number(el.value);
+      else vals[key]=key==='module'?el.value:Number(el.value);
     }
     editing=M.normalize(book,editingName,vals);
   }
-  function stats(){
+  function stats(typing=false){
     const a=M.profile(book,editingName,editing),{v,skill:s}=a;
     const ft=M.trait(a);
+    gearControl(a,typing);
     $('unitStats').innerHTML=`<div class="profileStats">${Object.entries(overrides).map(([k,t])=>`<div><small>${t}</small><strong>${v[k]}</strong></div>`).join('')}</div>
       <div class="reach"><div><small>朝右 · 基础</small>${diagram(a,false)}</div>
       ${s?.range?`<div><small>技能范围</small>${diagram(a,true)}</div>`:''}

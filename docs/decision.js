@@ -5,6 +5,7 @@ const T=common?require('./transit'):root.LensTransit;
 const P=common?require('./planner'):root.LensPlanner;
 const W=common?require('./pressure'):root.LensPressure;
 const Policy=common?require('./policy'):root.LensPolicy;
+const Lotus=common?require('./lotus'):root.LensLotus;
 const WEIGHT=.35;
 const STRESS=[
   {speedFactor:1.06,output:.9,attack:1.08,late:false},
@@ -47,6 +48,12 @@ function compare(scene,old,proposal,opts,prepared,previous){
 // challenger's nominal score can compensate for added losses in the probes.
 // An optional observer is used only by the offline paired benchmark.
 function solve(scene,crew,opts,model,observe){
+  if(opts.lotus&&!opts.ruleOnly&&Lotus?.air(scene)){
+    const before=opts.pins?.length?null:solve(scene,crew,{...opts,lotus:false},model);
+    const outcome=Lotus.solve(scene,crew,opts,before?.answer);
+    if(outcome)return outcome;
+    if(before)return before;
+  }
   function search(key,settings){
     const ranked=P.rank(scene,crew,settings);
     const out=W.improve(ranked,settings);

@@ -21,7 +21,9 @@ function descriptor(u){
     block:u.block,heal:t.healer,arts:t.arts,range:u.base,hits:u.op.branch==='sword'?2:1,
     targets:u.op.branch==='centurion'?Math.max(1,u.block):1,regen:0,scale:1,
     echo:u.op.branch==='bombarder' ? .5 :0};
-  const trained=u.baseValues||u.v;
+  // Roguelike runes change base stats before a skill applies its percent.
+  // baseValues holds the out-of-run panel solely for showing the delta.
+  const trained=u.v;
   const active={...idle,air:t.aerial||t.burstAir,range:u.active,
     atk:Math.max(0,u.v.atk+trained.atk*(a.atk||0)),
     def:Math.max(0,u.v.def+trained.def*(a.def||0)),

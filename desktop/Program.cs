@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.6.0.0")]
+[assembly: AssemblyVersion("0.7.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -137,6 +137,26 @@ sealed class Lens : Form {
             if(riskCheck!="true")throw new Exception("Karma route unavailable");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".risk.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('[data-map=close]').click();document.querySelector('nav [data-screen=about]').click()");
+            await Task.Delay(150);
+            await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('[data-action=lotusLab]').click()");
+            done=false;
+            for(int i=0;i<150 && !done;++i){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "document.querySelectorAll('.lotusCast').length===3 && document.querySelectorAll('#seatMarkers text').length===2 && !!document.querySelector('.drawReport')")=="true";
+            }
+            if(!done)throw new Exception("Lotus calculation did not produce a trajectory");
+            string frame=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x);" +
+                "for(let i=0;i<4&&!q('#seatReadout').textContent.includes('礼炮落点');i++)q('[data-map=later]').click();" +
+                "q('#planResult').scrollTop=490;" +
+                "return q('#seatReadout').textContent.includes('礼炮落点') && q('.drawReport summary').textContent.includes('64')})()");
+            if(frame!="true")throw new Exception("Lotus time axis unavailable");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".lotus.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

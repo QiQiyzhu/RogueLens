@@ -19,7 +19,6 @@ window.LensLineup=function makePanel({stateOf,viewOf,book,Ops,FX,db,dialog,$,opt
     if(!pick.length&&!special&&!arr.some(({rule:r})=>r.inspiration||r.stack==='thought'))return '';
     return `<div class="line"></div><h3>本次作战条件</h3>
       ${special?`<label class="pair">本关位于诡谲断章<input type="checkbox" id="isEpisode" ${cfg.episode?'checked':''}></label>`:''}
-      ${arr.some(({rule:r})=>r.inspiration)?`<label class="pair">入场前使用灵感<select id="inspired">${opts(['','yes','no'],cfg.inspiration,k=>k==='yes'?'已使用':k==='no'?'未使用':'未知，不套用')}</select></label>`:''}
       ${arr.some(({rule:r})=>r.stack==='thought')?`<label class="pair">携带思绪数量<input type="number" min="0" max="99" id="thoughts" value="${cfg.thought}"></label>`:''}
       ${pick.map(({name,rule:r})=>`<label class="pair">${esc(name)} · 叠加层数<input type="number" min="0" max="${r.max}" data-layers="${esc(name)}" value="${cfg.counts[name]||0}"></label>`).join('')}`;
   }
@@ -27,6 +26,10 @@ window.LensLineup=function makePanel({stateOf,viewOf,book,Ops,FX,db,dialog,$,opt
     const cfg=FX.config(stateOf().field,db);
     if($('isEpisode'))cfg.episode=$('isEpisode').checked;
     if($('inspired'))cfg.inspiration=$('inspired').value;
+    if($('squadBonus')){
+      cfg.band=$('squadBonus').value;
+      for(const k of ['atk','def','hp'])cfg.growth[k]=+$('dev_'+k).value;
+    }
     if($('thoughts'))cfg.thought=+$('thoughts').value;
     for(const input of $('modalBody').querySelectorAll('[data-layers]'))cfg.counts[input.dataset.layers]=Number(input.value);
     return FX.config(cfg,db);

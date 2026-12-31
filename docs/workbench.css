@@ -16,6 +16,19 @@
 .crewMeta{color:#adb7bf;font-size:12px;margin-top:7px}
 .crewChips{margin:9px 0;gap:5px;max-height:94px;overflow:auto}
 .crewChips button{padding:4px 7px;font-size:12px}
+.develop{margin:12px 0;padding:12px;border:1px solid #374449;border-radius:10px;background:#192225}
+.develop .between,.devInputs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.develop .row{gap:5px}
+.develop small{display:block;line-height:1.5;margin:7px 0;font-size:12px;color:var(--muted)}
+.develop .pair{gap:6px;flex-wrap:wrap}
+.develop .pair select{max-width:100%;text-overflow:ellipsis}
+.devInputs{margin:10px 0}
+.devInputs label{display:grid;gap:4px;font-size:12px;color:var(--muted);flex:1;min-width:57px}
+.devInputs input{width:100%;min-width:0;font-size:15px;padding:6px;color:var(--f)}
+#gearLine{margin:10px 0}
+#gearLine label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;font-size:13px}
+#gearLine select{width:100%;min-width:0;text-overflow:ellipsis}
+#gearLine small{display:block;color:var(--muted);margin-top:6px;line-height:1.55}
 .profileFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
 #modalBody .profileFields label{display:grid;grid-template-columns:minmax(66px,auto) 1fr;align-items:center;gap:6px;font-size:12px;margin:7px 0 0;min-width:0;color:#c3cbd1}
 .profileFields input,.profileFields select{min-width:0;width:100%;font-size:13px}

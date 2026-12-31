@@ -8,10 +8,24 @@ const preferred={
   '棘刺':3,'拉普兰德':2,'乌尔比安':2,'黍':3,'塞雷娅':2,'古米':1,'斑点':1,'蛇屠箱':2,
   '泥岩':2,'维什戴尔':3,'提丰':2,'能天使':3,'寒芒克洛丝':2,'梅':1,'松果':1,'逻各斯':3,
   '妮芙':2,'澄闪':3,'艾雅法拉':3,'荒芜拉普兰德':3,'焰影苇草':3,'纯烬艾雅法拉':1,'铃兰':3,
-  '巫恋':2,'缄默德克萨斯':3,'麒麟R夜刀':3,'砾':2,'伊桑':2,'阿斯卡纶':2,'艾拉':3,'新约能天使':3
+  '巫恋':2,'缄默德克萨斯':3,'麒麟R夜刀':3,'砾':2,'伊桑':2,'阿斯卡纶':2,'艾拉':3,'新约能天使':3,'蕾缪安':3
 };
 const fields={hp:99999,atk:9999,def:9999,res:100,dp:99,block:12,speed:600};
 const has=(book,name)=>typeof name==='string'&&own(book.units,name);
+
+
+function moduleChoices(op,c){
+  return (op.modules||[]).flatMap(m=>m.ranks.map((values,i)=>{
+    const missing=[];
+    if(c.phase<m.phase||c.phase===m.phase&&c.level<m.level)missing.push('精'+m.phase+' Lv.'+m.level);
+    if(c.trust<m.trust[i])missing.push('信赖 '+m.trust[i]+'%');
+    return {id:m.id+'/'+(i+1),code:m.id,level:i+1,name:m.name,values,missing};
+  }));
+}
+function moduleFor(op,c){
+  if(!c.module||typeof c.module!=='string')return null;
+  return moduleChoices(op,c).find(m=>!m.missing.length&&m.id===c.module)||null;
+}
 
 function normalize(book,name,input={}){
   if(!has(book,name))return null;
@@ -25,9 +39,12 @@ function normalize(book,name,input={}){
   for(const [key,top] of Object.entries(fields)){
     if(Number.isFinite(c.manual?.[key]))manual[key]=bound(c.manual[key],['hp','atk','speed'].includes(key)?1:0,top);
   }
-  return {phase,level:bound(c.level,1,cap,cap),skill,rank:limit?bound(c.rank,1,limit,Math.min(limit,7)):0,
+  const ready={phase,level:bound(c.level,1,cap,cap),skill,rank:limit?bound(c.rank,1,limit,Math.min(limit,7)):0,
     trust:bound(c.trust,0,200,0),potential:bound(c.potential,1,1+op.potential.length),
     known:c.known===true,manual};
+  const gear=moduleFor(op,{...ready,module:c.module});
+  if(gear)ready.module=gear.id;
+  return ready;
 }
 
 function skillData(op,c){
@@ -51,13 +68,17 @@ function profile(book,name,input){
   for(const part of op.potential.slice(0,c.potential-1)){
     for(const key of Object.keys(part))v[key]+=part[key];
   }
+  const gear=moduleFor(op,c);
+  // Each level is a complete stat line. Only apply the selected line, then
+  // apply explicit displayed values once, before in-run multipliers.
+  if(gear)for(const [key,value] of Object.entries(gear.values))v[key]+=value;
   Object.assign(v,c.manual);
   const skill=skillData(op,c);
   // An idle liberator neither attacks nor blocks. High tiles do not hold lanes.
   const block=op.high||['librator','stalker'].includes(op.branch)?0:v.block;
   const base=book.ranges[p[1]];
   const active=book.ranges[skill?.range]||base;
-  return {name,c,op,v,skill,block,base,active,interval:v.seconds*100/v.speed,
+  return {name,c,op,v,gear,skill,block,base,active,interval:v.seconds*100/v.speed,
     maxLevel:p[0],cap:Math.min([4,7,10][c.phase],op.skills[c.skill-1]?.ranks.length||0)};
 }
 
@@ -68,7 +89,7 @@ function trait(a){
   const healer=op.job==='医疗'&&b!=='incantationmedic'||b==='bard';
   const noAttack=healer||['librator','phalanx'].includes(b);
   const arts=op.job==='术师'||['lordart','artsfghter','slower','ritualist','summoner','underminer','blessing','incantationmedic'].includes(b);
-  const aerial=(!noAttack&&ranged&&!['bombarder','siegesniper','reaperrange'].includes(b))||
+  const aerial=(!noAttack&&ranged&&b!=='bombarder')||
     ['lord','agent','slower','ritualist','summoner','underminer','blessing','incantationmedic','tactician','traper','geek'].includes(b);
   const burstAir=c.skill===3&&['锏','玛恩纳','维什戴尔','麒麟R夜刀','缄默德克萨斯'].includes(name);
   const splash=['aoesniper','splashcaster','bombarder','reaper','stalker','closerange','centurion','chain'].includes(b);
@@ -115,7 +136,7 @@ function clean(book,squad,details){
 }
 function describe(a){
   const c=a.c;
-  return '精'+c.phase+' Lv.'+c.level+(c.skill?' · S'+c.skill+' '+(c.rank>7?'专'+(c.rank-7):c.rank+'级'):'')+(c.known?'':' · 预设');
+  return '精'+c.phase+' Lv.'+c.level+(c.skill?' · S'+c.skill+' '+(c.rank>7?'专'+(c.rank-7):c.rank+'级'):'')+(a.gear?' · '+a.gear.code+' '+a.gear.level+'级':'')+(c.known?'':' · 预设');
 }
 function readiness(skill){
   if(!skill)return '无主动技能';
@@ -127,7 +148,7 @@ function readiness(skill){
 function rotate(cells,dir){
   return cells.map(([x,y])=>dir===1?[-y,x]:dir===2?[-x,-y]:dir===3?[y,-x]:[x,y]);
 }
-const api={normalize,profile,trait,tags,has,clean,describe,readiness,rotate,fields};
+const api={moduleChoices,moduleFor,normalize,profile,trait,tags,has,clean,describe,readiness,rotate,fields};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensOps=api;
 })(globalThis);

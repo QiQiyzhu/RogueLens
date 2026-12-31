@@ -1,6 +1,7 @@
-"""Derive the local operator reference from three public numeric tables.
+"""Derive the local operator reference from public numeric tables.
 
 Pass paths to character_table.json, skill_table.json, and range_table.json.
+Optionally supply --gear with the cached catalog, equipment and favor tables.
 Does not fetch data. Outputs neither character art nor game descriptions.
 """
 import argparse
@@ -11,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ATTR = ('maxHp', 'atk', 'def')
 EXTRA = ('cost', 'blockCnt', 'magicResistance', 'baseAttackTime', 'respawnTime')
 PLUS = {'MAX_HP':'hp', 'ATK':'atk', 'DEF':'def', 'COST':'dp',
-        'RESPAWN_TIME':'redeploy', 'MAGIC_RESISTANCE':'res', 'ATTACK_SPEED':'speed'}
+        'RESPAWN_TIME':'redeploy', 'MAGIC_RESISTANCE':'res', 'ATTACK_SPEED':'speed',
+        'BLOCK_CNT':'block'}
 CHARGE = {'INCREASE_WITH_TIME':'time', 'INCREASE_WHEN_ATTACK':'hit',
           'INCREASE_WHEN_TAKEN_DAMAGE':'hurt', 8:'passive'}
 JOBS = dict(PIONEER='先锋', WARRIOR='近卫', TANK='重装', SNIPER='狙击', CASTER='术师',
@@ -88,13 +90,54 @@ def generate(chars, skills, ranges):
     return dict(units=units, ranges=cells)
 
 
+def add_modules(units, chars, catalog, records, favor):
+    favor_percent = {v["level"]: v["data"]["percent"] for v in favor["favorFrames"]}
+    for char_id, keys in catalog["charEquip"].items():
+        char = chars.get(char_id)
+        # The same name may occur on a temporary recruitment card or on a
+        # profession alternate that has a different kit. Bind by character ID.
+        if (not char or char_id == "char_512_aprot" or char["name"] not in units
+                or char["isNotObtainable"] and not char_id.startswith("char_5")):
+            continue
+        unit = units[char["name"]]
+        modules = []
+        for key in keys:
+            if key not in records:
+                continue
+            entry = catalog["equipDict"][key]
+            assert entry["charId"] == char_id and not entry["tmplId"]
+            code = entry["typeName1"] + "-" + entry["typeName2"]
+            assert all(m["id"] != code for m in modules)
+            costs, rows = [], []
+            for i, phase in enumerate(records[key]["phases"], 1):
+                assert phase["equipLevel"] == i
+                costs.append(favor_percent[entry["unlockFavors"][str(i)]])
+                values = {}
+                for item in phase["attributeBlackboard"] or []:
+                    attr = PLUS[item["key"].upper()]
+                    assert attr not in values and int(item["value"]) == item["value"]
+                    values[attr] = int(item["value"])
+                rows.append(values)
+            modules.append(dict(id=code, name=entry["uniEquipName"],
+                                phase=int(entry["unlockEvolvePhase"][-1]), level=entry["unlockLevel"],
+                                trust=costs, ranks=rows))
+        if modules:
+            unit["modules"] = modules
+
+
 def main():
     p = argparse.ArgumentParser()
     for f in ('characters', 'skills', 'ranges'):
         p.add_argument(f, type=Path)
+    p.add_argument('--gear', type=Path, help="Directory containing module and favor tables")
     p.add_argument('--out', type=Path, default=ROOT/'docs'/'profiles.js')
     args = p.parse_args()
-    doc = generate(*map(read, (args.characters, args.skills, args.ranges)))
+    chars = read(args.characters)
+    doc = generate(chars, read(args.skills), read(args.ranges))
+    if args.gear:
+        add_modules(doc["units"], chars, *[read(args.gear / (name+"_table.json"))
+                                           for name in ("uniequip", "battle_equip", "favor")])
+        print("Modules", sum(len(u.get("modules", [])) for u in doc["units"].values()))
     js = json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
     args.out.write_bytes(('window.RLProfiles='+js+';\n').encode('utf-8'))
     print('Units', len(doc['units']), 'skills', sum(len(v['skills']) for v in doc['units'].values()),

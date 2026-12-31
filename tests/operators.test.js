@@ -22,6 +22,49 @@ function setup(squad,relics=[],override={}){
   return {a,state,units:F.roster(M,B,R,state,a)};
 }
 
+
+test('模组单级属性按精英阶段、等级、信赖校验，面板修正优先',()=>{
+  let count=0,seen=0;
+  for(const [name,op] of Object.entries(B.units)){
+    const base=profile(name,{trust:100});
+    if(op.modules)seen++;
+    for(const gear of op.modules||[]){
+      count++;
+      for(const [i,values] of gear.ranks.entries()){
+        const module=gear.id+'/'+(i+1);
+        const out=profile(name,{module,trust:100});
+        assert.equal(out.gear.id,module);
+        for(const [k,v] of Object.entries(values))assert.equal(out.v[k],base.v[k]+v,name+' '+module+' '+k);
+        assert.equal(profile(name,{module,trust:100,level:gear.level-1}).gear,null);
+        assert.equal(profile(name,{module,trust:100,phase:1}).gear,null);
+        if(gear.trust[i])assert.equal(profile(name,{module,trust:gear.trust[i]-1}).gear,null);
+        assert.equal(profile(name,{module,trust:gear.trust[i],level:gear.level}).gear?.id,module);
+      }
+    }
+  }
+  assert.deepEqual([count,seen],[513,393]);
+  assert.equal(profile('阿米娅',{module:'AFT-X/1'}).gear,null);
+  assert.equal(profile('维什戴尔',{module:'BOM-X/3',trust:100}).v.atk,842);
+  assert.equal(profile('维什戴尔',{module:'BOM-X/3',trust:100,manual:{atk:888}}).v.atk,888);
+  const a=setup(['维什戴尔'],[],{details:{维什戴尔:{trust:100,module:'BOM-X/3'}}});
+  assert.equal(a.units[0].v.speed,107);
+  assert.equal(a.units[0].v.atk,842);
+  for(const val of ['BOM-X/4',[],{},3,'constructor','__proto__']){
+    assert.equal(profile('维什戴尔',{module:val,trust:100}).gear,null);
+  }
+});
+test('攻城手与散射手可常态对空，投掷手仅按技能条件',()=>{
+  const list=Object.keys(B.units).filter(n=>['siegesniper','reaperrange'].includes(B.units[n].branch));
+  assert.equal(list.length,11);
+  for(const n of list){
+    const u=profile(n,{phase:0,skill:1});
+    assert.ok(M.trait(u).aerial,n);
+    assert.ok(tag(n,u.c).includes('对空'),n);
+  }
+  assert.equal(M.trait(profile('迷迭香')).aerial,false);
+  assert.equal(M.trait(profile('维什戴尔')).aerial,false);
+});
+
 test('所有职业、阶段与技能等级均能解析且无缺失射程',()=>{
   assert.equal(Object.keys(B.units).length,451);
   let count=0;
@@ -77,6 +120,34 @@ test('导入时丢弃伪造干员、非数值和无效技能，并保留队伍�
   assert.deepEqual(r.details.芬.manual,{dp:0,speed:600});
   assert.equal(r.details.芬.level,1);assert.equal(r.details.芬.known,false);
   assert.equal(M.profile(B,'constructor',{}),null);
+});
+
+
+test('历史重构数值和分队与收藏品百分比相加，再应用战中技能',()=>{
+  const C=require('../docs/combat');
+  const field={growth:{atk:30,hp:18,def:12},band:'spear20'};
+  const details={逻各斯:{skill:3,rank:10,level:90,trust:100}};
+  const u=setup(['逻各斯'],['损坏的左轮弹巢'],{field,details}).units[0];
+  assert.equal(u.v.atk,Math.round(u.baseValues.atk*1.85));
+  assert.equal(u.v.hp,Math.round(u.baseValues.hp*1.38));
+  assert.equal(u.v.def,Math.round(u.baseValues.def*1.12));
+  assert.equal(C.descriptor(u).active.atk,u.v.atk*4);
+  assert.equal(F.squadMode(field,8,false),'spear15');
+  assert.equal(F.squadMode(field,18,true),'');
+  assert.deepEqual(F.growth({atk:40,hp:-5,def:14.8}),{atk:30,hp:0,def:14});
+  assert.equal(F.persistent(field,R).band,'');
+  assert.deepEqual(F.persistent(field,R).growth,field.growth);
+});
+test('魂灵护送 II 在使用灵感后生效，同行换关清空触发条件',()=>{
+  const field={band:'escort',inspiration:'yes'};
+  const unit=setup(['逻各斯'],[],{field}).units[0];
+  assert.equal(unit.v.redeploy,unit.baseValues.redeploy-12);
+  assert.equal(F.battle(field,R,[]).inspiration,'yes');
+  const reset=F.battle(field,R,[],true);
+  assert.equal(reset.inspiration,'');
+  assert.equal(reset.band,'escort');
+  const after=setup(['逻各斯'],[],{field:reset}).units[0];
+  assert.equal(after.v.redeploy,after.baseValues.redeploy);
 });
 
 test('职业和位置选择器、协议人数、技能消耗与源石锭不会重复计算',()=>{

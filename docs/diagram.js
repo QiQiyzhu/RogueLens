@@ -3,7 +3,7 @@
 const T=root.LensTransit,S=root.LensSchedule;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyph={A:'空',S:'入',U:'出',I:'传',G:'守',O:'◎',x:'║',d:'−',i:'♦',v:'▲',b:'➚',t:'∴',T:'∴',z:'×',M:'〰',m:'〰',X:'〰'};
-function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[],highlight=[],passed=[]}={}){
+function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[],highlight=[],passed=[],markers=false}={}){
   const {board,region,blocked}=scene;
   const tile=40,pad=24,wide=region.width*tile+pad+5,tall=region.height*tile+pad+5;
   const x=i=>pad+(i-region.min+.5)*tile,y=j=>pad+(j+.5)*tile;
@@ -56,7 +56,38 @@ function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[
   const desc=route?route.enemy.name+' · '+S.coord(route.start)+' 到 '+S.coord(route.end):'未选敌人';
   return `<svg class="laneMap${mini?' smallMap':''}" viewBox="0 0 ${wide} ${tall}" role="${mini?'img':'group'}" aria-label="${esc(desc)}">
     <g>${fills.join('')}</g><g class="traces" opacity="${layer==='path'?'1':'.43'}">${line.join('')}</g>
-    <g>${notes.join('')}</g><g>${badges.join('')}</g><g class="hitbox">${hot.join('')}</g></svg>`;
+    <g>${notes.join('')}</g><g>${badges.join('')}</g>${markers?'<g id="seatMarkers" aria-hidden="true"></g>':''}<g class="hitbox">${hot.join('')}</g></svg>`;
 }
-root.LensDiagram={map};
+
+// Coordinates and HP are numerical predictions at a chosen tick. All
+// artwork here consists of chart primitives in the same axes as the grid.
+function pointers(scene,record,tick){
+  const x=i=>24+(i-scene.region.min+.5)*40,y=j=>24+(j+.5)*40;
+  const shot=record.events.find(e=>e.at===tick);
+  let drawn='';
+  if(shot){
+    const a=x(shot.x),b=y(shot.y);
+    drawn+=`<circle cx="${a}" cy="${b}" r="${40*shot.outer}" fill="#e8a34a17" stroke="#ffc37d" stroke-width="1.1" stroke-dasharray="3 3"/>
+      <circle cx="${a}" cy="${b}" r="${40*shot.inner}" fill="#ffc37d20" stroke="#ffdd9a" stroke-width="1.2"/>`;
+  }
+  const [a,b]=record.lanes;
+  const close=(a.x[tick]-b.x[tick])**2+(a.y[tick]-b.y[tick])**2<.75&&
+    !((a.flags[tick]|b.flags[tick])&24);
+  for(const [i,row] of record.lanes.entries()){
+    const flags=row.flags[tick];
+    if(flags&24)continue;
+    const xx=x(row.x[tick]),yy=y(row.y[tick]),dx=i?10:-10,dy=i?10:-10;
+    const sx=close?dx:0,sy=close?dy:0;
+    const ink=i?'#98c8ff':'#ffba80';
+    drawn+=`<g transform="translate(${xx} ${yy})">
+      ${close?`<path d="M0 0L${sx} ${sy}" stroke="${ink}" stroke-width="2.5"/><circle r="2.2" fill="${ink}"/>`:''}
+      <g transform="translate(${sx} ${sy})">
+        <circle r="10" fill="#17242c" stroke="${ink}" stroke-width="2"/>
+        <text text-anchor="middle" dominant-baseline="central" font-size="12" fill="${ink}">${i?'E':'B'}</text>
+      </g></g>`;
+  }
+  return drawn;
+}
+
+root.LensDiagram={map,pointers};
 })(globalThis);

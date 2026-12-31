@@ -1,0 +1,121 @@
+"""Build the numeric talent and skill inputs for the two-seat calculation.
+
+Read only the version-pinned offline tables. The selected columns drive
+specific calculation paths in docs/lotus.js, never generic skill guesses.
+"""
+import argparse
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPECS = {
+    "蕾缪安": {
+        0: "interval damage_scale damage_scale_add",
+        1: "interval atk add_count ex_add_count",
+        "gear": "sp max_dist min_dist damage_scale",
+    },
+    "提丰": {
+        0: "max_stack_cnt def_penetrate duration",
+        1: "atk_scale max_stack_cnt sluggish",
+        "gear": "max_dist min_dist damage_scale atk_scale value",
+    },
+    "维什戴尔": {
+        0: "attack@main_atk_scale attack@bomb_atk_scale attack@range_radius",
+        "gear": "attack@append_atk_scale attack@enable_third_attack",
+    },
+    "玛恩纳": {0: "atk_scale_base", "gear": "init_atk"},
+    "逻各斯": {
+        0: "prob atk_scale emit_count element_atk_scale sluggish",
+        1: "duration magic_resistance atk_addition",
+        "gear": "ep_damage_ratio sp",
+    },
+}
+SKILLS = {
+    "蕾缪安3": "attack@trigger_time attack@aim_interval attack@emit_offset attack@proj_atk_scale_1 "
+             "attack@proj_atk_scale_2 attack@dist_1 attack@dist_2",
+    "提丰3": "base_attack_time attack@s3_atk_scale attack@s3_trigger_time attack@s3_max_hit_num",
+    "维什戴尔3": "attack@trigger_time",
+    "玛恩纳3": "atk_scale per_kill_reduce",
+}
+
+
+def extract(raw, allow):
+    valid = allow.split()
+    return {a["key"].removeprefix("attack@"): round(a["value"], 6)
+            for a in raw.get("blackboard") or [] if a["key"] in valid}
+
+
+def compile_data(cache):
+    def table(name):
+        return json.loads((cache / (name+"_table.json")).read_bytes())
+    chars, skills, gear, catalog = map(table, ("character", "skill", "battle_equip", "uniequip"))
+    results, skill_rows, nations = {}, {}, {}
+    for char_id, char in chars.items():
+        name = char["name"]
+        if not char_id.startswith("char_"):
+            continue
+        # Affiliation talents also recognize a secondary nation. Exusiai's
+        # primary nation is Lungmen, yet her Laterano vision must count.
+        powers = [char, *(char.get("subPower") or [])]
+        relevant = {group.get("nationId") for group in powers} & {"laterano", "kazimierz"}
+        if relevant:
+            assert len(relevant) == 1, (name, relevant)
+            nations[name] = next(iter(relevant))
+        if name not in SPECS:
+            continue
+        assert name not in results
+        attributes = SPECS[name]
+        rows = []
+
+        def add(key, candidate, code=""):
+            values = extract(candidate, attributes.get(key, ""))
+            if not values:
+                return
+            cond = candidate["unlockCondition"]
+            rows.append([code, key, int(cond["phase"][-1]), cond["level"],
+                         candidate["requiredPotentialRank"]+1, values])
+
+        for i, group in enumerate(char["talents"]):
+            for candidate in group.get("candidates") or []:
+                add(i, candidate)
+        for key in catalog["charEquip"].get(char_id, []):
+            if key not in gear:
+                continue
+            item = catalog["equipDict"][key]
+            label = item["typeName1"]+"-"+item["typeName2"]
+            for phase in gear[key]["phases"]:
+                selector = label + "/" + str(phase["equipLevel"])
+                for part in phase["parts"]:
+                    if part["isToken"] or part["target"] == "DISPLAY":
+                        continue
+                    for kind in ("addOrOverrideTalentDataBundle", "overrideTraitDataBundle"):
+                        for candidate in part[kind].get("candidates") or []:
+                            slot = candidate.get("talentIndex", -1)
+                            # SIE-X's additional trait and talent share a table index.
+                            if slot == -1 or (label == "SIE-X" and extract(candidate, "value")):
+                                slot = "gear"
+                            if label == "ISW-A" and extract(candidate, "cast_interval"):
+                                continue
+                            add(slot, candidate, selector)
+        results[name] = rows
+        for i, s in enumerate(char["skills"], 1):
+            label = name+str(i)
+            if label in SKILLS:
+                skill_rows[label] = [extract(level, SKILLS[label])
+                                     for level in skills[s["skillId"]]["levels"]]
+                assert all(len(r) == len(SKILLS[label].split()) for r in skill_rows[label])
+    assert set(results) == set(SPECS) and set(skill_rows) == set(SKILLS)
+    return dict(talents=results, skills=skill_rows, nations=nations)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("cache", type=Path)
+    p.add_argument("--out", type=Path, default=ROOT / "docs" / "lotus-data.js")
+    args = p.parse_args()
+    data = compile_data(args.cache)
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    script = ("(function(d){if(typeof module==='object'&&module.exports)module.exports=d;"
+              "else globalThis.RLLotusData=d;})(" + payload + ");\n")
+    args.out.write_bytes(script.encode("utf-8"))
+    print(len(data["talents"]), "operators", len(data["skills"]), "skill extensions")

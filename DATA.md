@@ -11,14 +11,18 @@
 
 ## 干员与本局效果
 
-- [干员表生成器](tools/profiles.py)读取国服 [excel](https://github.com/Kengxxiao/ArknightsGameData/tree/master/zh_CN/gamedata/excel) 下的 character_table.json、skill_table.json、range_table.json。数值来自各精英阶段的等级端点和信赖加成，按等级线性插值、信赖至 100% 封顶，再加可解读的固定潜能。手填面板覆盖这些基础值，之后才套用本局条件。不要重复填入已经计算过的藏品效果。技能范围为通用表的格点，位移、召唤物、变形与部分模组效果未覆盖。
+- [干员表生成器](tools/profiles.py)读取国服 [excel](https://github.com/Kengxxiao/ArknightsGameData/tree/master/zh_CN/gamedata/excel) 下的 character_table.json、skill_table.json、range_table.json。数值来自各精英阶段的等级端点和信赖加成，按等级线性插值、信赖至 100% 封顶，再加可解读的固定潜能及所选模组的单级固定属性。手填面板覆盖这些基础值，之后才套用本局条件。不要重复填入已经计算过的藏品效果。技能范围为通用表的格点，位移、召唤物、变形与部分模组效果未覆盖。
 - [干员修正生成器](tools/unit_effects.py)读取 roguelike_topic_table.json 中主题 rogue_4 的结构化效果。143 件藏品有 174 条干员规则。加上敌人和关卡修正后，合计 174 件藏品含计算项。一个计算项不代表全部效果已实现。参见 [想象实体图鉴](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴)。
+- [模组](https://prts.wiki/w/干员模组一览)由 uniequip_table.json 的干员归属表和 battle_equip_table.json 的单级数据连接。精英阶段、等级、潜能与信赖按拥有者核对，favor_table.json 提供信赖换算。选择高等级时只用该等级的整行，未选择则不增加数值。特限效果与可量化的常驻面板分开，双莲座仅实现[所列天赋](METHODS.md#双莲座多轮推演)。
+- 历史重构来自主题资料 customizeData 下的 commonDevelopment。每项由 1%、1%、四个 2%、四个 5% 的节点组成，合计 30%。[生成器](tools/unit_effects.py)会核对三项总量、矛头分队加成与魂灵护送 II 的灵感条件。强化矛头须 N9 以上含 N9 且已点亮对应节点。所有条件由玩家核对，初次使用不假设点满。
+- 按[游戏数据基础的藏品符文](https://prts.wiki/w/游戏数据基础#特殊：藏品符文)先给局外面板加固定数值，再乘以 1 加同类百分比之和，最后应用对应的后置修正。战中技能再使用该结果。已实现的属性使用整数面板近似，可能与实际小数有差异。
 - 同类我方百分比加算，限定职业按实际选择的队伍计数。技能初始技力最低 0，自回技能按技力缺口除以每秒回复速度向上取整到下一帧，参考 30 帧每秒。未计入战后回技、受击频率、天赋光环或减速导致的额外攻击。单人最早费用只按入场时的费用与自然回费估算。
-- 在「年代与部署修正」确认灵感、思绪、层数与断章条件。更换主关卡会清空灵感和断章开关。只有在断章内才应用[惧傲之谜](https://prts.wiki/w/惧傲之谜)的初始费用 +50 和半速回费。没有落点就无法判断丝契之谜相邻八格的触发，队伍面板仅提示。
+- 在「年代、分队与重构」确认灵感、思绪、层数与断章条件。更换主关卡会清空灵感和断章开关。只有在断章内才应用[惧傲之谜](https://prts.wiki/w/惧傲之谜)的初始费用 +50 和半速回费。没有落点就无法判断丝契之谜相邻八格的触发，队伍面板仅提示。
 - [识图评测](VISION.md)列出本地模型的来源、输入指纹、留验方式、错误计数和重现步骤。关联的个人图像不写入输出。
 
 ```sh
-python tools/profiles.py character_table.json skill_table.json range_table.json
+python tools/profiles.py character_table.json skill_table.json range_table.json --gear .
+python tools/lotus.py .
 python tools/unit_effects.py roguelike_topic_table.json
 ```
 

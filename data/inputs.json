@@ -41,6 +41,21 @@
       "enemy_database.json",
       "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/947d8064edd40d0b0174d6cb87525d5153944d84/zh_CN/gamedata/levels/enemydata/enemy_database.json",
       "ece6fca47ebc76e534cabb7a705f154bed0dfcda12956a9156628143f0ff4af3"
+    ],
+    [
+      "battle_equip_table.json",
+      "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/947d8064edd40d0b0174d6cb87525d5153944d84/zh_CN/gamedata/excel/battle_equip_table.json",
+      "9442f13c6266e31e0fdfa952972ef876683e8a335879a461483da08499561cf4"
+    ],
+    [
+      "uniequip_table.json",
+      "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/947d8064edd40d0b0174d6cb87525d5153944d84/zh_CN/gamedata/excel/uniequip_table.json",
+      "337eefbd84208a7f1ec7391d5de047bd1015a37edc071e2e2870faa7e78915b0"
+    ],
+    [
+      "favor_table.json",
+      "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/947d8064edd40d0b0174d6cb87525d5153944d84/zh_CN/gamedata/excel/favor_table.json",
+      "7c67710e5ecfb2abc6f2fcbf871de544e5c45717b427e4d8dd8232c91db76ea3"
     ]
   ]
 }

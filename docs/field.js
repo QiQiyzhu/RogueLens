@@ -22,13 +22,48 @@ function label(rule){
   }
   return parts.join(' ');
 }
+
+function growth(source){
+  const config={};
+  for(const k of ['atk','def','hp'])config[k]=Math.trunc(clamp(source?.[k],0,30));
+  return config;
+}
+function squadMode(cfg,d,cluster){
+  // +20% requires the enhanced spearhead squad at N9+. The +15% rule
+  // may also occur as one of the combined squad effects.
+  const chosen=cfg?.band;
+  if(chosen==='spear20')return d>=9&&!cluster?chosen:cluster?'':'spear15';
+  return ['spear15','escort'].includes(chosen)?chosen:'';
+}
+function persistent(field,db){
+  return config({growth:growth(field?.growth)},db);
+}
+function extras(cfg,d,cluster){
+  const g=growth(cfg.growth);
+  const band=squadMode(cfg,d,cluster);
+  const buff=band==='spear20'?20:band==='spear15'?15:0;
+  const stats={},used=[],ignored=[];
+  for(const k of ['atk','def','hp']){
+    const percent=g[k]+(k==='def'?0:buff);
+    if(percent)stats[k+'Pct']=percent/100;
+  }
+  if(g.atk||g.def||g.hp)used.push('历史重构 攻 +'+g.atk+'% 防 +'+g.def+'% 生命 +'+g.hp+'%');
+  if(buff)used.push('分队 攻击和生命 +'+buff+'%');
+  if(band==='escort'){
+    if(cfg.inspiration==='yes'){
+      stats.redeploy=-12;used.push('魂灵护送 II 再部署 −12 秒');
+    }else ignored.push('魂灵护送 II · '+(cfg.inspiration==='no'?'未使用灵感':'待确认灵感'));
+  }
+  return {used,ignored,stats};
+}
+
 function config(cfg,db){
   const counts={};
   for(const name of Object.keys(db)){
     const rule=db[name].find(x=>x.stack==='count');
     if(rule&&Number.isFinite(cfg?.counts?.[name]))counts[name]=Math.trunc(clamp(cfg.counts[name],0,rule.max));
   }
-  return {counts,episode:cfg?.episode===true,inspiration:['yes','no'].includes(cfg?.inspiration)?cfg.inspiration:'',
+  return {counts,growth:growth(cfg?.growth),band:['spear15','spear20','escort'].includes(cfg?.band)?cfg.band:'',episode:cfg?.episode===true,inspiration:['yes','no'].includes(cfg?.inspiration)?cfg.inspiration:'',
     thought:Math.trunc(clamp(cfg?.thought,0,99))};
 }
 // A new node can change inspiration and chapter effects. Do not apply a
@@ -36,7 +71,7 @@ function config(cfg,db){
 function battle(cfg,db,relics,changed=false){
   const settings=config(cfg,db),rules=relics.flatMap(n=>db[n]||[]);
   if(changed||!relics.some(n=>n.endsWith('之谜')))settings.episode=false;
-  if(changed||!rules.some(r=>r.inspiration))settings.inspiration='';
+  if(changed||settings.band!=='escort'&&!rules.some(r=>r.inspiration))settings.inspiration='';
   if(!rules.some(r=>r.stack==='thought'))settings.thought=0;
   for(const key of Object.keys(settings.counts)){
     if(!relics.includes(key))delete settings.counts[key];
@@ -51,7 +86,8 @@ function roster(M,book,db,state,a){
 }
 function effective(M,db,u,list,cfg,state,a){
   const v={...u.v},s=u.skill?{...u.skill}:null;
-  const used=[],ignored=[],m={};
+  const {used,ignored,stats:m}=extras(cfg,state.d,state.cluster);
+  const protocols=[];
   const countMystery=state.relics.filter(r=>r.endsWith('之谜')).length;
   const sameJob=jobs=>list.filter(p=>jobs.includes(p.op.job)).length;
   for(const name of new Set(state.relics)){
@@ -69,6 +105,7 @@ function effective(M,db,u,list,cfg,state,a){
       const stack=rule.stack?({gold:Math.floor(clamp(state.ore,0,999)/5),team:rule.jobs?sameJob(rule.jobs):0,
         count:cfg.counts[name]||0,thought:cfg.thought,mysteries:countMystery})[rule.stack]:1;
       if(!stack){ignored.push(name+' · 层数为 0');continue;}
+      if(rule.stack==='team')protocols.push({name,rule,count:stack});
       used.push(name+(stack>1?' ×'+stack:''));
       for(const [k,z] of Object.entries(rule)){
         if(!names[k])continue;
@@ -107,10 +144,10 @@ function effective(M,db,u,list,cfg,state,a){
   const dpRate=cfg.episode&&state.relics.includes('惧傲之谜')?.5:1;
   const entry=v.dp>max||a.dp==null?null:Math.max(0,(v.dp-a.dp)/dpRate);
   const ready=entry==null||s?.delay==null?null:entry+Math.max(freeze,s.delay);
-  return {...u,v,skill:s,interval:v.seconds*100/v.speed,baseValues:u.v,field:m,entry,ready,dpRate,freeze,start,
+  return {...u,v,skill:s,interval:v.seconds*100/v.speed,baseValues:u.v,field:m,protocols,collapse,entry,ready,dpRate,freeze,start,
     used:[...new Set(used)],ignored:[...new Set(ignored)],capCost:max,trait:M.trait(u)};
 }
-const api={config,battle,label,roster,effective};
+const api={config,battle,label,roster,effective,growth,persistent,squadMode,extras};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensField=api;
 })(globalThis);

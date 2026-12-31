@@ -54,7 +54,10 @@ function cancelJob(){
   job++;clearTimeout(cycle);
 }
 function available(){
-  const v=viewOf();
+  const v=status.sandbox?.view||viewOf();
+  if(status.demo==='salute')return window.LensField.roster(window.LensOps,window.RLProfiles,window.RLEffects,
+    {...(status.sandbox?.config||stateOf()),squad:['蕾缪安','逻各斯'],details:Object.fromEntries([['蕾缪安','DEA-Y/3'],['逻各斯','CCR-D/3']].map(
+      ([name,module])=>[name,{phase:2,level:90,trust:100,potential:6,rank:10,skill:3,module,known:true}]))},v);
   if(status.demo)return window.LensField.roster(window.LensOps,window.RLProfiles,window.RLEffects,
     {...stateOf(),squad:demoNames,details:{}},v);
   return lineup.effective();
@@ -64,13 +67,13 @@ function selectRoute(r){
   status.cell=-1;
 }
 function sync(){
-  const v=viewOf();
+  const v=status.sandbox?.view||viewOf();
   scene=T.assemble(v,{trigger:status.trigger,duel:status.duel,pins:status.pins,gates:status.gates,extra:status.extra,
     locked:[...status.block].map(T.cell),open:[...status.open].map(T.cell)});
   crew=available();
   status.sent=status.sent.filter(n=>crew.some(u=>u.name===n));
   status.declared=status.declared.filter(n=>crew.some(u=>u.name===n));
-  status.wave=-1;
+  status.wave=-1;status.tick=null;
   status.step=-1;status.layer='path';
   answer=null;
   selectRoute(featured(scene));
@@ -112,7 +115,7 @@ function toolbar(){
   const custom=Object.keys(status.pins).length||Object.keys(status.gates).length||status.extra.length;
   $('atlasTools').innerHTML=controls+
     (duel?'':btn('config',custom?'分支与校时 · 已改':'分支与校时',status.expanded?'selected':''))+
-    btn('roster','调整队伍','bare')+btn('clear','重置战术图','bare');
+    (status.sandbox?btn('close','退出示例','bare'):btn('roster','调整队伍','bare'))+btn('clear','重置战术图','bare');
   $('atlasOptions').hidden=!status.expanded||duel;
   if(status.expanded&&!duel)alternates();
 }
@@ -139,6 +142,84 @@ function alternates(){
     <div class="laneChoices">${branches+waves||'<small>本序列没有随机组或换波点。</small>'}</div>
     <div class="row">${hidden}</div>`;
 }
+
+function tape(){
+  return status.tab==='plan'?measures?.lotus?.record:null;
+}
+function clampTick(log,tick){
+  return Math.max(0,Math.min(log.last,Math.round(tick)));
+}
+function shots(log){
+  return [...new Set([...log.events.map(e=>e.at),
+    ...answer.team.flatMap(p=>p.casts.map(c=>Math.round(c.at*log.fps)))])].sort((a,b)=>a-b)
+    .filter(t=>t<=log.last);
+}
+function readout(log,tick){
+  const impact=log.events.find(e=>e.at===tick);
+  const words=['范围外','外圈','中心'];
+  const rows=log.lanes.map((lane,i)=>{
+    const bits=lane.flags[tick];
+    const state=bits&16?'已击破':bits&8?'已抵达':
+      S.coord([Math.floor(lane.x[tick]+.5+1e-6),Math.floor(lane.y[tick]+.5+1e-6)]);
+    const info=(bits&24)?'':[bits&2?'载人':'',bits&4?'停顿':'',bits&1?'通缉':'',bits&32?'凋亡':'',
+      impact?words[impact.hits[i]]:''].filter(Boolean).join(' · ');
+    return `<div><b>${i?'E':'B'}　${state}</b>　${num(lane.life[tick])} <small>${info}</small></div>`;
+  }).join('');
+  const cast=answer.team.filter(p=>p.casts.some(c=>Math.round(c.at*log.fps)===tick))
+    .map(p=>esc(p.u.name)+' 开技');
+  if(impact)cast.push('礼炮落点 · 内外圈');
+  return `<div class="trackLanes">${rows}</div>${cast.length?`<small class="instant">${cast.join('　')}</small>`:''}`;
+}
+function trend(log){
+  const x=t=>t/Math.max(1,log.last)*360;
+  const curves=log.lanes.map((row,i)=>{
+    let d='M0 3',prev=row.life[0];
+    for(let t=1;t<=log.last;t++){
+      if(row.life[t]===prev)continue;
+      prev=row.life[t];
+      d+='H'+x(t).toFixed(2)+'V'+(3+34*(1-prev/answer.list[i].initial)).toFixed(2);
+    }
+    return `<path d="${d}H360" fill="none" stroke="${i?'#98c8ff':'#ffba80'}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
+  }).join('');
+  const marks=shots(log).map(t=>`<path d="M${x(t)} 35v5" stroke="#aaa"/>`).join('');
+  return `<svg class="seatTrend" viewBox="0 0 360 40" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 3H360M0 20H360M0 37H360" stroke="#82969a44" stroke-width="1"/>
+    ${curves}${marks}<path id="seatClockPointer" d="M0 0V40" stroke="#effaf9" stroke-width="1.2"/></svg>`;
+}
+function scrub(){
+  const log=tape();
+  if(!log)return '';
+  const events=shots(log);
+  const initial=events[0]??0;
+  const tick=clampTick(log,status.tick??initial);
+  const actions=events.length?btn('earlier','上个时刻','bare')+btn('later','下个时刻','bare'):'';
+  return `<section class="seatClock" aria-label="双莲座位置和剩余生命">
+    <div class="between"><b>推演位置与生命　<output id="seatSecond" for="seatTick"></output></b>
+      <div class="row">${actions}</div></div>
+    ${trend(log)}
+    <input id="seatTick" type="range" min="0" max="${log.last}" step="1" value="${tick}" aria-label="选择推演时刻">
+    <div id="seatReadout"></div>
+    <small>按选敌后时间拖动。短线标示开技和礼炮落点，B、E 分别从 B18、E18 出发。</small>
+  </section>`;
+}
+function position(tick){
+  const log=tape(),input=$('seatTick');
+  if(!log||!input)return;
+  const n=clampTick(log,tick),label=secondsAt(n/log.fps)+' 秒';
+  status.tick=n;
+  input.value=n;
+  input.setAttribute('aria-valuetext',label);
+  $('seatClockPointer').setAttribute('transform','translate('+360*n/Math.max(1,log.last)+' 0)');
+  $('seatSecond').textContent=label;
+  $('seatReadout').innerHTML=readout(log,n);
+  $('seatMarkers').innerHTML=window.LensDiagram.pointers(scene,log,n);
+  main.querySelectorAll('.laneMap .pin').forEach((el,i)=>{
+    const p=answer.team[i];
+    el.classList.toggle('waiting',n<Math.round(p.m.at*log.fps));
+    el.classList.toggle('lost',p.end!=null&&n>=Math.round(p.end*log.fps));
+  });
+}
+
 function mapDetail(){
   const b=scene.board,r=scene.routes[status.select];
   const moves=answer?.trial.moves||[],place=moves[status.step];
@@ -152,7 +233,7 @@ function mapDetail(){
   const info=pos?`<div class="tileLine"><b>${S.coord(pos)} · ${T.legend[b.grid[pos[1]][pos[0]]]}</b>
     ${scene.blocked.has(status.cell)?pill('占用','caution'):''}
     ${T.surface(b.grid[pos[1]][pos[0]])?btn('lock',scene.blocked.has(status.cell)?'设为可用':'标为占用','bare'):''}
-    ${viewOf().d>=14?btn('brand',status.brand.includes(status.cell)?'移除印痕':'设为印痕',status.brand.includes(status.cell)?'selected':'bare'):''}
+    ${scene.view.d>=14?btn('brand',status.brand.includes(status.cell)?'移除印痕':'设为印痕',status.brand.includes(status.cell)?'selected':'bare'):''}
     ${selected&&status.tab==='plan'&&crew.length?btn('choose','指定干员','selected'):''}
     ${btn('unselect','取消','bare')}</div>`:'';
   const times=pos?scene.routes.flatMap((x,index)=>x.visits.filter(v=>v.key===status.cell).map(v=>({r:x,v,index}))).sort((a,b)=>a.v.start-b.v.start):[];
@@ -166,7 +247,8 @@ function mapDetail(){
   main.innerHTML=`<div class="between laneTitle"><div><b>${r?esc(r.enemy.name):isDuel(b)?'先选择对手':'未找到出场事件'}</b>
     ${r?pill(r.air?'空中':'地面'):''}${r?.event.optional?pill('随机预览','caution'):''}</div><div class="row">${layers}</div></div>
     <div class="laneSvg">${chart(scene,r,{layer:status.layer,selected:status.cell,place,moves,highlight:[...status.pickup,...status.brand],
-      passed:(answer?.team||[]).filter(x=>x.dead).map(p=>p.order)})}</div>
+      markers:!!tape(),passed:(answer?.team||[]).filter(x=>x.dead).map(p=>p.order)})}</div>
+    ${scrub()}
     <div class="laneLegend">${legend.map(([c,t])=>`<span class="${c}">${t}</span>`).join('')}</div>
     ${info?`<div class="tileInfo">${info}${pickup}<div class="row">${hits||'<small>所选序列中没有经过该格的目标。</small>'}${times.length>5?'<small>另有 '+(times.length-5)+' 次经过</small>':''}</div><div id="placeEdit"></div></div>`:''}
     ${place?`<div class="provisional">站位 ${status.step+1} · ${esc(place.spec.u.name)}　${S.coord(place.pos)} 朝${P.DIR[place.dir]}　${status.layer==='path'?'可切换至普攻或技能范围':status.layer==='idle'?'普攻范围':'技能范围估算'}</div>`:''}
@@ -181,6 +263,7 @@ function mapDetail(){
         <p class="tiny">生命 ${num(r.enemy.health)}　攻击 ${num(r.enemy.power)}　防御 ${num(r.enemy.armor)}　法抗 ${num(r.enemy.resistance)}　${r.enemy.unblockable?'无法阻挡':'最低阻挡 '+(r.enemy.minBlock||1)}</p>
         <p class="tiny">帧号表示同刻排队区间。路线按地形和检查点推算，格时刻取首次入格，到达取终点中心。传送不连线。实际会受出生偏移、攻击停顿、场景变化、控制和转阶段影响。</p></details>`:''}
       ${pickInfo}${mechanics()}`;
+  if(tape())position(+$('seatTick').value);
 }
 
 
@@ -238,9 +321,30 @@ function waves(){
     <div id="eventList">${rows||'<div class="laneBlank">没有匹配的出场记录。请核对敌组选项或筛选词。</div>'}</div>
     <p class="tiny">每项对应一次出场。独立触发的增援请从事件菜单切换，不与主序列直接相加。条件组和未抽中的随机项会改变队列。</p>`;
 }
+
+function example(config,view){
+  const seed={view,config};
+  cancelJob();reset();
+  status.source=view;status.sandbox=seed;status.tab='plan';status.demo='salute';
+  Object.assign(status,initial(view));
+  if(!dlg.open)dlg.showModal();
+  result.scrollTop=0;main.scrollTop=0;dlg.scrollTop=0;
+  repaint();
+}
+function labConditions(){
+  if(!status.sandbox)return '';
+  const n=status.sandbox.config.field.growth.atk;
+  return `<div class="labConditions">
+    <div class="between"><b>独立示例 · 第五层</b><small>仅带片瓣</small></div>
+    <div class="row"><span>重构三项</span>${btn('techLab','0%',n===0?'selected':'bare',0)}
+      ${btn('techLab','30%',n===30?'selected':'bare',30)}</div>
+    <small>切换可对照同一阵容。不保存示例设置，不写入战绩。</small>
+  </div>`;
+}
+
 function comp(){
-  const message=!status.demo&&crew.length?crew.length+' 名干员':status.demo?'示例 · 8 人':'尚未选择干员';
-  const lead=status.demo?btn('original','回到我的队伍','bare'):btn('sample','试用示例队','bare');
+  const message=!status.demo&&crew.length?crew.length+' 名干员':status.demo?'示例 · '+crew.length+' 人':'尚未选择干员';
+  const lead=status.sandbox?'':status.demo?btn('original','回到我的队伍','bare'):btn('sample','试用示例队','bare');
   const sent=scene.part==='final'?`<div class="specialCrew"><b>勾选已送达的干员</b>
     <div class="row">${crew.map((u,i)=>btn('sent',esc(u.name),status.sent.includes(u.name)?'selected':'',i)).join('')}</div>
     <small>转场后重新确认人数与当前费用。一次运输最多 3 人。</small></div>`:'';
@@ -256,8 +360,10 @@ function comp(){
     }).join('')}</div>
     <small>${picked.length?'只排勾选的人，点亮起的名字可取消。':'还未宣告时，自动从队伍里选最多 '+slots+' 人。'}</small>
     </div>`:'';
-  return `<div class="lineupHead"><div class="between"><b>${message}</b>${lead}</div>
-    ${status.demo?'<p class="tiny">示例仅在本窗口试用，沿用当前藏品和难度，不影响战绩。</p>':''}
+  return `<div class="lineupHead">${labConditions()}<div class="between"><b>${message}</b>${lead}</div>
+${window.LensLotus.air(scene)&&status.demo!=='salute'?btn('salute','试蕾缪安 + 逻各斯','bare'):''}
+    ${status.demo==='salute'?'<p class="tiny">双人示例 · 精二 90 级、信赖 100、潜能 6、三技能专三。蕾缪安 Y、逻各斯 Δ 均三级。沿用当前藏品、难度和重构。</p>':
+      status.demo?'<p class="tiny">示例仅在本窗口试用，沿用当前藏品和难度，不影响战绩。</p>':''}
     ${crew.length&&!duel&&scene.part!=='final'?`<div class="crewStrip">${crew.map(u=>`<span title="${esc(window.LensOps.describe(u))}">${esc(u.name)} · ${u.v.dp}</span>`).join('')}</div>`:''}
     ${sent}${declared}${crew.length?`<div class="budgetLine">
       <label>起手费<input id="mapDP" type="number" min="0" max="99" step="1" value="${status.dp??scene.view.dp??0}"></label>
@@ -266,7 +372,7 @@ function comp(){
       ${scene.board.title==='授法'?`<label>尼卢火<input id="fires" type="number" min="0" max="30" value="${status.fires}"></label>`:''}
     </div>
     <label class="laneCheck"><input type="checkbox" id="mapSpread" ${status.spread?'checked':''}>持续回费按均匀到账估算</label>
-    <label class="laneCheck"><input type="checkbox" id="mapQuick" ${status.quick?'checked':''}>快速试排 · 仅用规则，跳过模型和条件复核</label>
+    <label class="laneCheck"><input type="checkbox" id="mapQuick" ${status.quick?'checked':''}>快速试排 · 只算首轮，跳过模型和条件复核</label>
     ${status.placement.length?`<div class="between"><span class="tiny">固定前 ${status.placement.length} 步</span>${btn('unpin','清空指定站位','bare')}</div>`:''}`:''}
     </div>`;
 }
@@ -286,11 +392,11 @@ function planBody(){
 function compute(){
   cancelJob();
   const run=job;
-  const opts={sent:status.sent,declared:status.declared,pins:status.placement,brand:scene.view.d>=14?status.brand:[],
-    fires:status.fires,spread:status.spread,dp:status.dp,horizon:status.horizon||undefined,
+  const opts={lotus:window.LensLotus.air(scene),frames:true,sent:status.sent,declared:status.declared,pins:status.placement,brand:scene.view.d>=14?status.brand:[],
+    fixedCrew:!!status.placement[0]?.original,fires:status.fires,spread:status.spread,dp:status.dp,horizon:status.horizon||undefined,
     fps:30,width:5,probes:12,ruleOnly:status.quick};
   const output=$('planAnswer');
-  output.innerHTML='<div class="laneBlank">'+(status.quick?'正在核算费用与射程…':'正在比较规则与模型方案，复核漏怪和费用…')+'</div>';
+  output.innerHTML='<div class="laneBlank">'+(status.quick?'正在核算费用与射程…':opts.lotus?'正在比较双莲座的落点、交会和技能回转…':'正在比较规则与模型方案，复核漏怪和费用…')+'</div>';
   function complete(data){
     if(job!==run||!dlg.open||status.tab!=='plan')return;
     cancelJob();
@@ -364,6 +470,119 @@ function auditCard(info){
 
 
 
+
+
+function secondsAt(t){return Number(t.toFixed(2));}
+function manualTimes(w){
+  const fields=w.team.map((p,i)=>{
+    if(!p.m.spec.manual||p.m.spec.grant||p.m.chargeAt==null)return '';
+    const desired=status.placement[i]?.times;
+    const count=Math.max(1,p.casts.length,desired?.length||0);
+    const inputs=Array.from({length:count},(_,n)=>{
+      const actual=p.casts[n]?.at,planned=desired?.[n]??actual??p.m.chargeAt;
+      const warn=actual==null?'未开出':Math.abs(quantize(planned)-actual)>.01?'实际 '+secondsAt(actual)+' 秒':'';
+      return `<label><span>${esc(p.u.name)} · 第 ${n+1} 次${warn?`<small>　${warn}</small>`:''}</span>
+        <input type="number" min="0" max="${scene.board.duel.limit}" step=".01" required
+          data-index="${i}" data-cast="${n}" inputmode="decimal" value="${secondsAt(planned)}"></label>`;
+    }).join('');
+    return inputs;
+  }).join('');
+  if(!fields)return '';
+  const prior=status.placement[0]?.original;
+  const diff=prior?w.list.reduce((n,f,i)=>n+Math.ceil(f.life)-prior[i],0):0;
+  const comparison=prior?`<div class="timeDiff" aria-live="polite">上次剩余 ${prior.map(num).join(' / ')}<br>本次合计${diff>0?'多剩 '+num(diff):diff<0?'少剩 '+num(-diff):'不变'}。</div>`:'';
+  return `${comparison}<details class="timeEditor"${prior?' open':''}><summary>调整开技秒数，固定站位复算</summary>
+    <p class="tiny">从选敌后算起，四舍五入到最近的 1/30 秒。技力不足会顺延。下一轮可以按实战改动。</p>
+    ${fields}<div class="row">${btn('retime','按这些时刻复算','selected')}
+    ${prior?btn('unpin','恢复自动试排','bare'):''}</div></details>`;
+}
+function quantize(t){return Math.round(t*30)/30;}
+function saveTimes(){
+  if(!answer||!measures.lotus)return false;
+  const fields=[...result.querySelectorAll('input[data-cast]')];
+  if(!fields.length||!fields.every(el=>el.reportValidity()))return false;
+  const pins=answer.trial.moves.map(m=>({name:m.spec.u.name,key:m.key,dir:m.dir,at:m.at,times:[]}));
+  for(const el of fields){
+    const row=pins[+el.dataset.index],j=+el.dataset.cast,t=quantize(el.valueAsNumber);
+    if(j>0&&t<=row.times[j-1]){
+      el.setCustomValidity('下一轮的开技时刻应晚于上一轮。');
+      el.reportValidity();el.setCustomValidity('');return false;
+    }
+    row.times[j]=t;
+  }
+  pins[0].original=measures.lotus.main.left.slice();
+  status.placement=pins;
+  return true;
+}
+
+
+function sampleReadout(z){
+  if(!z)return '';
+  function result(r){
+    const [none,one,two]=r.kills;
+    const labels=[`${two} 次双破`,`${one} 次破一座`,`${none} 次未击破`];
+    return `<p>${labels.join(' · ')}<br><small>剩余生命合计　中位数 ${num(r.median)}　90 分位 ${num(r.p90)}</small></p>`;
+  }
+  return `<details class="drawReport"><summary>随机复算 · 按时 ${z.onTime.kills[2]} / ${z.count} 次双破</summary>
+    <b>按建议时刻操作</b>${result(z.onTime)}
+    <b>开技晚 0.5 秒，礼炮再晚 0.2 秒</b>${result(z.late)}
+    <small>两组各 ${z.count} 次。固定站位、练度与藏品，成对改变落点、额外攻击和分摊目标。90 分位用来查看剩血偏多时的缺口。仅为本次双莲座估计，未用实战标定。</small>
+  </details>`;
+}
+
+function lotusReview(w,lotus){
+  if(!lotus)return '';
+  const timetable=w.team.flatMap((p,i)=>p.casts.map((c,n)=>({c,n,p,i}))).sort((a,b)=>a.c.at-b.c.at);
+  const rows=timetable.map(({p,i,n,c})=>{
+    const count=c.ammo?`${c.hits}/${c.ammo} ${p.kind==='salute'?'锁':'发'}`:c.hits+' 次';
+    const mark=c.interrupted?' · 被装载':c.center?' · 中心 '+c.center+' 次':'';
+    const title=p.m.spec.manual?'开技':'自动';
+    const benefit=p.m.spec.grant?(c.interrupted?'离场前未回完':'预计回费 '+p.m.spec.grant):count+mark;
+    return `<button class="lotusCast" data-map="step" data-key="${i}" data-tick="${Math.round(30*c.at)}">
+      <b>${secondsAt(c.at)} 秒</b><span>${esc(p.u.name)} · ${title} ${n+1}</span><small>${benefit}</small></button>`;
+  }).join('');
+  const titles=['延迟 0.3 秒','迟 0.65 秒，伤害 −5%','敌速 +3.5%'];
+  const state=z=>z.kills===2?'两座均击破':z.left.map(n=>num(n)).join(' / ');
+  const fragile=lotus.main.kills===2&&(lotus.stress.some(s=>s.kills!==2)||lotus.protocols?.alt.kills<2||
+    [lotus.draws?.late,lotus.draws?.onTime].some(r=>r&&r.kills[2]<lotus.draws.count));
+  const stats=lotus.stress.map((v,i)=>`<div class="between"><span>${titles[i]}</span><b>${state(v)}</b></div>`).join('');
+  const protocol=lotus.protocols;
+  const note=protocol?`<div class="protocolNote"><b>核对战斗编队</b>
+    <p>${protocol.sources.map(x=>esc(x.name)+'按 '+x.count+' 人，宣告中有 '+x.actual+' 人').join('。')}。按宣告人数复算，${protocol.alt.kills===2?'两座仍可击破':'上路 / 下路剩余生命 '+state(protocol.alt)}。</p>
+    <small>请只把实际战斗编队放进队伍。自动选人按建议上阵名单复算。</small></div>`:'';
+  const wanted=w.list.filter(f=>f.wantedAt!=null).map(f=>S.coord(f.r.start)+' '+S.title(f.wantedAt));
+  return `<section class="lotusPanel">
+    <div class="between"><b>双莲座 · 多轮时序</b><small>选敌后起算</small></div>
+    ${fragile?'<p class="danger">条件稍变就可能漏掉，留好补伤害的手段。</p>':''}
+    ${rows||'<p class="tiny">这段时间内没有可估算的主动技能。</p>'}
+    ${wanted.length?`<small>通缉生效　${wanted.join('　')}</small>`:''}
+    ${note}
+    ${sampleReadout(lotus.draws)}
+    ${manualTimes(w)}
+    <details><summary>条件变化后还差多少？</summary>
+      <small>上路 / 下路剩余生命 · 0 表示已击破</small>
+      ${stats}<p class="tiny">沿用选定站位和建议时刻。三次复核都改变落点和概率天赋的取样。第二组另减我方伤害 5%，第三组开技也推迟 0.2 秒。${lotus.shift?'已综合复核结果换用另一候选。':''}这些是压力检查，不是实测胜率。</p>
+    </details></section>`;
+}
+
+function guidance(w,diagnostic){
+  if(!diagnostic)return '';
+  const notes=[];
+  for(const p of w.team){
+    const name=p.u.name;
+    if(p.kind==='salute')notes.push('蕾缪安按连续在场的通缉计时和开技时的弹药数追踪，最后一次锁定后每 0.3 秒结算一枚。中心与外圈按距离分开。');
+    if(p.kind==='ammo')notes.push('维什戴尔按主目标、余震和残影分别扣防。未计入魂灵之影的单独攻击。');
+    if(p.kind==='liberator')notes.push('玛恩纳按每秒蓄力和击倒后的特性衰减估计，范围内卡西米尔攻击另算真实伤害。');
+    if(name==='提丰')notes.push('提丰连续命中逐次穿防，计算停顿。二技能第二次常驻，三技能箭雨按目标周围分摊估计，未模拟特限模组追加箭。');
+    if(name==='逻各斯')notes.push('逻各斯的减抗和固定增伤从首击生效。按概率累计额外攻击和停顿，另测随机结果。Δ 模组估计凋亡爆发。');
+    if(!p.m.spec.supports&&p.u.skill)notes.push(name+' 只算普通攻击。');
+  }
+  return `<p class="tiny">每秒 10 步初筛，按 30 步复核 ${measures.probes} 次。仅计算两座的飞行、装载与伤害窗口。用格中心判射程，爆炸按连续位置估计。只排首次部署，可用的时间回复技能会估算后续回转。</p>
+    ${diagnostic.baseline?`<p class="tiny">通用方案按同一时钟复算，上下路各剩 ${diagnostic.baseline.left.map(num).join(' / ')}。本次${diagnostic.reused?'保留了通用方案':'采用了专门搜索的方案'}。</p>`:''}
+    ${notes.map(n=>`<p class="tiny">${esc(n)}</p>`).join('')}
+    <p class="tiny">未精确计算每次索敌、抬手与弹道时间、各类召唤物和全部天赋。未主动结束弹药技能。参考结果存在误差，请结合画面核对。</p>`;
+}
+
 function summaryOrder(w){
   if(!w.team.length)return '';
   const first=w.team.slice(0,3).map((p,i)=>{
@@ -379,11 +598,12 @@ function duelReport(w){
   const cards=w.list.map(f=>{
     const r=f.r,index=scene.routes.findIndex(x=>x.event.key===r.event.key);
     const end=f.death!=null?S.title(f.death)+' 预计击破':f.arrival!=null?S.title(f.arrival)+' 抵达':'时段末仍在场';
-    const gap=f.life?`　剩 ${num(f.life)} / ${num(f.initial)}`:'';
+    const gap=f.life?`　剩 ${num(Math.ceil(f.life))} / ${num(f.initial)}`:'';
+    const control=f.slows?' · 停顿 '+f.slows+' 次':'';
     const from=f.loadedAt!=null?' · '+S.title(f.loadedAt)+' 接人减速':'';
     return `<button class="duelFoe" data-map="linkRoute" data-key="${index}">
       <b>${S.coord(r.start)}　${esc(r.enemy.name)}</b><strong>${end}</strong>
-      <small>${r.enemy.name==='托生莲座'?'空载':'无阻挡'} ${S.title(r.eta)}${from}${gap}</small>
+      <small>${r.enemy.name==='托生莲座'?'空载':'无阻挡'} ${S.title(r.eta)}${from}${control}${gap}</small>
       <progress max="${f.initial}" value="${f.life}" aria-label="预计剩余生命"></progress>
     </button>`;
   }).join('');
@@ -402,11 +622,11 @@ function showAnswer(){
   const note=empty?'检查起手费用、可用格和选中时长。也可以点左侧地图指定人选。':
     unpaid?esc(unpaid.u.name)+' 还差 '+unpaid.short+' 费。前面的回费未能兑现。':
     g?`约 ${S.title(g.arrival)}　${esc(g.r.enemy.name)}　${S.coord(g.r.end)}<br>${tip(g)}`:
-    '简化压力检验，未覆盖隐藏波、特殊技能和所有战场机制。';
+    measures.lotus?(w.cleared===2?'本次估算两座均已击破，请再核对条件变化和实际编队。':'到所选时刻仍有莲座，建议改为全程复核。'):'简化压力检验，未覆盖隐藏波、特殊技能和所有战场机制。';
   const cards=w.team.map((p,i)=>{
     const m=p.m,u=p.u,s=m.spec,burst=m.cast!=null&&m.cast<w.until;
     const grant=s.grant&&p.dead&&p.end<=m.grantAt?'离场前回费可能不完整':s.grant?(status.spread&&s.first>s.ready?'最晚 ':'约 ')+S.title(m.grantAt)+' 回 '+s.grant+' 费':'';
-    const press=p.short?'未能部署':p.dead&&burst&&m.cast>=p.end?'开技前离场':s.conditional?'回技依赖接敌':!s.supports?'仅估普攻':burst?(s.manual?'建议开技 ':'自动 / 生效 ')+S.title(m.cast):'窗口外';
+    const press=p.short?'未能部署':p.dead&&burst&&m.cast>=p.end?'开技前离场':s.conditional?'回技依赖接敌':!s.supports?'仅估普攻':burst?(s.manual?'建议开技 ':'自动 / 生效 ')+(measures.lotus?secondsAt(m.cast)+' 秒':S.title(m.cast)):'窗口外';
     const bits=[press,grant,p.perHitDP?'命中回费约 '+p.perHitDP+'（未预支）':''].filter(Boolean).join(' · ');
     const note=p.short?'费用不足':p.dead?`约 ${S.title(p.end)} 离场 · ${esc(p.fallsTo)}`:m.pickup!=null?'留意托生莲座 · 空载接触约 '+S.title(m.pickup):m.aoe?.length?'留意萨克斯手弹道':'';
     return `<div class="planMove${i===status.step?' focus':''}">
@@ -414,7 +634,7 @@ function showAnswer(){
       <span class="moveIndex">${i+1}</span><span><b>${esc(u.name)} <small>· ${u.v.dp} 费</small></b>
       <small>${esc(window.LensOps.describe(u))}</small></span><span class="moveTime"><b>${S.coord(m.pos)} ${P.ARROW[m.dir]}</b><small>${S.title(m.at)} 部署</small></span></button>
       <small>${bits}</small>${note?`<small class="danger">${note}</small>`:''}
-      ${i===status.step?`<div class="moveInspect"><span>剩 ${Math.floor(m.wallet.dp+1e-6)} 费　${p.healed?'治疗 '+num(p.healed):'直接伤害 '+num(p.damage)}</span>
+      ${i===status.step?`<div class="moveInspect"><span>剩 ${Math.floor(m.wallet.dp+1e-6)} 费　${p.healed?'治疗 '+num(p.healed):(measures.lotus?'累计伤害 ':'直接伤害 ')+num(p.damage)}</span>
         <div class="row">${btn('layer','普攻','bare','idle')}${btn('layer','技能','bare','skill')}${btn('pin','固定至此步','bare',i)}</div></div>`:''}</div>`;
   }).join('');
   const eligible=crew.filter(eligibleUnit);
@@ -430,10 +650,10 @@ function showAnswer(){
     <p>${note}</p>${reason}${first>=0?btn('linkRoute','定位第一处缺口 →','bare',first):''}
     <div class="tiny">预计处理 ${w.cleared}　·　抵达 ${w.gaps.length}　·　仍在场 ${w.unfinished}</div></div>`;
   $('planAnswer').innerHTML=`${measures.conflict?`<p class="danger">${esc(measures.conflict)}</p>`:''}
-    ${report}${summaryOrder(w)}${duelReport(w)}${auditCard(measures.summary)}<div class="laneAssume">候选顺序 · 时间按游戏秒${uncertain?'　有 '+uncertain+' 人使用预设练度':''}</div>${cards}
+    ${report}${summaryOrder(w)}${lotusReview(w,measures.lotus)}${duelReport(w)}${auditCard(measures.summary)}<div class="laneAssume">候选顺序 · 时间按游戏秒${uncertain?'　有 '+uncertain+' 人使用预设练度':''}</div>${cards}
     <details class="laneDetails"><summary>怎么估算？　比较了 ${num(measures.checks)} 个落点与时机</summary>
-    <p class="tiny">以当前序列和费用进行有限搜索，按 30 次/秒复核攻击机会、阻挡和在场生命。额外比较 ${measures.probes} 次局部调整，采用 ${measures.accepted} 次。只排首轮部署与首轮技能。固定回费假设到点开技，击杀、命中回费不提前支取。</p>
-    <p class="tiny">条件波次是下限。未录入的技能仅计普攻。天赋、模组、召唤物、控制、特殊攻击与转场未完整建模。${mixed?'涉及 '+mixed+' 个混伤或伤害类型未知的目标，承伤估计误差可能较大。':''}结果不能换算成通关概率。</p></details>`;
+    ${measures.lotus?guidance(w,measures.lotus):`<p class="tiny">以当前序列和费用进行有限搜索，按 30 次/秒复核攻击机会、阻挡和在场生命。额外比较 ${measures.probes} 次局部调整，采用 ${measures.accepted} 次。只排首轮部署与首轮技能。固定回费假设到点开技，击杀、命中回费不提前支取。</p>
+    <p class="tiny">条件波次是下限。未录入的技能仅计普攻。天赋、模组、召唤物、控制、特殊攻击与转场未完整建模。${mixed?'涉及 '+mixed+' 个混伤或伤害类型未知的目标，承伤估计误差可能较大。':''}结果不能换算成通关概率。</p>`}</details>`;
 }
 function content(){
   const plan=status.tab==='plan';
@@ -500,7 +720,15 @@ function act(action,key){
     case 'plan':open('plan');return;
     case 'close':dlg.close();return;
     case 'roster':dlg.close();roster();return;
-    case 'clear':status.source=null;open(status.tab);return;
+    case 'clear':
+      if(status.sandbox){example(status.sandbox.config,status.sandbox.view);return;}
+      status.source=null;open(status.tab);return;
+    case 'techLab':{
+      if(!status.sandbox)return;
+      status.sandbox.config.field.growth={atk:i,def:i,hp:i};
+      status.placement=[];
+      break;
+    }
     case 'tab':
       cancelJob();status.tab=key;status.cell=-1;
       if(key==='wave')status.layer='path';
@@ -533,8 +761,8 @@ function act(action,key){
       if(status.pickup.includes(i))status.pickup=status.pickup.filter(x=>x!==i);
       else if(status.pickup.length<3)status.pickup.push(i);
       status.cell=i;mapDetail();return;
-    case 'sample':case 'original':
-      status.demo=action==='sample';status.sent=[];status.declared=[];status.placement=[];break;
+    case 'salute':case 'sample':case 'original':
+      status.demo=action==='salute'?'salute':action==='sample';status.sent=[];status.declared=[];status.placement=[];break;
     case 'autoCrew':status.declared=[];status.placement=[];break;
     case 'declare':{
       const name=crew[i].name;
@@ -549,6 +777,14 @@ function act(action,key){
       status.placement=[];
       break;
     }
+    case 'earlier':case 'later':{
+      const log=tape();
+      if(!log)return;
+      const list=shots(log);
+      position(action==='earlier'?(list.reverse().find(k=>k<status.tick)??0):
+        (list.find(k=>k>status.tick)??log.last));
+      return;
+    }
     case 'step':
       status.step=i;status.layer=answer.team[i].m.spec.supports?'skill':'idle';
       status.cell=answer.team[i].m.key;
@@ -558,6 +794,7 @@ function act(action,key){
     case 'pin':
       status.placement=answer.trial.moves.slice(0,i+1).map(m=>({name:m.spec.u.name,key:m.key,dir:m.dir,at:m.at,cast:m.cast}));
       break;
+    case 'retime':if(!saveTimes())return;break;
     case 'unpin':status.placement=[];break;
     case 'commit':{
       const u=crew[+$('pinUnit').value];
@@ -573,6 +810,7 @@ function act(action,key){
 function onclick(ev){
   const node=ev.target.closest('[data-map],[data-xy]');
   if(!node)return;
+  if(node.hasAttribute('data-tick'))status.tick=+node.dataset.tick;
   if(node.hasAttribute('data-xy'))act('cell',node.dataset.xy);
   else act(node.dataset.map,node.dataset.key);
 }
@@ -612,6 +850,7 @@ dlg.addEventListener('change',ev=>{
   repaint();
 });
 dlg.addEventListener('input',ev=>{
+  if(ev.target.id==='seatTick'){position(+ev.target.value);return;}
   if(ev.target.id!=='enemyFilter')return;
   status.query=ev.target.value.trim();
   let count=0;
@@ -623,6 +862,6 @@ dlg.addEventListener('input',ev=>{
   if(title)title.textContent='出场清单 · '+count;
 });
 reset();
-return {preview,open};
+return {preview,open,example};
 
 };

@@ -101,6 +101,11 @@ function readRoute(){
   if(bridge || !location.hash || location.hash.length>800)return;
   const p=new URLSearchParams(location.hash.slice(1)), s=STAGE.get(p.get('stage'));
 
+  if(!s&&p.get('demo')==='lotus'){
+    closeModal();tryLotus();
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    return;
+  }
   const target=p.get('goal');
   if(Object.hasOwn(window.RLVoyage.TARGETS,target)&&!s){
     closeModal();voyage.preview(target);changeScreen('voyage');
@@ -316,27 +321,62 @@ function roster(openFromScan=false){crew.open(state,openFromScan?seenRoster:[]);
 
 const lineup=window.LensLineup({stateOf:()=>state,viewOf:()=>view,book:Book,Ops,FX,db:EffectData,dialog,$,opts,esc,b});
 const atlasUI=window.LensAtlasUI({$,esc,stateOf:()=>state,viewOf:()=>view,lineup,roster});
+function tryLotus(){
+  const demo={...baseState(),name:'轻舟共渡',d:18,depth:5,relics:['片瓣']};
+  demo.field.growth={atk:30,def:30,hp:30};
+  const view=E.advise(STAGE.get(demo.name),CARD.get(demo.name),demo,D,[]);
+  atlasUI.example(demo,view);
+}
 function fxLoad(x){
   return {field:FX.config(x.field,EffectData),age:E.ERAS.includes(x.age)?x.age:'',confusion:x.confusion===true,cluster:x.cluster===true,tech:x.tech===true};
 }
 function readSettings(){
   return {field:lineup.read(),age:$('run_age').value,confusion:$('run_confusion').checked,cluster:$('run_cluster').checked,tech:$('run_tech').checked};
 }
+
+function upgrades(){
+  const cfg=FX.config(state.field,EffectData);
+  const bands={'':'未选或无面板加成',spear15:'矛头 / 异想天开 · 攻击与生命 +15%',
+    spear20:'强化矛头 · 攻击与生命 +20%',escort:'魂灵护送 II · 再部署条件减 12 秒'};
+  return `<div class="develop">
+    <div class="between"><b>历史重构</b><div class="row"><button class="bare" id="devEmpty">清零</button><button class="selected" id="devFull">三项 30%</button></div></div>
+    <div class="devInputs">${Object.entries({atk:'攻击',def:'防御',hp:'生命'}).map(([k,t])=>
+      `<label>${t} +%<input id="dev_${k}" type="number" inputmode="numeric" min="0" max="30" step="1" value="${cfg.growth[k]}"></label>`).join('')}</div>
+    <small>填写历史重构的面板增益。首次使用按 0% 计，新开一局保留这三项与重构部署位。</small>
+    <label class="pair">分队增益<select id="squadBonus">${opts(Object.keys(bands),cfg.band,k=>bands[k])}</select></label>
+    <label class="pair">入场前使用灵感<select id="inspired">${opts(['','yes','no'],cfg.inspiration,k=>k==='yes'?'已使用':k==='no'?'未使用':'未知，不套用')}</select></label>
+    <small>强化矛头需要 N9 及以上、已点亮对应节点，不能与集群同时选择。异想天开的同类效果按实际情况填。</small>
+  </div>`;
+}
+function freshRun(){
+  return {...baseState(),tech:state.tech,field:FX.persistent(state.field,EffectData)};
+}
+
 function runSettings(){
   const checkbox=(k,t)=>`<label class="pair">${t}<input type="checkbox" id="run_${k}" ${state[k]?'checked':''}></label>`;
-  dialog('年代、思维与部署修正',`<p>按本局地图显示选择。N${state.d} 默认使用${view.fx.phase}规则。</p>
+  dialog('年代、分队与历史重构',`<p>按本局地图显示选择。N${state.d} 默认使用${view.fx.phase}规则。</p>
     <label class="pair">当前年代<select id="run_age">${opts(E.ERAS,state.age,n=>!n?'无':n==='悖论'?n:n+'年代')}</select></label>
     ${checkbox('confusion','思维混乱')}${checkbox('tech','已解锁历史重构部署位 +1')}${checkbox('cluster','有集群分队的部署位 +2')}
-    ${lineup.inputs()}<div id="runPreview" class="note"></div>
+    ${upgrades()}${lineup.inputs()}<div id="runPreview" class="note"></div>
     <p class="tiny">思维阻滞时先整理思绪，无法直接进入下一节点。N18 混乱会影响干员攻击与回技。请在本局面板核对。</p>
     ${b('applyRun','应用到本局','wide primary')}`);
   $('modalBody').oninput=()=>{
-    const fx=E.modifiers(state.d,readSettings(),view.mode);
+    const settings=readSettings(),cfg=settings.field,chosen=FX.squadMode(cfg,state.d,settings.cluster);
+    $('squadBonus').querySelector('option[value="spear20"]').disabled=state.d<9||settings.cluster;
+    if(chosen!==cfg.band){$('squadBonus').value=chosen;cfg.band=chosen;}
+    const fx=E.modifiers(state.d,settings,view.mode),more=FX.extras(cfg,state.d,settings.cluster);
+    fx.details.push(...more.used,...more.ignored);
     const signed=v=>(v>0?'+':'')+v;
     $('runPreview').innerHTML=`<b>单人费用 ${signed(fx.cost)}　部署位 ${signed(fx.cap)}</b>`+
       (fx.details.length?fx.details.map(x=>`<p>${esc(x)}</p>`).join(''):'<p>未启用额外修正。</p>')+
       `<p class="tiny">仅列本面板的变化。已选收藏品和难度另计。</p>`;
   };
+  for(const [id,v] of [['devFull',30],['devEmpty',0]]){
+    $(id).onclick=()=>{
+      for(const k of ['atk','def','hp'])$('dev_'+k).value=v;
+      $('modalBody').oninput();
+    };
+  }
   $('modalBody').oninput();
 }
 function team(a){
@@ -345,7 +385,7 @@ function team(a){
     ${a.s.floor.includes('/')||a.s.floor==='?'?depthField(a.s,state.depth):''}
     <label class="pair">起手干员费用<input id="cost" title="不含藏品额外费用，留空表示未知" type="number" min="0" max="99" value="${state.cost||''}" placeholder="未知"></label>
     <label class="pair">单人空余阻挡<select id="block">${opts(range(5),state.block,i=>i===0?'未确认':i===4?'4 或更多':i)}</select></label>
-    <div class="between" style="margin-top:10px">${b('environment','年代与部署修正',a.fx.details.length?'selected':'')}<span class="tiny">${a.fx.age||'无年代'}${state.confusion?' · 混乱':''}</span></div>
+    <div class="between" style="margin-top:10px">${b('environment','年代、分队与重构',a.fx.details.length?'selected':'')}<span class="tiny">${a.fx.age||'无年代'}${state.confusion?' · 混乱':''}</span></div>
     ${a.fx.details.length?`<div class="tiny" style="margin-top:7px">${a.fx.details.map(esc).join('<br>')}</div>`:''}
     <div class="line"></div><div class="between"><h3>队伍能力</h3>${b('clearRoles','清空','bare')}</div>
     <div class="row" style="margin-top:9px">${b('picture','识图','','cards')}${b('roster',state.squad.length?'已选 '+state.squad.length+' 人 · 修改':'按干员选择 →','selected')}</div>
@@ -404,7 +444,7 @@ const voyage=window.LensVoyageUI({$,esc,opts,link,dialog,closeModal,toast,stateO
       if(pair){state.other='洞天福地';state.otherHard=false;state.otherDepth=6;}
       setStage(pair?'“外道”':stage);return;
     }
-    if(reset)state={...baseState(),name:state.name,tech:state.tech};
+    if(reset)state={...freshRun(),name:state.name};
     state.d=18;main();
   }
 });
@@ -495,6 +535,7 @@ function about(){
   <p>1. 选关、选难度，确认是否为紧急作战。网页端和 Windows 版都能导入截图核对编队与藏品。Windows 版还能读取你指定的游戏窗口。窗口最小化或显卡只输出黑画面时，可在系统截图后按 Ctrl+V。</p>
   <p>2. 点队伍能力标签，标明本局有或缺的手段。快活指快速复活或能临时处理漏怪的机动位。填起手费用时，使用不含收藏品额外费用的面板值。加入收藏品后，点击「对比另一关」。</p>
   <p>3. 查敌人面板、点击敌人名试算输出。打完点「通过」或「失利」，下次能看到相同关名、难度、层数和模式下的战绩。普通开局图下可点「出怪计时」，同步暂停或变速要手动操作。按 / 搜索，按 Esc 退出弹层。</p>
+  <div class="row">${b('lotusLab','试用 N18 双莲座推演','selected')}</div>
   <p>4. N18 开局前在「整局」选目标并登记。按实际情况确认路线藏品、楼层和进节点后的构想。记战斗时关联本局，结算时选择游戏给出的结局。本机练习单独保存。整局档案和单关复盘分别导出。</p>
   <p>Windows 版只查已选窗口。连续模式约每 3.4 秒采样，未匹配时会保留上一关并提示，暂停后不再读屏。读屏默认只给候选关名，点击确认。连接窗口后可点「手动确认」切到自动切关，仅对唯一匹配生效。紧急状态请自行确认，识别到的收藏品需要逐件点选。切勿根据识别内容盲目进关。</p></section>
   <section><h2>判断边界</h2>
@@ -661,8 +702,8 @@ document.addEventListener('click',ev=>{
     case 'cycle':if(v==='阻挡')state.block=0;state.inferred=state.inferred.filter(x=>x!==v);state.roles[v]=state.roles[v]===1?-1:state.roles[v]===-1?0:1;break;
     case 'clearRoles':state.block=0;state.roles={};state.squad=[];state.details={};state.inferred=[];break;
     case 'tripOpen':changeScreen('voyage');return;
-    case 'reset':dialog('开始新一局？','<p>清空本局队伍、收藏品和对比项。保留已选难度、关卡、重构部署位及全部战绩。</p>'+b('confirmReset','开始新一局','primary wide'));return;
-    case 'confirmReset':state={...baseState(),d:state.d,name:state.name,tech:state.tech};closeModal();break;
+    case 'reset':dialog('开始新一局？','<p>清空本局队伍、收藏品和对比项。保留已选难度、关卡、历史重构属性和部署位，以及全部战绩。</p>'+b('confirmReset','开始新一局','primary wide'));return;
+    case 'confirmReset':state={...freshRun(),d:state.d,name:state.name};closeModal();break;
     case 'relics':relicPicker();return;
     case 'toggleRelic':toggleRelic(v);relicOptions();return;
     case 'removeRelic':toggleRelic(v);return;
@@ -673,6 +714,7 @@ document.addEventListener('click',ev=>{
     case 'speed':if(clockState)clockSeek(clockNow(),clockState.paused,clockState.speed===1?2:1);return;
     case 'seek':if(clockState)clockSeek(+v,true);return;
     case 'nudge':if(clockState)clockSeek(clockNow()+Number(v));return;
+    case 'lotusLab':closeModal();tryLotus();return;
     case 'teamStats':lineup.show();return;
     case 'relicCondition':case 'environment':runSettings();return;
     case 'applyRun':Object.assign(state,readSettings());closeModal();main();return;

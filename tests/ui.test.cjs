@@ -47,6 +47,35 @@ function scenario(name, check) {
   });
 }
 
+
+scenario('干员模组选项受等级和信赖约束，刷新后仍能还原',async({page,$,click,text,change})=>{
+  await click('roster');await $('#qop').fill('维什戴尔');
+  await click('editOperator','维什戴尔','#opList');
+  assert.equal(await $('#unit_module option:disabled').count(),2);
+  await change('#unit_trust','100');
+  await $('#unit_module').selectOption('BOM-X/3');
+  assert.match(await text('#gearLine small'),/攻击 \+65/);
+  assert.match(await text('#unitStats'),/842/);
+  await click('confirmOperator');await click('applyRoster');
+  await page.reload();await click('quickOperator','维什戴尔');
+  assert.equal(await $('#unit_module').inputValue(),'BOM-X/3');
+  await page.setViewportSize({width:320,height:760});
+  assert.ok(await $('#crewEdit').evaluate(x=>x.scrollWidth<=x.clientWidth+1));
+  await $('#unit_trust').fill('');
+  await $('#unit_trust').pressSequentially('150');
+  await $('#unit_trust').press('Tab');
+  assert.equal(await $('#unit_module').inputValue(),'BOM-X/3');
+  await $('#unit_level').fill('');
+  await $('#unit_level').pressSequentially('85');
+  await $('#unit_level').press('Tab');
+  assert.equal(await $('#unit_module').inputValue(),'BOM-X/3');
+  await change('#unit_level','59');
+  assert.equal(await $('#unit_module').inputValue(),'');
+  assert.equal(await $('#unit_module option:disabled').count(),3);
+  await $('#unit_phase').selectOption('1');
+  assert.equal(await $('#unit_module option:disabled').count(),3);
+});
+
 scenario('战术图可切换波次和校时，清空筛选后恢复完整列表',async({page,$,text})=>{
   await $('#routes [data-map="open"]').first().click();
   assert.match(await text('#atlasTitle'),/坏邻居/);
@@ -106,6 +135,82 @@ scenario('离线示例队、手动占格、指定落点不覆盖个人队伍',as
   assert.equal(await value(),before);
 });
 
+
+
+scenario('隔离推演链接保留原作战台和战绩，重构可对照，关闭后仍能用原战术图',async({page,$,click,text,change})=>{
+  await change('#cost','18');await click('environment');
+  await change('#dev_atk','17');await click('applyRun');
+  const before=()=>page.evaluate(()=>[localStorage.getItem('rl2:state'),localStorage.getItem('rl2:log')]);
+  const snapshot=await before();
+  await page.goto(url+'#demo=lotus');
+  await $('.drawReport').waitFor({timeout:15000});
+  assert.match(await text('#atlasTitle'),/轻舟共渡.*N18/);
+  assert.match(await text('.labConditions'),/仅带片瓣/);
+  assert.match(await text('.capacity'),/两座均已击破/);
+  await $('[data-map=techLab][data-key="0"]').click();
+  await $('.drawReport').waitFor({timeout:15000});
+  assert.match(await text('.capacity'),/判负风险/);
+  await $('[data-map=close]').first().click();
+  assert.deepEqual(await before(),snapshot);
+  assert.equal(await text('#stageName'),'坏邻居');
+  await $('#routes [data-map=plan]').click();
+  assert.match(await text('#atlasTitle'),/坏邻居/);
+  assert.equal(await $('.labConditions').count(),0);
+});
+
+scenario('双莲座示例可逐轮调整，重放相同的百分秒时刻结果一致，切组清空',async({page,$,text})=>{
+  await page.goto(url+'#stage='+encodeURIComponent('轻舟共渡')+'&n=18');
+  await page.waitForFunction(()=>document.getElementById('stageName').textContent==='轻舟共渡');
+  await $('#routes [data-map="plan"]').click();
+  await $('[data-map=salute]').click();
+  const wait=()=>$('.lotusPanel').waitFor({timeout:12000});
+  const casts=$('.lotusCast');
+  await wait();
+  assert.equal(await casts.count(),3);
+  assert.match(await text('.drawReport summary'),/64 次双破/);
+  await $('.drawReport summary').click();
+  assert.match(await text('.drawReport'),/90 分位/);
+  assert.match(await casts.first().innerText(),/7\/7 锁/);
+  assert.match(await text('.duelReport'),/停顿/);
+  const base=await text('.duelReport');
+  assert.equal(await $('#seatMarkers text').count(),2);
+  for(let k=0;k<3&&!/礼炮落点/.test(await text('#seatReadout'));k++)await $('[data-map=later]').click();
+  assert.match(await text('#seatReadout'),/礼炮落点/);
+  await $('#seatTick').press('End');
+  assert.match(await text('#seatReadout'),/已抵达/);
+  await $('#seatTick').press('Home');
+  assert.equal(await text('#seatSecond'),'0 秒');
+  assert.equal(await $('#seatMarkers text').count(),2);
+  await casts.nth(1).click();
+  assert.match(await text('.planMove.focus'),/逻各斯/);
+  await $('.timeEditor summary').click();
+  await $('[data-map=retime]').click();
+  await wait();
+  assert.match(await text('.timeDiff'),/不变/);
+  assert.equal(await text('.duelReport'),base);
+  await $('.timeEditor input').first().fill('14.9');
+  await $('[data-map=retime]').click();
+  await wait();
+  assert.match(await casts.first().innerText(),/5\/5 锁/);
+  assert.notEqual(await text('.duelReport'),base);
+  await $('.timeEditor input').nth(1).fill('15');
+  await $('[data-map=retime]').click();
+  await wait();
+  assert.match(await text('.timeEditor'),/实际/);
+  await page.setViewportSize({width:320,height:780});
+  assert.ok(await $('#atlasDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await $('.timeEditor [data-map=unpin]').click();
+  await wait();
+  assert.equal(await $('.timeDiff').count(),0);
+  await $('#mapQuick').check();
+  await $('#planAnswer .duelFoe').first().waitFor({timeout:10000});
+  assert.equal(await $('.lotusPanel').count(),0);
+  await $('#mapQuick').uncheck();
+  await wait();
+  await $('#duelPair').selectOption('8,8');
+  assert.equal(await $('.lotusPanel').count(),0);
+});
+
 scenario('对决按组选择，手动宣告只排所选人，切组后清空宣告',async({page,$,text})=>{
   await page.goto(url+'#stage='+encodeURIComponent('轻舟共渡')+'&n=18');
   await page.waitForFunction(()=>document.getElementById('stageName').textContent==='轻舟共渡');
@@ -162,6 +267,37 @@ scenario('授法转场按送达名单，莲座和多个常见屏宽不超出视�
     assert.deepEqual(fails,[],'宽 '+width);
   }
 });
+
+scenario('历史重构三项由玩家确认，跨局保留，分队和节点条件单独重置',async({page,$,click,text,change})=>{
+  await $('#difficulty').selectOption('18');
+  await click('environment');
+  assert.equal(await $('#dev_atk').inputValue(),'0');
+  await $('#devFull').click();
+  await change('#dev_def','17');
+  await $('#squadBonus').selectOption('spear20');
+  assert.match(await text('#runPreview'),/攻击和生命 \+20/);
+  await $('#run_cluster').check();
+  assert.equal(await $('#squadBonus').inputValue(),'');
+  assert.equal(await $('#squadBonus option[value=spear20]').evaluate(el=>el.disabled&&el.matches(':disabled')),true);
+  await $('#squadBonus').selectOption('escort');
+  await $('#inspired').selectOption('yes');
+  await page.setViewportSize({width:320,height:740});
+  assert.ok(await $('#modalBody').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await click('applyRun');
+  await page.reload();await click('environment');
+  assert.equal(await $('#dev_atk').inputValue(),'30');
+  assert.equal(await $('#dev_def').inputValue(),'17');
+  assert.match(await text('#runPreview'),/魂灵护送 II/);
+  await click('applyRun');await click('reset');await click('confirmReset');
+  await click('environment');
+  assert.equal(await $('#dev_hp').inputValue(),'30');
+  assert.equal(await $('#dev_def').inputValue(),'17');
+  assert.equal(await $('#squadBonus').inputValue(),'');
+  assert.equal(await $('#inspired').inputValue(),'');
+  await $('#devEmpty').click();
+  assert.equal(await $('#dev_hp').inputValue(),'0');
+});
+
 scenario('局内年代影响费用，复盘可还原，新局只保留重构常驻加成',async ({page,$,click,text,metrics,change})=>{
   await $('#difficulty').selectOption('18');await change('#cost','10');await click('environment');
   await $('#run_age').selectOption('金融');await $('#run_confusion').check();

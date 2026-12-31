@@ -106,12 +106,38 @@ def convert(db):
     return out
 
 
+
+def check_development(data):
+    """Fail on changes to the explicit run modifiers in docs/field.js."""
+    growth = data["customizeData"]["rogue_4"]["commonDevelopment"]["developments"]
+    fields = ("display_bat_attack", "display_bat_def", "display_bat_max_hp")
+    sums = {field: sum(entry["displayNum"] for node in growth.values()
+                       for entry in node["buffDisplayInfo"] or []
+                       if entry["displayType"] == field) for field in fields}
+    assert all(n == 30 for n in sums.values()), sums
+    relics = data["details"]["rogue_4"]["relics"]
+
+    def args(band, selector):
+        buffs = relics["rogue_4_band_"+str(band)]["buffs"]
+        item, = (b for b in buffs if b["key"] == selector)
+        return {p["key"]: p["valueStr"] or p["value"] for p in item["blackboard"]}
+
+    for band, scale in ((6, .15), (7, .20)):
+        assert args(band, "char_attribute_mul") == {"atk": scale, "max_hp": scale}
+    escort = args(24, "char_attribute_add")
+    assert escort["condition_key"] == "FULLSTOMACH" and escort["condition_value"] == "true"
+    assert escort["respawn_time"] == -12
+    print("verified", sums, "and squad modifiers")
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('roguelike_topic_table', type=Path)
     p.add_argument('--out', type=Path, default=ROOT/'docs'/'unit-effects.js')
     args = p.parse_args()
-    data = convert(json.loads(args.roguelike_topic_table.read_text('utf8'))['details']['rogue_4'])
+    source = json.loads(args.roguelike_topic_table.read_text('utf8'))
+    check_development(source)
+    data = convert(source['details']['rogue_4'])
     js = json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     args.out.write_bytes(('window.RLEffects='+js+';\n').encode('utf8'))
     print(len(data), 'relics,', sum(map(len, data.values())), 'operator modifiers')

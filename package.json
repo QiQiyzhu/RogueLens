@@ -1,9 +1,9 @@
 {
   "name": "roguelens",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "scripts": {
-    "test": "node --test tests/engine.test.js tests/opening.test.js tests/operators.test.js tests/schedule.test.js tests/planner.test.js tests/voyage.test.js tests/policy.test.js",
+    "test": "node --test tests/engine.test.js tests/opening.test.js tests/operators.test.js tests/schedule.test.js tests/planner.test.js tests/voyage.test.js tests/policy.test.js tests/lotus.test.js",
     "test:ui": "node --test tests/ui.test.cjs tests/reader.test.cjs"
   },
   "devDependencies": {
