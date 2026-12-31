@@ -17,6 +17,7 @@
 - [无忧觉火力](METHODS.md#无忧觉火力)沿用同版配置。`python tools/lotus.py <cache>` 补充伊内丝、玛恩纳、维娜与 Mon3tr 技能和天赋参数、召唤物的阻挡与防御。`python tools/sermon.py <cache>` 提取首批增援标识与「妒」射程。增援的攻击前摇保留为可变假设。
 - [授法](METHODS.md#授法)用同版 `ro4_b_7.json`、敌人、装置、干员、收藏品和范围表。准备好与 atlas 相同的缓存后运行 `python tools/sermon.py <cache>` 重建 `docs/sermon-data.js`。首段位移、接触延迟和跳船窗口由社区算例单列在 [ferry.js](docs/ferry.js)，不视为配置值。
 - 双王转场另按[真伤规则](METHODS.md#真伤队与熔毁时机)模拟三名干员的三技能。[生成器](tools/lotus.py)额外读取重构体与黄金盟誓的属性、治疗链规则、对应技能和模组的数值。该特例不用于通用面板或其他关卡。
+- [束缚与回场](METHODS.md#束缚与回场)从干员练度读取[伊桑](https://prts.wiki/w/伊桑)的天赋、二技能概率倍率和 AMB-X 范围减速。按[状态抵抗适用列表](https://prts.wiki/w/受状态抵抗率影响的Buff)处理束缚时长。回场复用 [Mon3tr](https://prts.wiki/w/Mon3tr) 的三技能和重构体参数。每次部署单列费用与命中。未加入新的游戏截图、头像或素材。
 - [正面压血](METHODS.md#正面压血)沿用同一份公开数值快照。用 `python tools/lotus.py <cache>` 更新天赋、模组和技能。对照 [尼卢火](https://prts.wiki/w/尼卢火)、[夜莺](https://prts.wiki/w/夜莺)、[玛恩纳](https://prts.wiki/w/玛恩纳)与[奎隆](https://prts.wiki/w/奎隆，摩诃萨埵权化)核查怒目、熄灭、圣域与第一条生命的门槛。仅收录计算所用参数，未附游戏图片或录像。
 - [正面阻挡](METHODS.md#正面阻挡)用 `python tools/lotus.py <cache>` 提取十名干员指定天赋、模组与二技能的参数，再按干员当前精英阶段、潜能和装配筛选。藏品加到基础面板，天赋再按[属性计算](https://prts.wiki/w/单位属性)估算。阻挡、五连命中帧和切换用时见方法说明。
 - 城墙之子取自 `rogue_4_finalDefense[end_tile]`。以蓝门周围的八格判定，多个蓝门只生效一次。部署后在其他藏品生命百分比上加 50 个百分点，地面干员另加 2 阻挡。强制零阻挡的状态单独处理。未指定格子时不加成。运行 `node tools/check_wall.cjs` 检查 78 张地图 7,485 格，255 个可部署格在范围内，其中 27 格邻接多个蓝门。另对 451 人、1,001 组技能配置检查移进、移出和再次放回。

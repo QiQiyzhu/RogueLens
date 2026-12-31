@@ -17,7 +17,7 @@ function scene(){
 }
 function debit(view){
   const {set,result:r}=view,{z}=set,{k,plan}=z,{build:b}=r;
-  const touched=new Set(),picks=new Set();
+  const touched=new Map(),picks=new Set();
   const actions=b.rows;
   const limit=plan.cfg.wallet.cap;
   const rate=plan.cfg.wallet.rate;
@@ -34,28 +34,32 @@ function debit(view){
     else if(q.kind==='boat'){
       const w=k.trips[q.boat];
       const p=w.people.find(p=>p.u===u);
-      const previous=Number(temp.includes(q.name))+p.prior;
+      const previous=temp.filter(n=>n===q.name).length+p.prior;
       price=Math.floor(u.v.dp*(2+Math.min(previous,2))/2);
       assert.equal(w.start+p.time,q.at);
       assert.equal(w.start+p.depart,q.off);
       assert.ok(!picks.has(q.name));
       picks.add(q.name);
     }else{
-      assert.ok(!touched.has(q.name));
-      touched.add(q.name);
-      price=u.v.dp;
+      const visit=touched.get(q.name)||0;
+      if(visit)assert.equal(q.kind,'return');
+      touched.set(q.name,visit+1);
+      price=Math.floor(u.v.dp*(2+Math.min(visit,2))/2);
     }
     assert.equal(q.price,price);
     if(!byTime.has(q.at))byTime.set(q.at,[]);
     byTime.get(q.at).push(q);
   }
   assert.equal(picks.size,plan.count);
-  assert.deepEqual(Array.from(touched).filter(n=>picks.has(n)).sort(),temp.slice().sort());
+  assert.deepEqual(Array.from(touched).flatMap(([n,count])=>picks.has(n)?Array(count).fill(n):[]).sort(),temp.slice().sort());
   for(const q of b.exits){
-    const out=actions.find(a=>a.name===q.name&&a.kind==='help');
-    const seat=actions.find(a=>a.name===q.name&&a.kind==='boat');
-    assert.equal(q.t,out.off);
-    assert.ok(q.t+boundary(all.get(q.name).v.redeploy)<=seat.at);
+    const out=actions.find(a=>a.name===q.name&&a.off===q.t&&['help','return'].includes(a.kind));
+    const seat=actions.find(a=>a.name===q.name&&a.at>=q.t);
+    assert.ok(out&&seat);
+    assert.equal(q.slot,seat.at);
+    assert.equal(q.fee,seat.price);
+    assert.equal(q.t+boundary(all.get(q.name).v.redeploy),q.ready);
+    assert.ok(q.ready<=seat.at);
   }
   const keys=actions.map(q=>q.at).concat(b.exits.map(q=>q.t)).sort((a,b)=>a-b);
   for(let i=1;i<keys.length;i++)assert.ok(keys[i]-keys[i-1]>=plan.cfg.spacing);
@@ -101,14 +105,18 @@ function verify(view,opts={}){
     const q=k.portions[i];
     assert.ok(q.a<=t&&t<q.b);
     assert.ok(!k.trips.some(w=>t>=w.start&&t<w.stop));
-    assert.ok(set.road.active[t]);
+    if(!view.path)assert.ok(set.road.active[t]);
     const lights=r.fires.patients.filter(p=>p.born<=t&&(t<p.stop||hit.direct&&p.afterDirect&&t===p.stop)).length;
     assert.equal(hit.layers,lights);
     if(!i){
-      const d=(t-k.open)*.175/30;
-      assert.ok(d<2||d>=2.175);
-      const xy=d<2?[6,2-d]:[9,d-2.175+3];
-      assert.equal(hit.key,T.tileKey(xy.map(Math.round)));
+      // The adaptive check independently integrates every frame, including
+      // a first bind before the first ship. Straight movement only here.
+      if(!view.path){
+        const d=(t-k.open)*.175/30;
+        assert.ok(d<2||d>=2.175);
+        const xy=d<2?[6,2-d]:[9,d-2.175+3];
+        assert.equal(hit.key,T.tileKey(xy.map(Math.round)));
+      }
       if(name==='Mon3tr'&&type==='true'){
         eq(amount,Math.round(972*4.3)*2.5);
         count++;

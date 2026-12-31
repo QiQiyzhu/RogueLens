@@ -321,11 +321,11 @@ function book(set,order=[]){
 // A continuous clock keeps ammunition, cooldowns and deployments alive on
 // both sides of a boat. No new damage is accepted in a protected window,
 // including delayed hits and necrosis. Excess in one bar cannot buy another.
-function trial(set,order,over={}){
+function trial(set,order,over={},route=null){
   const {ctx,z,road}=set,{k}=z;
   const cfg={...set.opts,...over};
   const trace=cfg.trace===true;
-  const build=book(set,order),{moves}=build;
+  const build=route?.build??book(set,order),{moves}=build;
   const prayer=G.sanctuary(set,cfg);
   const timeline=N.timeline({moves:build.rows.map(q=>({at:sec(q.at)}))},cfg);
   function reserve(t){
@@ -349,12 +349,12 @@ function trial(set,order,over={}){
   };
   const rows=road.rows.map(o=>({...o,sum:0,paid:0,over:0,first:null,met:null,count:0,
     weight:0,layers:0,span:0,types:allDamage()}));
-  const ledger=new Map(moves.map(m=>[m.name,{sum:0,hits:0,phases:zeros(),types:allDamage(),
+  const ledger=new Map(moves.map(m=>[m,{sum:0,hits:0,phases:zeros(),types:allDamage(),
     first:null,last:null}]));
   const strikes=[];
   function log(t,p,type,amount,foe){
     const part=rows[road.ticks[t]];
-    const u=ledger.get(p.u.name);
+    const u=ledger.get(p.m);
     if(!part||!foe.pos||!u)throw Error('Hit without an active attack window');
     const credit=Math.min(amount,Math.max(0,part.target-part.paid));
     part.sum+=amount;part.types[type]+=amount;part.count++;part.first??=t;
@@ -363,6 +363,7 @@ function trial(set,order,over={}){
     u.sum+=amount;u.hits++;u.phases[part.i]+=amount;u.types[type]+=amount;
     u.first??=t;u.last=t;
     if(part.paid>=part.target-eps)part.met??=t;
+    if(route)route.hit(t,p,type,foe);
     if(trace)strikes.push({t,name:p.u.name,type,amount,credit,i:part.i,
       layers:foe.pos.layers,direct:!!p.special&&type!=='element',key:foe.pos.key,total:part.paid});
   }
@@ -370,12 +371,16 @@ function trial(set,order,over={}){
   // The path and phase split are immutable inputs shared by other trials.
   const positions=road.active;
   const guards={extra:fire.extra,tick(t,all,direct,f){
+    if(route){
+      f.pos=route.position(t,all,rows);
+      if(f.pos)f.lastPos=f.pos;
+    }
     if(f.pos){
       if(rows[f.pos.i].met!=null)f.pos=null;
       else f.pos={...f.pos};
     }
     fire.tick(t,all,direct,f);
-  },update(t,f){
+  },endFrame:route?((t,f)=>route.advance(t,f,rows)):null,update(t,f){
     fire.update(t,f);
     if(f.pos){
       const part=rows[f.pos.i];
@@ -393,11 +398,11 @@ function trial(set,order,over={}){
   const enemy={...ctx.enemy,health:1e12};
   const shot=L.focus(moves,enemy,positions,[],{
     board:ctx.board,zone:ctx.base.zone,mod:ctx.view.m,deploy:build,changes:[],support,ground,rules,
-    prelude:0,cold:true,steps:(cfg.firstOnly?k.first:k.ko)-1,seed:cfg.seed,command,once:true,wards:guards,log,
+    prelude:0,cold:true,steps:(route?.until??(cfg.firstOnly?k.first:k.ko))-1,seed:cfg.seed,command,once:true,wards:guards,log,
     frameTime:cfg.roundUp?x=>Math.ceil(x-eps):null,visibleOnly:true
   });
   const all=shot.party.map(p=>{
-    const u=p.u,m=p.m,entry=ledger.get(u.name);
+    const u=p.u,m=p.m,entry=ledger.get(m);
     return {...entry,name:u.name,at:p.at,key:m.key,label:m.label,dir:m.dir,kind:p.kind,
       idleOnly:!m.spec.canPress&&!!u.skill,casts:p.casts.map(c=>({t:fr(c.at),
         end:c.end==null?null:fr(c.end),hits:c.hits,key:c.key,why:c.why})),
@@ -410,14 +415,15 @@ function trial(set,order,over={}){
     v.direct=v.span?Math.max(0,Math.ceil(v.left*FPS/v.span-eps)):null;
     v.normal=v.weight?Math.max(0,Math.ceil(v.left*FPS/(v.weight*ctx.enemy.mitigation)-eps)):null;
   }
+  const leak=route?route.leak:road.leak;
   const paid=rows.reduce((n,q)=>n+q.paid,0);
   const raw=rows.reduce((n,q)=>n+q.sum,0);
   const first=rows.find(v=>v.left>eps)?.i??null;
   const spent=build.rows.filter(e=>e.kind==='unit'||e.kind==='help'||e.kind==='core').reduce((n,e)=>n+e.price,0);
   const fires=fire.report();
   return {order,build,raw,paid,first,spent,rows,all,fires,strikes,events:timeline.events,
-    present:shot.party.filter(p=>p.up).length,leak:road.leak,trace,minimum:Math.min(...rows.map(v=>v.share)),
-    ok:first==null&&build.ok&&road.leak==null&&!set.guard?.concealed.length};
+    present:shot.party.filter(p=>p.up).length,leak,trace,minimum:Math.min(...rows.map(v=>v.share)),
+    ok:first==null&&build.ok&&leak==null&&!set.guard?.concealed.length};
 }
 
 
@@ -615,10 +621,10 @@ function actions(plan){
   for(const q of r.build.rows){
     out.push({t:q.at,key:q.key,name:q.name,kind:q.kind,fee:q.price,bank:q.bank,boat:q.boat,
       used:q.used,label:q.kind==='medic'?where(set.road.file.medic):q.kind==='boat'||q.kind==='core'?
-        S.coord(T.cell(q.key)):r.all.find(p=>p.name===q.name)?.label});
+        S.coord(T.cell(q.key)):r.all.find(p=>p.name===q.name&&p.at===q.at)?.label});
   }
   for(const q of r.build.exits){
-    const p=r.all.find(p=>p.name===q.name);
+    const p=r.all.filter(p=>p.name===q.name&&p.at<q.t).at(-1);
     const removed=p.off!=null&&p.off<q.t;
     out.push({...q,t:removed?p.off:q.t,key:p.key,kind:removed?'removed':'leave'});
   }

@@ -1160,6 +1160,7 @@ function focus(moves,enemy,positions,waves,opts){
       punch(enemy.decaySource,enemy,800,'element',t,h,0,1,true);
       enemy.dot+=fps;
     }
+    if(opts.wards?.endFrame?.(t,f))break;
     if(life&&(life.at(-1)?.remaining!==f.life||!(t%fps)||t===steps||waves[next-1]?.t===t))
       life.push({t,remaining:f.life,living:party.filter(p=>p.up).length});
     if(alive(f)?t>=steps:!opts.sweepUntil||!h.wave?.pending(t))break;

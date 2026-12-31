@@ -165,7 +165,13 @@ function select(party,core,used,inside,wounded=true){
 // before buying later Reconstructions. All times here are frames.
 function create(party,all,places,h,plan){
   const heroes=party.filter(p=>p.m.spec.powerKit);
-  const doctor=heroes.find(p=>p.kind==='melt');
+  const doctors=heroes.filter(p=>p.kind==='melt').sort((a,b)=>a.at-b.at);
+  let doctor=doctors[0],index=0;
+  for(let i=1;i<doctors.length;i++){
+    if(!plan.once||!(doctors[i-1].leave<=doctors[i].at))
+      throw Error('A repeat deployment needs a separate booked core and a withdrawal');
+    delete doctors[i].protectUntil;
+  }
   const queen=heroes.find(p=>p.kind==='oath');
   let wallet=plan.deploy.wallet,token=null,lastCore=-Infinity,pending=null;
   const crowns=[];
@@ -180,7 +186,7 @@ function create(party,all,places,h,plan){
     p.maxLife=p.u.v.hp;
     p.wait=frame(p.m.notBefore||0);
     p.enter=plan.cold?frame(p.m.at+Math.max(.33,p.u.freeze||0)):0;
-    p.ready=p===doctor&&plan.cold?Math.max(p.enter,p.at+firstInterval(p,p.u.v.seconds,h,true)):p.enter;
+    p.ready=p.kind==='melt'&&plan.cold?Math.max(p.enter,p.at+firstInterval(p,p.u.v.seconds,h,true)):p.enter;
     p.anchor=p.m.pos;p.onTile=p.m.key;
     p.tokens=[];p.saves=0;p.manaEvents=0;
   }
@@ -316,6 +322,13 @@ function create(party,all,places,h,plan){
   function clock(t){
     if(t<first)return;
     stop(t);
+    // A later deployment is a fresh body, with its own SP and manually
+    // booked Reconstruction. Never carry a summon over a withdrawal.
+    if(index+1<doctors.length&&t>=doctors[index+1].at){
+      doctor=doctors[++index];
+      extra=null;lastCore=-Infinity;
+      pending=doctor.m.coreAt==null?null:{at:frame(doctor.m.coreAt),low:doctor.m.core};
+    }
     for(const p of heroes){
       if(!alive(p))continue;
       if(p.using&&p.off<=t)conclude(p,t,'结束');

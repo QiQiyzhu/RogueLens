@@ -15,6 +15,7 @@
 | 在失与得交出哪一件损失小 | [交换前看部署位、费用和个人属性](https://qiqiyzhu.github.io/RogueLens/#demo=exchange) |
 | 怎么让识图按难度选对强化版 | [从本机读藏品和支援道具](https://qiqiyzhu.github.io/RogueLens/#demo=belt) · [看复核结果](VISION.md#藏品识别复核) |
 | 以前的 N18 最常在哪关失利 | [用历史记录找练习重点](https://qiqiyzhu.github.io/RogueLens/#demo=history) |
+| 首船离场后，伊桑朝哪边，Mon3tr 何时回场 | [授法 · 束缚、避火和第二趟](https://qiqiyzhu.github.io/RogueLens/#demo=bind) |
 | 开场谁先上，何时撤了还能赶上自己的船 | [授法 · 逐段压血、费用和再部署](https://qiqiyzhu.github.io/RogueLens/#demo=front) |
 | 奎隆还差几秒进门，煌什么时候放、能拖多久 | [授法 · 接敌格、逐次受击与迟放测试](https://qiqiyzhu.github.io/RogueLens/#demo=hold) |
 | 首位没放下、卡费变了或等船时要吃伤害 | [授法 · 重新排三趟与避让](https://qiqiyzhu.github.io/RogueLens/#demo=recover) |
@@ -31,6 +32,12 @@
 | 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+[试一次 75% 后怎么接到 50%](https://qiqiyzhu.github.io/RogueLens/#demo=bind)。同一个漏船开场，把伊桑从 F11 挪到 **F10 朝左**。等奎隆传送到右边、走进 E10 再开二技能。留意 D11 上方的 C11 火。示例里等它在 180.07 秒熄灭，再把 Mon3tr 放 D11 朝下，重构体放 F11。按这条轨迹在 191.4 秒到 50%。
+
+![伊桑在 F10 控住奎隆，Mon3tr 在 C11 熄灭后从 D11 转到 F11](media/bind.png)
+
+在「时机对照」里选「回场再等 +3」，再点「冷却即下」。这个时机会在开技能前吃到熄灭伤害。切回「等火灭后下」，同样慢三秒仍能接上。点「束缚记录」逐次看成功、落空和首领位置。**这里只验到第一条生命的 50%。** [示例练度、费用、失手测试和限制](METHODS.md#束缚与回场)。
 
 [试一下 75% 血线怎样接船](https://qiqiyzhu.github.io/RogueLens/#demo=front)。夜莺、逻各斯、伊桑留守，开场加上之后要去送船的玛恩纳和 Mon3tr。按「逐手」看每个落点、方向、费用和撤退时刻。示例在奎隆解除无敌后 9.5 秒触发 75%，可把首船提前约 8.47 秒。切到「风险」试着晚开两秒，第一段就差 10,734 点。
 

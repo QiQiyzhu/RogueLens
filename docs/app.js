@@ -128,7 +128,7 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
-  if(!s&&['sermon','quilon','sweep','storm','thunder','late','recover','hold','front'].includes(p.get('demo'))){
+  if(!s&&['sermon','quilon','sweep','storm','thunder','late','recover','hold','front','bind'].includes(p.get('demo'))){
     const id=p.get('demo');
     closeModal();sermonUI.open(id==='sermon'?true:id==='quilon'?'power':id);
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
