@@ -1588,3 +1588,99 @@ scenario('无忧觉第二批莲座 · 提前调开技和倒下后补位分开核
   await $('#sermonBoard').waitFor({state:'hidden'});
   assert.equal(await state(),initial);
 });
+
+scenario('授法重排 · 从首船错过到第三船避开 D9 爆炸，支持逐次撤销和手机窄窗',async({page,$,text})=>{
+  const snapshot=()=>page.evaluate(()=>JSON.stringify({...localStorage}));
+  const initial=await snapshot();
+  await page.goto(url+'#demo=recover');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const click=(k,v)=>b(k,v).click();
+  assert.match(await text('.rpNext'),/2 秒后落地/);
+  assert.match(await text('.rpPrimary'),/维什戴尔\s+D11[\s\S]*35\.87 秒[\s\S]*余 52/);
+  assert.match(await text('.rpRisk.hot'),/蕾缪安 D9[\s\S]*3,500 法伤/);
+  await $('.rpRisk.hot [data-sact=rpDodge]').click();
+  assert.match(await text('.rpPanel'),/D9 避让[\s\S]*37\.27 秒[\s\S]*37\.6 秒 离场/);
+  assert.equal(await $('.rpRisk').count(),0);
+  await click('rpUndo');await click('rpBack');
+  await $('.rpRisks summary').click();await click('rpDodge',0);
+  assert.match(await text('.rpPanel'),/伊内丝 D12 避让[\s\S]*42\.23 秒/);
+  await click('rpUndo');await click('rpBack');
+  await click('rpTab',2);
+  assert.equal(await $('.rpDelays button').count(),10);
+  await click('rpDelay',150);
+  assert.match(await text('.rpPanel'),/未排上船\s+维什戴尔/);
+  await click('rpTab',1);await click('rpWant','维什戴尔');
+  await click('rpTab',0);assert.match(await text('.rpPanel'),/未排上船\s+蕾缪安/);
+  await page.setViewportSize({width:335,height:760});
+  assert.ok(await $('.rpPanel').evaluate(e=>e.scrollWidth<=e.clientWidth));
+  await click('rpKeep');await click('rpMiss',0);await click('rpTab',1);
+  assert.equal(await b('rpWant','维什戴尔').getAttribute('aria-pressed'),'true');
+  assert.equal(await $('[data-sparam=rpWait]').inputValue(),'5');
+  await click('rpUndo');assert.equal(await $('.rpRibbon').count(),1);
+  await click('rpUndo');assert.equal(await $('.rpRibbon').count(),0);
+  assert.match(await text('#sPanel'),/阿米娅[\s\S]*D9[\s\S]*30\.87 秒/);
+  await click('close');assert.equal(await snapshot(),initial);
+});
+
+scenario('授法重排 · 虚拟部署栏读数需确认，撤销后恢复默认费用和空位',async({page,$,text})=>{
+  page.setDefaultTimeout(12000);
+  await page.goto(url+'#demo=recover');
+  const click=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first().click();
+  await click('rpTab',1);await click('rpHand');
+  // Read a locally drawn strip. Do not depend on external screenshots.
+  function sampleHUD(){
+    const c=document.createElement('canvas');
+    c.width=1280;c.height=720;
+    const g=c.getContext('2d');
+    g.fillStyle='#343b45';g.fillRect(0,0,2600,720);
+    const badge=(x,y,size)=>{
+      g.save();g.translate(x,y);g.scale(size,size);
+      g.fillStyle='#fff';g.beginPath();g.moveTo(-23,0);g.lineTo(0,-23);g.lineTo(23,0);g.lineTo(0,23);g.fill();
+      g.lineWidth=5.8;g.strokeStyle='#000';g.beginPath();g.arc(.3,0,8.8,.55,Math.PI*2-.55);g.stroke();
+      g.restore();
+    };
+    function label(n,x,y,sz){
+      g.font=sz+'px Arial';g.textAlign='center';g.fillStyle='white';g.textBaseline='alphabetic';
+      g.fillText(String(n),x,y+sz*.345);
+    }
+    function one(u,v){
+      g.save();g.translate(u,v);
+      g.fillStyle='#14181f';g.fillRect(-200,-43,350,130);
+
+      badge(0,0,1);
+      label(28,81,-3,69);
+      g.font='27px Microsoft YaHei';g.fillText('剩余可放置角色',-40,78);
+      label(5,105,68,30);
+      for(const [x,n] of [[-96,18],[82,12]]){
+        g.fillStyle='#070809';g.fillRect(x-23,120,46,48);
+
+        badge(x,120,.44);label(n,x,142.5,34);
+      }
+      g.restore();
+    }
+    one(1116,415);
+
+    return c.toDataURL('image/png').split(',')[1];
+  }
+  const sample=await page.evaluate(sampleHUD);
+  await $('#pictureFile').setInputFiles({name:'example.png',mimeType:'image/png',buffer:Buffer.from(sample,'base64')});
+  await $('#handStatus').waitFor();
+  assert.match(await text('.handStart'),/75% 血线后 33\.87 秒/);
+  assert.equal(await $('#handStart').isChecked(),false);
+  assert.equal(await $('#handDP').inputValue(),'28');
+  assert.equal(await $('#handSlots').inputValue(),'5');
+  assert.equal(await $('#applyImage').isDisabled(),true);
+  await $('#handStart').check();
+  await $('[data-passenger="1"]').selectOption('维什戴尔');
+  assert.match(await text('#handStatus'),/当前 28 费 · 空位 5[\s\S]*维什戴尔 12 费/);
+  assert.match(await text('#applyImage'),/带入重排/);
+  await $('#applyImage').click();
+  assert.match(await text('.rpPanel'),/已校准 28 费[\s\S]*维什戴尔 12 费/);
+  assert.equal(await $('[data-sparam=rpSlots]').inputValue(),'5');
+  await click('rpTab',0);assert.match(await text('.rpPrimary'),/12 费 · 余 18/);
+  await click('rpTab',1);await click('rpWallet');
+  await click('rpTab',0);assert.match(await text('.rpPrimary'),/23 费 · 余 52/);
+  await click('rpTab',1);await click('rpHand');await $('#escapeImage').click();
+  assert.match(await text('.rpClocks'),/估算 73 费/);
+  await click('close');
+});

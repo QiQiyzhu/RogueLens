@@ -432,16 +432,17 @@ function transfer(plan,{start,dp,slots,rows=[]}){
   if(!plan||!Array.isArray(plan.crew)||!nat(plan.cap,999)||!nat(plan.max,999))throw Error('请先打开决战条件');
   const delta={card:{}},names=new Set(plan.crew);
   if(start){
-    delta.dp=checked(dp,plan.max,'起手费用');
+    delta.dp=checked(dp,plan.max,plan.kind==='ferry'?'当前费用':'起手费用');
     delta.reserve=plan.cap-checked(slots,plan.cap,'空位数');
+    if(plan.kind==='ferry'&&delta.reserve<plan.pending)throw Error('空位与待登船的已部署人数冲突，请核对时间和空位');
   }
   for(const {name,fee} of rows){
     if(!name)continue;
-    if(!names.has(name)||Object.hasOwn(Object.prototype,name)||name==='prototype')throw Error('请选择本次已送达的干员');
+    if(!names.has(name)||Object.hasOwn(Object.prototype,name)||name==='prototype')throw Error(plan.kind==='ferry'?'请选择待上船的干员':'请选择本次已送达的干员');
     if(Object.hasOwn(delta.card,name))throw Error('重复选择了'+name);
     delta.card[name]=checked(fee,999,name+'的费用');
   }
-  if(!start&&!Object.keys(delta.card).length)throw Error('请选择要带入的干员或勾选起手读数');
+  if(!start&&!Object.keys(delta.card).length)throw Error(plan.kind==='ferry'?'请选待上船的干员或勾选当前读数':'请选择要带入的干员或勾选起手读数');
   return delta;
 }
 

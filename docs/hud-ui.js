@@ -43,10 +43,11 @@ window.LensHandView=function({$,esc,paint,finish}){
     try{
       const d=draft(),n=Object.keys(d.card).length;
       const fees=Object.entries(d.card).map(([name,fee])=>name+' '+fee+' 费');
-      hint.textContent=(start?'起手 '+d.dp+' 费 · 预留 '+d.reserve+' 位':'只带入卡片费用')+
+      const account=plan.kind==='ferry'?'当前 '+d.dp+' 费 · 空位 '+(plan.cap-d.reserve):'起手 '+d.dp+' 费 · 预留 '+d.reserve+' 位';
+      hint.textContent=(start?account:'只带入卡片费用')+
         (n?'　'+fees.slice(0,2).join('、')+(n>2?' 等 '+n+' 张':''):'');
       hint.dataset.ready='yes';
-      submit.textContent='核对无误，带入决战';
+      submit.textContent=plan.kind==='ferry'?'核对无误，带入重排':'核对无误，带入决战';
       submit.disabled=false;
     }catch(error){
       hint.textContent=error.message;
@@ -73,8 +74,11 @@ window.LensHandView=function({$,esc,paint,finish}){
       const number=value??'—';
       return `<label><small>${label}</small>${edit?`<input id="${id}" aria-label="${label}" inputmode="numeric" maxlength="3" placeholder="待填" value="${value??''}">`:`<b>${number}</b>`}</label>`;
     }
-    const block=edit?`<label class="handStart"><input type="checkbox" id="handStart">画面在无忧觉刚转场，尚未部署。一起带入费用和空位</label>
-      <p class="handNote">按 ${plan.cap} 个部署位、费用上限 ${plan.max} 核对。空位不足时转为预留席位。已部署、冷却和站位请另核。</p>`:'';
+    const ferry=plan?.kind==='ferry';
+    const confirm=ferry?'画面停在 '+plan.at+'。一起带入当前费用和空位':'画面在无忧觉刚转场，尚未部署。一起带入费用和空位';
+    const info=ferry?'空位只校准本趟。若画面时间不同，请先回到重排页调整时间。':'空位不足时转为预留席位。已部署、冷却和站位请另核。';
+    const block=edit?`<label class="handStart"><input type="checkbox" id="handStart">${esc(confirm)}</label>
+      <p class="handNote">按 ${plan.cap} 个部署位、费用上限 ${plan.max} 核对。${info}</p>`:'';
     const cards=v.cards.map((c,i)=>{
       const r=rows[i],n=i+1;
       const tag=c.job==='装置或召唤物';
@@ -94,7 +98,7 @@ window.LensHandView=function({$,esc,paint,finish}){
       ${amount('handDP','当前费用',v.dp)}${amount('handSlots','剩余部署位',v.slots)}
       <label><small>可见卡片</small><b>${v.cards.length}</b></label></div>
       ${block}${cards||'<p class="handNote">没有读到清晰卡片。请保留下方整排头像。</p>'}
-      <p class="handNote">${edit?'只更新当前送达名单中选中的费用。核对后回到条件页，可重新排阵。':'费用够也可能受冷却、地形或职业限制。截图无法确认场上干员、技能和练度。'}</p>
+      <p class="handNote">${edit&&ferry?'只更新选中的待登船干员费用。冷却和站位需另核。':edit?'只更新当前送达名单中选中的费用。核对后回到条件页，可重新排阵。':'费用够也可能受冷却、地形或职业限制。截图无法确认场上干员、技能和练度。'}</p>
       ${edit?'<div id="handStatus" role="status"></div>':''}`;
     for(const row of results.querySelectorAll('[data-handrow]')){
       const i=Number(row.dataset.handrow);

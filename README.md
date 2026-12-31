@@ -15,6 +15,7 @@
 | 在失与得交出哪一件损失小 | [交换前看部署位、费用和个人属性](https://qiqiyzhu.github.io/RogueLens/#demo=exchange) |
 | 怎么让识图按难度选对强化版 | [从本机读藏品和支援道具](https://qiqiyzhu.github.io/RogueLens/#demo=belt) · [看复核结果](VISION.md#藏品识别复核) |
 | 以前的 N18 最常在哪关失利 | [用历史记录找练习重点](https://qiqiyzhu.github.io/RogueLens/#demo=history) |
+| 首位没放下、卡费变了或等船时要吃伤害 | [授法 · 重新排三趟与避让](https://qiqiyzhu.github.io/RogueLens/#demo=recover) |
 | 战斗中，当前费用和待部署卡费是多少 | [读战斗部署栏，从截图核对](https://qiqiyzhu.github.io/RogueLens/#demo=hand) |
 | 三处落雷圈住主力，晚下人还来得及吗 | [无忧觉 · 阵雷落点与补救](https://qiqiyzhu.github.io/RogueLens/#demo=thunder) |
 | 思维混乱时，缺人、少费或晚开技能怎么办 | [无忧觉 · 藏品与逐手容错](https://qiqiyzhu.github.io/RogueLens/#demo=storm) |
@@ -28,6 +29,12 @@
 | 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+[试一次错过送船后的重排](https://qiqiyzhu.github.io/RogueLens/#demo=recover)。75% 血线后没有把阿米娅放在 D9，船少了一次减速。先看「下一手」，按新表在 +35.87 秒放维什戴尔到 D11，+40.77 秒把伊内丝放到 D12。阿米娅改上第三趟。到「校准」可以从战斗截图带入当前费用、空位和手上的卡费。点「手速」看慢几秒会少带谁。
+
+![N18 第四结局首船漏放后，D11 的费用、时间与第三趟的等船风险](media/recover.png)
+
+25% 血线时还要留意 D9 的尼卢火。点「试躲这帧」，核对蕾缪安的新时刻。示例按指定血线推演，正面仍要让奎隆额外停留约 7 秒。途中击破、阵亡和操作偏差都会改变结果。[如何确认、撤销与复测](METHODS.md#送船重排)。
 
 [练习无忧觉第 40 秒的莲座](https://qiqiyzhu.github.io/RogueLens/#demo=late)。示例里有金酒之杯、光环等八件藏品。时间从奎隆在无忧觉现身时算起，负数表示转场时先部署。90 锭方案先摆玛恩纳 E22 朝左、维娜·维多利亚 C22 朝左、Mon3tr E24 朝左并把重构体放在 D22，最后放维什戴尔 D18 朝右。点「这组出手」可逐项核对费用与技能。
 
@@ -282,6 +289,7 @@ npm run test:ui
 node tools/check_life.cjs
 node tools/check_imprints.cjs --drills
 node tools/policy/sermon-rear-check.cjs
+node tools/policy/ferry-repair-check.cjs
 python -m unittest discover -s tests -p "test*.py"
 ```
 

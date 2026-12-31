@@ -53,7 +53,7 @@ function settings(ctx,opts={}){
   const extra=[0,1,2].map(i=>fr(valid(opts.gaps?.[i],0,180,10)));
   const locked=opts.locked||[[],[],[]];
   const shadow=opts.shadow||[[],[],[]];
-  return {crew,pins,before,prices,ready,flex,lead,spacing,stacks,wallet,extra,locked,shadow,
+  return {crew,pins,before,prices,ready,cap,flex,lead,spacing,stacks,wallet,extra,locked,shadow,
     reserve:valid(opts.reserve,0,wallet.cap,0)};
 }
 // Precompute the distinct trajectories for a boat. Only the position of
@@ -135,7 +135,7 @@ function compare(a,b){
 function keep(store,candidate,allReady){
   const rows=store.get(candidate.mask)||[];
   const covered=(a,b)=>a.dp+EPS>=b.dp&&
-    (a.at===b.at||a.at<b.at&&a.at>=allReady);
+    (a.stable??0)>=(b.stable??0)&&(a.at===b.at||a.at<b.at&&a.at>=allReady);
   if(rows.some(b=>covered(b,candidate)))return;
   const list=rows.filter(b=>!covered(candidate,b));
   list.push(candidate);
@@ -161,23 +161,29 @@ function schedule(ctx,opts={}){
     }
     rows=Array.from(store.values()).flat();
   }
-  const best=rows.sort(compare)[0];
+  return materialize(ctx,cfg,rows.sort(compare)[0],visited);
+}
+function materialize(ctx,cfg,best,visited,past=[]){
   const waves=[],sent=[];
   for(let v=best;v.parent;v=v.parent){
     const {i,orders}=v.choice,lane=ctx.boats[i];
     const sailing={stacks:cfg.stacks,shadow:cfg.shadow[i]||[],record:true};
-    const lo=F.sail(lane,orders.map(q=>q.name),sailing);
+    const lo=F.sail(lane,orders.map(q=>({at:q.name,deployed:q.time-lane.spawn})),sailing);
     const start=v.parent.at;
     let bank=v.parent.dp,last=0;
-    const people=orders.map(o=>{
-      bank=trim(bank+cfg.wallet.rate*(o.time-last)/FPS,cfg.wallet.cap)-o.price;
+    const reset=v.choice.reset;
+    const people=orders.map((o,n)=>{
+      if(n===reset?.length){bank=reset.money;last=reset.now;}
+      bank=reset&&n<reset.length?o.bank:trim(bank+cfg.wallet.rate*(o.time-last)/FPS,cfg.wallet.cap)-o.price;
       last=o.time;
       return {...o,bank,at:start+o.time,carry:start+o.depart,boat:i};
     });
+    if(reset?.length===orders.length){bank=reset.money;last=reset.now;}
     waves.unshift({i,lane,lo,start,shift:start+lo.finish,people,money:v.parent.dp,
       left:trim(bank+(lo.finish-last)/FPS*cfg.wallet.rate,cfg.wallet.cap),next:v.at});
     sent.unshift(...people);
   }
+  waves.unshift(...past);sent.unshift(...past.flatMap(w=>w.people));
   const missed=cfg.crew.flatMap((u,j)=>best.mask&(1<<j)?[]:[{u,pin:cfg.pins[j]}]);
   return {cfg,waves,sent,missed,visited,count:best.count,pinned:best.pinned,ko:best.at,cost:best.cost,dp:best.dp};
 }
@@ -494,8 +500,7 @@ function hazards(ctx,clinic,pos,unit){
   for(const e of events)count.set(e.t,(count.get(e.t)||0)+e.damage);
   return {range,events,largest:Math.max(0,...count.values()),total:events.reduce((n,e)=>n+e.damage,0)};
 }
-function pass(ctx,opts={}){
-  const plan=schedule(ctx,opts);
+function pass(ctx,opts={},plan=schedule(ctx,opts)){
   const k=gates(ctx,plan,opts),need=limits(ctx,k);
   const medics=[0,2].map(z=>clinic(ctx,k,plan,z,opts));
   const files=medics.map((v,i)=>{
@@ -616,7 +621,7 @@ function deploy(ctx,result,opts={}){
   return {squad,cap,medic,list,match};
 }
 
-const api={D,prepare,formation,settings,paths,loads,schedule,gates,where,walk,advance,limits,endCrew,reserve,mains,healing,healTargets,doctors,fireTest,clinic,touches,countAt,ratio,demand,hazards,pass,faces,position,assign,deploy};
+const api={D,prepare,formation,settings,paths,loads,combine,keep,materialize,schedule,gates,where,walk,advance,limits,endCrew,reserve,mains,healing,healTargets,doctors,fireTest,clinic,touches,countAt,ratio,demand,hazards,pass,faces,position,assign,deploy};
 if(node)module.exports=api;
 else root.LensSermon=api;
 })(globalThis);

@@ -316,3 +316,41 @@
 .srInputs .sbTable th{font-size:12px}
 .srPanel .sStats b{overflow-wrap:anywhere}
 @media(max-width:390px){.sShell .srRisk{padding:7px;font-size:12px}.srPanel .sList .sLine small{font-size:11px}}
+
+.rpRibbon,.rpClocks,.rpNext>div:first-child{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:space-between}
+.rpRibbon{margin-left:auto}
+.rpRibbon button{font-size:12px;min-height:26px;padding:3px 8px}
+.rpRibbon [data-sact=rpBack]{background:#203831;color:#9ce6ce;border:1px solid #365f54}
+.rpPanel{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.rpClocks{font-size:13px;letter-spacing:.1px;font-variant-numeric:tabular-nums}
+.rpPanel .sSwitch button{flex:1;padding-inline:4px}
+.rpNext{background:#192e2b;border:1px solid #396057;border-radius:9px;padding:11px 12px;display:grid;gap:9px}
+.rpNext.thin{background:#30261f;border-color:#705238}
+.rpNext>div:first-child strong{color:#9ae7cd;font-size:17px;font-weight:650}
+.rpNext.thin>div:first-child strong{color:#ffcc9f}
+.rpNext .sList button.rpPrimary{background:#12211f;border-color:#456159}
+.rpNext .sLine b{font-size:16px}
+.rpNext .sNote{color:#c8d6d5;font-size:13px}
+.rpPanel .sList .sLine span:first-child{text-align:left;overflow-wrap:anywhere}
+.rpPanel .sLine span:last-child{flex-shrink:0}
+.rpPanel .sLine>span:last-child{color:#ede6d8;font:600 14px/1.4 var(--mono)}
+.rpPanel .sLine small{font-family:inherit;font-weight:400}
+.rpPanel .sPart{flex-wrap:wrap}
+.rpMoves .sLine{padding:6px 10px}
+.rpPanel>.sInline{gap:6px}
+@media(max-width:480px){
+ .rpClocks,.rpPanel .sLine,.rpPanel .sLine>span:last-child{font-size:12px}
+ .rpPanel .sSwitch button{padding-inline:3px}
+ .rpNext{padding:8px}.rpRibbon{margin-left:0}
+ .rpNext>div:first-child strong,.rpNext .sLine b{font-size:14px}
+}
+
+.rpRisks{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.rpRisks details[open]>summary{margin-bottom:8px}
+.rpRisk{display:flex;align-items:center;gap:6px;border:1px solid #464950;border-radius:8px;padding:6px;background:#212328}
+.rpRisk+.rpRisk{margin-top:6px}
+.rpRisk.hot{border-color:#905344;background:#342322}
+.rpRisk .rpTarget{flex:1;min-width:0;background:none;border:0;text-align:left;line-height:1.42;font-size:13px;padding:3px 6px}
+.rpRisk .rpTarget small{display:block;color:#bec5cb;font-size:12px}
+.rpRisk.hot .rpTarget small{color:#ffb298}
+.rpRisk button:last-child{font-size:12px;padding:4px 8px;max-width:94px}

@@ -128,8 +128,8 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
-  if(!s&&['sermon','quilon','sweep','storm','thunder','late'].includes(p.get('demo'))){
-    closeModal();sermonUI.open(p.get('demo')==='late'?'late':p.get('demo')==='thunder'?'thunder':p.get('demo')==='storm'?'storm':p.get('demo')==='sweep'?'sweep':p.get('demo')==='quilon'?'power':true);
+  if(!s&&['sermon','quilon','sweep','storm','thunder','late','recover'].includes(p.get('demo'))){
+    closeModal();sermonUI.open(p.get('demo')==='recover'?'recover':p.get('demo')==='late'?'late':p.get('demo')==='thunder'?'thunder':p.get('demo')==='storm'?'storm':p.get('demo')==='sweep'?'sweep':p.get('demo')==='quilon'?'power':true);
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
@@ -738,7 +738,7 @@ function pictureCommit(kind,list){
 const offerUI=window.LensOfferView({$,esc,Engine:E,Field:FX,Ops,book:Book,rules:EffectData,db:D,items:RELIC,
   relicInfo,stateOf:()=>state,dialog,close:closeModal,baseState,pick:toggleRelic,read:()=>reader.show('offers')});
 function watchContext(plan,example,code){
-  if(plan?.view)return {view:plan.view,crew:plan.fighters||[],branch:0};
+  if(plan?.view)return {view:plan.view,crew:plan.fighters||[],branch:plan.kind==='ferry'?-1:0};
   if(example){
     const s={...baseState(),name:example,d:18,depth:example==='授法'?6:5,tech:true,ore:40,
       relics:['金酒之杯','《大静谧》'],squad:['伊内丝','山','逻各斯','维什戴尔','黍']};

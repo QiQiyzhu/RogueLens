@@ -294,7 +294,7 @@ window.LensWatchUI=function({$,esc,context}){
     $('watchNext').innerHTML=(next?moment(next,t):note('本段无后续固定出怪'))+
       (door?moment(door,t,true):note('本段没有可估算的进门目标'))+
       (warningsText?note(warningsText):'');
-    const state=scene.part==='final'&&!plan?{note:'无忧觉仅可部署已送达的干员。请从授法决战页识图。'}:
+    const state=scene.part==='final'&&(!plan||plan.kind==='ferry')?{note:'无忧觉仅可部署已送达的干员。请从授法决战页识图。'}:
       W.suggest(scene,t,panel,team,$('watchOperator').value,tiles,cache);
     const {pick}=state;
     const move=pick?.move,focus=pick?.route||t.focus;
