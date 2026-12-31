@@ -114,6 +114,33 @@ function bounds(board,part){
   const max=part==='main'?14:width;
   return {min,max,width:max-min,height:board.grid.length};
 }
+
+function duelGroups(board){
+  if(!board?.id.startsWith('ro4_duel_'))return [];
+  const width=board.extra.length,packs=new Map();
+  for(const [,,sections] of board.waves)for(const [,rows] of sections){
+    for(const [id,path,,,,,,,pack] of rows){
+      const lane=board.paths[path];
+      if(id<0||!lane?.pen)continue;
+      const x=lane.steps[0][0]-1,column=Math.floor(x/3),side=x%3;
+      const key=column+'/'+(pack??('solo-'+id));
+      if(!packs.has(key))packs.set(key,{column,ids:Array(width).fill(-1)});
+      packs.get(key).ids[side]=id;
+    }
+  }
+  const choices=new Map();
+  for(const g of packs.values()){
+    if(g.ids.length!==width||g.ids.some(i=>i<0))continue;
+    const key=g.ids.join(',');
+    if(!choices.has(key))choices.set(key,{...g,key});
+  }
+  return [...choices.values()];
+}
+function slots(view,requested=view.cap){
+  const cap=Math.max(0,requested??0);
+  return view.entrants?Math.min(cap,view.entrants):cap;
+}
+
 function duelIds(board){
   const ids=new Set();
   for(const [,,sections] of board.waves)for(const [,rows] of sections)
@@ -125,10 +152,11 @@ function duelQueue(board,config){
   // identities explicitly chosen by the user, never all the display pens.
   const ids=duelIds(board),events=[];
   const base=S.follow(board,{...config,trigger:0});
-  for(const [i,id] of (config.duel||[]).entries()){
+  const record=duelGroups(board).find(g=>g.ids.length===config.duel?.length&&g.ids.every((id,i)=>config.duel[i]===id));
+  for(const [i,id] of (record?.ids||[]).entries()){
     if(i>=board.extra.length||!ids.includes(id))continue;
     const q=i?S.follow(board,{...config,trigger:i}):base;
-    for(const e of q.events)events.push({...e,id,duel:true,key:'pair-'+i+'-'+e.key,unit:board.units[id]});
+    for(const e of q.events)events.push({...e,id,duel:true,friendly:board.units[id].id==='3001_upeopl',key:'pair-'+i+'-'+e.key,unit:board.units[id]});
   }
   return {...base,events,waves:base.waves.map(w=>({...w,end:events.length})),duel:true};
 }
@@ -158,9 +186,9 @@ function contacts(r,point,radius=.3){
 }
 function carriers(board,routes,spaces){
   const rides=[],danger=new Map();
-  // The stage-six transport is an ally's intentional transfer. The duel
-  // instead has a kill objective. Only the karma fight uses this threat.
-  if(board.karma)for(const [index,r] of routes.entries()){
+  // In 授法 boarding is intentional. In 轻舟共渡 a seat is both a
+  // carrier and a target that can be destroyed before contact.
+  if(board.karma||board.duel)for(const [index,r] of routes.entries()){
     if(r.enemy.name!=='托生莲座'||r.event.friendly||r.event.pen)continue;
     const intervals=[];
     for(const p of spaces){
@@ -170,7 +198,7 @@ function carriers(board,routes,spaces){
         danger.get(p.key).push(s);intervals.push(s);
       }
     }
-    rides.push({index,intervals:intervals.sort((a,b)=>a.start-b.start)});
+    rides.push({index,key:r.event.key,intervals:intervals.sort((a,b)=>a.start-b.start)});
   }
   for(const list of danger.values())list.sort((a,b)=>a.start-b.start);
   return {rides,danger};
@@ -271,7 +299,7 @@ function aoeRisk(scene,loc){
   }
   return lines;
 }
-const api={contacts,carriers,pickupWindow,twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,duelIds,assemble,groupByPath};
+const api={contacts,carriers,pickupWindow,twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,slots,duelGroups,duelIds,assemble,groupByPath};
 if(common)module.exports=api;
 else root.LensTransit=api;
 })(globalThis);

@@ -71,6 +71,62 @@ test('空载到半速只延长移动，上限三人，不把已离场的算作�
   assert.ok(Math.abs(team[3].end-12)<1e-4);
 });
 
+
+test('对决名单仅含原表成组对手，宣告人数和时限优先于普通部署格',()=>{
+  for(const [name,size,count] of [['以血还血',1,31],['善恶同道',2,26],['石心双子',2,28],['轻舟共渡',2,7]]){
+    const {scene,view,crew}=setup(name),groups=T.duelGroups(scene.board);
+    assert.equal(scene.routes.length,0);
+    assert.equal(view.entrants,size);
+    assert.equal(view.depth,5);
+    assert.equal(T.slots(view,12),size);
+    assert.equal(T.slots(view,0),0);
+    assert.equal(groups.length,count);
+    assert.equal(new Set(groups.map(g=>g.key)).size,count);
+    for(const g of groups){
+      const s=T.assemble(view,{duel:g.ids});
+      assert.deepEqual(s.routes.map(r=>r.event.id),g.ids);
+      assert.equal(s.routes.length,size);
+      assert.equal(s.targets.length,size-s.routes.filter(r=>r.enemy.name==='乌萨斯平民').length);
+      assert.ok(s.targets.every(r=>r.objective));
+      assert.equal(P.demands(s,600).until,size===1?120:180);
+      assert.equal(P.demands(s,60).until,60);
+    }
+    const q=T.assemble(view,{duel:groups.at(-1).ids});
+    assert.ok(P.rank(q,crew,{slots:10}).best.moves.length<=size);
+    const pinned=P.rank(q,crew,{declared:['逻各斯','不存在的队员']});
+    assert.deepEqual(pinned.team.map(u=>u.name),['逻各斯']);
+  }
+  const a=setup('轻舟共渡',common,{depth:3},{duel:[9,8]});
+  assert.equal(a.view.depth,3);
+  assert.equal(a.scene.targets.length,0);
+  const b=setup('善恶同道'),v=b.scene.board;
+  const g=T.duelGroups(v).find(x=>x.ids.some(i=>v.units[i].name==='乌萨斯平民'));
+  const s=T.assemble(b.view,{duel:g.ids});
+  assert.equal(s.targets.length,1);
+  assert.notEqual(s.targets[0].enemy.name,'乌萨斯平民');
+});
+test('双莲座装载与击破相互独立，接人减速不延长等待',()=>{
+  const {scene,crew}=setup('轻舟共渡','芬',{depth:3},{duel:[9,9]});
+  assert.equal(scene.rides.length,2);
+  assert.equal(setup('轻舟共渡','芬',{},{duel:[8,8]}).scene.rides.length,0);
+  assert.equal(setup('授法',common,{},{trigger:18}).scene.rides.length,0);
+  const key=T.tileKey([16,1]);
+  const t=P.rank(scene,crew,{pins:[{name:'芬',key}]});
+  const w=W.choose(t,{fps:30}).best;
+  const [a,b]=w.list;
+  assert.equal(w.team[0].carrier,0);
+  assert.equal(a.loadedAt,w.team[0].end);
+  assert.ok(Math.abs(a.arrival-(60+50-a.loadedAt))<1/30);
+  assert.equal(b.arrival,62.5);
+  assert.equal(w.earliest,b);
+  assert.equal(W.rideDelay(a.r.segments,2,10),.5);
+  const p={up:true,dead:false};
+  const take=W.transportCheck(scene.rides,new Map([[key,p]]),w.list);
+  a.death=1;
+  for(let i=0;i<900;i++)take(i/30);
+  assert.equal(p.dead,false);
+});
+
 test('first use facts resolve for every skill, with no phantom conditional DP',()=>{
   assert.equal(Object.keys(Z.info).length,26);
   assert.equal(Object.keys(Z.gain).length,33);

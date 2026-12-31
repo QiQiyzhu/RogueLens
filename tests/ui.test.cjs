@@ -78,6 +78,14 @@ scenario('离线示例队、手动占格、指定落点不覆盖个人队伍',as
   await $('#planResult [data-map="sample"]').first().click();
   await $('#planAnswer .planMove').first().waitFor({timeout:12000});
   assert.ok(await $('#routeView .pin').count()>0);
+  await $('#planAnswer .policyCard summary').click();
+  assert.match(await text('.stressTable'),/选定 · 加速/);
+  assert.match(await text('.stressTable'),/选定 · 延后/);
+  await $('#mapQuick').check();
+  await $('#planAnswer .planMove').first().waitFor({timeout:12000});
+  assert.equal(await $('.policyCard').count(),0);
+  await $('#mapQuick').uncheck();
+  await $('#planAnswer .policyCard').waitFor({timeout:12000});
   await $('#routeView [data-xy="130"]').click();
   await $('#routeView [data-map="lock"]').click();
   await $('#planAnswer .planMove').first().waitFor({timeout:12000});
@@ -97,6 +105,35 @@ scenario('离线示例队、手动占格、指定落点不覆盖个人队伍',as
   await page.keyboard.press('Escape');
   assert.equal(await value(),before);
 });
+
+scenario('对决按组选择，手动宣告只排所选人，切组后清空宣告',async({page,$,text})=>{
+  await page.goto(url+'#stage='+encodeURIComponent('轻舟共渡')+'&n=18');
+  await page.waitForFunction(()=>document.getElementById('stageName').textContent==='轻舟共渡');
+  await $('#routes [data-map="plan"]').click();
+  assert.equal(await $('#duelPair option').count(),8);
+  assert.equal(await $('#duelPair').inputValue(),'9,9');
+  assert.match(await text('#atlasMode'),/180 秒/);
+  await $('#planResult [data-map="sample"]').first().click();
+  const declare=$('[data-map="declare"]');
+  await declare.filter({hasText:'逻各斯'}).click();
+  await $('#planAnswer .planMove').first().waitFor({timeout:10000});
+  assert.equal(await $('.planMove').count(),1);
+  assert.match(await text('.planMove'),/逻各斯/);
+  assert.equal(await $('.duelFoe').count(),2);
+  assert.equal(await $('.dropRow .drop').count(),1);
+  assert.match(await text('.duelReport'),/B18[\s\S]*E18/);
+  assert.doesNotMatch(await text('.capacity'),/尝试提前拦截/);
+  await declare.filter({hasText:'维什戴尔'}).click();
+  assert.equal(await $('[data-map=declare]:disabled').count(),6);
+  await $('#duelPair').selectOption('8,8');
+  assert.equal(await $('[data-map="declare"][aria-pressed=true]').count(),0);
+  assert.match(await text('#routeView'),/威龙/);
+  await $('#duelPair').selectOption('');
+  assert.match(await text('#planAnswer'),/先选定/);
+  await page.setViewportSize({width:320,height:780});
+  assert.ok(await $('#atlasDialog').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+});
+
 scenario('授法转场按送达名单，莲座和多个常见屏宽不超出视口',async({page,$,text})=>{
   await page.goto(url+'#stage='+encodeURIComponent('授法')+'&n=18');
   await page.waitForFunction(()=>document.getElementById('stageName').textContent==='授法');
@@ -115,6 +152,8 @@ scenario('授法转场按送达名单，莲座和多个常见屏宽不超出视�
   await $('#planAnswer .planMove').first().waitFor({timeout:10000});
   assert.equal(await $('.planMove').count(),1);
   assert.match(await text('.planMove'),/逻各斯/);
+  assert.equal(await $('.duelFoe').count(),0);
+  assert.equal(await $('.dropRow .drop').count(),1);
   for(const width of [1366,1024,961,800,760,480,390,360,320]){
     await page.setViewportSize({width,height:780});
     const fails=await page.evaluate(()=>['#atlasDialog','#routeView','#planResult'].filter(sel=>{

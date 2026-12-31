@@ -204,9 +204,17 @@ def stage(key, row, b, db, birth):
         rules["occupied"] = [d[:2] for n, d in device_map.items() if devices.get(n, d[2])]
         modes.append(rules)
     opt = b["options"]
-    return dict(id=key, title=row["name"].strip() or "「」", karma=key in KARMA,
+    result = dict(id=key, title=row["name"].strip() or "「」", karma=key in KARMA,
                 grid=board, move=opt["moveMultiplier"], dp=opt["initialCost"],
                 cap=opt["characterLimit"], units=foes, paths=paths, modes=modes, waves=waves, extra=extra)
+    if key.startswith("ro4_duel_"):
+        control, = [t for t in pre["tokenInsts"] if t["inst"]["characterKey"] == "trap_767_duelcdt"]
+        flags = {e["key"]: e["value"] for e in control["overrideSkillBlackboard"]}
+        size = 2 if flags["is_duel_2v2"] else 1
+        if size != len(extra):
+            raise ValueError(f"{key}: declaration limit disagrees with duel lanes")
+        result["duel"] = dict(size=size, limit=int(opt["maxPlayTime"]))
+    return result
 
 
 def generate(dir_path, topic, enemies, offsets, handbook):

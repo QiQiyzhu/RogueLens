@@ -115,8 +115,32 @@ button.laneLaunch:hover{background:#151b1f;border-color:var(--accent)}
 .budgetLine strong{color:#e8edeb}
 .capacity{margin:12px 0;background:#20342f;padding:12px;border-radius:8px}
 .capacity b{color:var(--mint)}.capacity.bad{background:#392c2b}.capacity.bad b{color:#ffb099}
+.capacity.pendingCheck{background:#343023}
+.capacity.pendingCheck b{color:var(--gold)}
 .capacity p{margin-top:5px;font-size:13px}
 .capacity .tiny{margin-top:5px}
+.dropRow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:8px 0}
+#atlasDialog .drop{display:grid;gap:4px;text-align:start;line-height:1.25;padding:7px 9px;font-size:13px}
+.drop strong{overflow-wrap:anywhere}
+.drop b,.drop small{font-variant-numeric:tabular-nums}
+.drop b{color:var(--mint)}
+.drop small{color:var(--muted)}
+#atlasDialog .drop[aria-pressed=true]{border:1px solid #679d8a;background:#1a342e}
+#routeView{scroll-margin-top:60px}
+.duelReport{margin:10px 0;font-size:13px}
+.duelReport small{color:var(--muted);font-size:12px}
+#atlasDialog .duelFoe{width:100%;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:baseline;padding:10px 12px;text-align:left;font-size:13px}
+.duelFoe small{width:100%}
+.duelFoe progress{width:100%;height:5px;accent-color:#ea9974}
+.specialCrew button[disabled]{opacity:.5;cursor:not-allowed}
+.policyCard{border:1px solid #354449;background:#192328;border-radius:8px;padding:10px;font-size:12px;line-height:1.6;color:#bdc9cf}
+.policyCard summary{cursor:pointer}
+.policyCard summary span{color:var(--mint);font-weight:700}
+.policyCard p{margin-top:9px}
+.stressTable{display:grid;grid-template-columns:1.15fr 1fr .55fr .85fr;gap:1px 7px;margin:9px 0;font-variant-numeric:tabular-nums}
+.stressTable>*{padding:4px 0}
+.stressTable b{color:var(--muted);font-weight:400;border-bottom:1px solid var(--line)}
+.shiftWarning{color:#ffd897;font-size:12px;margin-top:6px}
 .laneAssume{margin:10px 2px}
 .planMove{border:1px solid #363f46;border-radius:8px;margin:7px 0;padding:10px;background:#20262c}
 .planMove.focus{background:#232f32;border-color:#558c7f}

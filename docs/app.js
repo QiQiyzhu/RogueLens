@@ -47,7 +47,7 @@ function changeScreen(next){
   window.scrollTo(0,0);
 }
 const showFloor=s=>s.floor==='?'?'特殊节点':'第 '+s.floor+' 层';
-const depthField=(stage,depth)=>`<label class="pair">实际层数<select id="depth">${opts(range(8),depth,i=>i?'第 '+i+' 层':'自动 · '+stage.floor)}</select></label>`;
+const depthField=(stage,depth)=>`<label class="pair">实际层数<select id="depth">${opts(range(8),depth,i=>i?'第 '+i+' 层':stage.category==='狭路相逢'?'暂按第 5 层':'自动 · '+stage.floor)}</select></label>`;
 function stageList(q,filter,compare=false){
   const blankTitle=q.trim()==='「」';
   q=E.normalize(q);
@@ -79,7 +79,7 @@ function changeBattle(name){
 }
 function setStage(name,urgent=false){
   const s=STAGE.get(name);if(!s)return;
-  changeBattle(name);state.hard=!!urgent&&s.hasEmergency;state.depth=0;
+  changeBattle(name);state.hard=!!urgent&&s.hasEmergency;state.depth=s.category==='狭路相逢'?voyage.duelFloor():0;
   if(state.other===name)state.other='';
   closeModal();if(screen!=='play')changeScreen('play');else main();
   if(!$('list').querySelector('.on')){floor='全';$('query').value='';list();}
@@ -137,7 +137,7 @@ function hero(a){
   $('brief').innerHTML=art()+`<div class="between"><span class="minor">${a.s.code}　 /　 ${showFloor(a.s)}　 /　 N${a.d}</span>${modeChoice(a.s,a.hard,'mode')}</div>
     <h1 id="stageName">${esc(a.s.name)}</h1>
     <p class="heroCaption">${esc(a.card?.risk||a.priority.map(e=>e.name).join('、')||'参考敌方情报与阵容能力进行判断')}</p>
-    <div class="metrics">${metric('起始费用',a.dp)}${metric('初始部署位',a.cap)}${metric('敌人数参考',a.mode.enemyCount)}${metric('层数倍率',a.depth?'×'+a.g.toFixed(2):'待设')}</div>`;
+    <div class="metrics">${metric('起始费用',a.dp)}${metric(a.entrants?'可宣告人数':'初始部署位',a.entrants||a.cap)}${metric('敌人数参考',a.mode.enemyCount)}${metric('层数倍率',a.depth?'×'+a.g.toFixed(2):'待设')}</div>`;
 }
 const tagSet=a=>`<div class="tags">${a.tags.map(t=>{
   const check=t==='阻挡'&&a.requiredBlock;

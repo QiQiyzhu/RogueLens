@@ -1,6 +1,7 @@
 'use strict';
 window.LensAtlasUI=function({$,esc,stateOf,viewOf,lineup,roster}){
-const S=window.LensSchedule,T=window.LensTransit,P=window.LensPlanner,W=window.LensPressure;
+const S=window.LensSchedule,T=window.LensTransit,P=window.LensPlanner,Decision=window.LensDecision;
+const localModel=window.RLPolicyWeights?Decision.compile(window.RLPolicyWeights):null;
 const chart=window.LensDiagram.map;
 const demoNames='山 维什戴尔 逻各斯 伊内丝 玛恩纳 桃金娘 安赛尔 黍'.split(' ');
 const duration=n=>Number.isFinite(n)?Number(n.toFixed(1))+' 秒':'待确认';
@@ -11,8 +12,8 @@ const pill=(txt,cls='')=>`<span class="laneTag ${cls}">${esc(txt)}</span>`;
 const dlg=$('atlasDialog'),main=$('routeView'),result=$('planResult');
 let status,scene,measures,crew,answer,worker,job=0,cycle=0;
 function reset(){
-  status={trigger:-1,duel:[],extra:[],pins:{},gates:{},sent:[],block:new Set(),open:new Set(),pickup:[],
-    dp:null,spread:false,placement:[],wave:-1,select:0,cell:-1,layer:'path',step:-1,tab:'wave',
+  status={trigger:-1,duel:[],declared:[],extra:[],pins:{},gates:{},sent:[],block:new Set(),open:new Set(),pickup:[],
+    dp:null,spread:false,quick:false,placement:[],wave:-1,select:0,cell:-1,layer:'path',step:-1,tab:'wave',
     demo:false,expanded:false,recent:null,source:null,extraShown:false,selectedName:'',brand:[],fires:0,
     horizon:0,query:'',showFull:false,detail:false};
 }
@@ -68,6 +69,7 @@ function sync(){
     locked:[...status.block].map(T.cell),open:[...status.open].map(T.cell)});
   crew=available();
   status.sent=status.sent.filter(n=>crew.some(u=>u.name===n));
+  status.declared=status.declared.filter(n=>crew.some(u=>u.name===n));
   status.wave=-1;
   status.step=-1;status.layer='path';
   answer=null;
@@ -95,12 +97,14 @@ function toolbar(){
   const v=scene.view;
   const board=scene.board,duel=isDuel(board);
   $('atlasTitle').textContent=v.s.name+'　N'+v.d;
-  $('atlasMode').textContent=board.karma?'阿纳萨羯磨':v.hard?'紧急作战':'普通作战';
+  $('atlasMode').textContent=duel?'第 '+v.depth+' 层估算 · '+board.duel.limit+' 秒':board.karma?'阿纳萨羯磨':v.hard?'紧急作战':'普通作战';
   let controls='';
   if(duel){
-    const ids=T.duelIds(board);
-    controls=board.extra.map((_,i)=>`<label>目标 ${i+1}<select class="foePick" data-duel="${i}">${opt(-1,'待选',status.duel[i]??-1)}
-      ${ids.map(id=>opt(id,board.units[id].name+' Lv.'+board.units[id].level,status.duel[i])).join('')}</select></label>`).join('');
+    const options=T.duelGroups(board).map(g=>{
+      const names=g.ids.map(i=>board.units[i].name).join(' ＋ ');
+      return opt(g.key,['左 · 白','中 · 蓝','右 · 橙'][g.column]+'　'+names,status.duel.join(','));
+    }).join('');
+    controls=`<label>对手<select class="foePick" id="duelPair">${opt('','请选择实际对手',status.duel.join(','))}${options}</select></label>`;
   }else if(board.extra.length){
     const options=[-1,...board.extra.keys()].map(i=>opt(i,branchName(i),status.trigger)).join('');
     controls=`<label>事件<select id="triggerSelect">${options}</select></label>`;
@@ -197,13 +201,18 @@ function mechanics(){
       ${btn('jump','决战',status.trigger===0?'selected':'',0)}</div>
       <p>首次击倒后约 7.33 秒转场，敌我清场。只有被送达的干员能重新部署，先核对费用。阵雷约每 30 秒选格，5 秒后十字受伤，留出换位空间。</p>`;
   }else if(b.title==='轻舟共渡'){
-    body='<b>第四结局 · 先核对双莲座</b><p>预览使用两个托生莲座。确认进场选中最难一组，再核对对空和法伤。它们显示目标价值 0，仍按击破任务计入。出场以选敌触发为零点。</p>';
+    body='<b>第四结局 · 选右侧双莲座</b><p>击破两个托生莲座才能拿到阿纳萨羯磨。先核对对空爆发与覆盖时间。默认展示这组路线，选其他组可改上方对手。</p>';
   }else if(b.title==='坏邻居'){
     body='<b>注意正交弹道</b><p>萨克斯手全力吹奏会向上下左右发射弹道。先看它停在哪一格，避开同排同列。模型只提示这个风险。</p>';
   }
+  if(b.duel){
+    const civilian=scene.routes.some(r=>r.event.friendly);
+    body+=(civilian?'<b class="busWarning">保护乌萨斯平民</b><p>平民不计攻击目标。平民死亡也会判负，当前仅估算拦截敌人，需单独核对保护条件。</p>':'')+
+      '<b>宣告最多 '+b.duel.size+' 人 · 限时 '+b.duel.limit+' 秒</b><p>从选敌开战起计时。对手抵达即判负，超时未清空判平，均不扣本局生命。附属召唤物和同名预备干员的额外出场未模拟。</p>';
+  }
   if(scene.danger?.size)body=`<b class="busWarning">◤ 莲座装载 · ${scene.danger.size} 个可部署格</b>
     <p>地图粉色角标标出碰触风险。点格子看半径 0.3 格内的时段。按空载估时，带走第一人后移速减半。每座至多装 3 人。</p>
-    <p>站位复核保守假设莲座存活，装载后不再输出或回费。未校时的条件波只提示风险。</p>
+    <p>${b.duel?'对决中击破后不再接人。':'羯磨关按莲座存活估算，未校时的条件波只提示风险。'}装载后不再输出或回费。</p>
     <div class="row">${scene.rides.map(({index},i)=>btn('linkRoute','莲座 '+(i+1),'miniLink',index)).join('')}</div>${body}`;
   return body?`<div class="laneNotes">${body}</div>`:'';
 }
@@ -235,17 +244,29 @@ function comp(){
   const sent=scene.part==='final'?`<div class="specialCrew"><b>勾选已送达的干员</b>
     <div class="row">${crew.map((u,i)=>btn('sent',esc(u.name),status.sent.includes(u.name)?'selected':'',i)).join('')}</div>
     <small>转场后重新确认人数与当前费用。一次运输最多 3 人。</small></div>`:'';
-  const slots=scene.view.cap;
+
+  const duel=scene.board.duel,slots=T.slots(scene.view);
+  const times=duel?[0,60,100,duel.limit]:[0,60,100,150,240,360];
+  const picked=status.declared;
+  const declared=duel&&crew.length?`<div class="specialCrew">
+    <div class="between"><b>已宣告 ${picked.length} / ${duel.size}</b>${picked.length?btn('autoCrew','重新自动选人','bare'):''}</div>
+    <div class="row">${crew.map((u,i)=>{
+      const active=picked.includes(u.name);
+      return `<button data-map="declare" data-key="${i}" class="${active?'selected':''}" aria-pressed="${active}" ${!active&&picked.length>=duel.size?'disabled':''}>${esc(u.name)} · ${u.v.dp} 费</button>`;
+    }).join('')}</div>
+    <small>${picked.length?'只排勾选的人，点亮起的名字可取消。':'还未宣告时，自动从队伍里选最多 '+slots+' 人。'}</small>
+    </div>`:'';
   return `<div class="lineupHead"><div class="between"><b>${message}</b>${lead}</div>
     ${status.demo?'<p class="tiny">示例仅在本窗口试用，沿用当前藏品和难度，不影响战绩。</p>':''}
-    ${crew.length&&scene.part!=='final'?`<div class="crewStrip">${crew.map(u=>`<span title="${esc(window.LensOps.describe(u))}">${esc(u.name)} · ${u.v.dp}</span>`).join('')}</div>`:''}
-    ${sent}${crew.length?`<div class="budgetLine">
+    ${crew.length&&!duel&&scene.part!=='final'?`<div class="crewStrip">${crew.map(u=>`<span title="${esc(window.LensOps.describe(u))}">${esc(u.name)} · ${u.v.dp}</span>`).join('')}</div>`:''}
+    ${sent}${declared}${crew.length?`<div class="budgetLine">
       <label>起手费<input id="mapDP" type="number" min="0" max="99" step="1" value="${status.dp??scene.view.dp??0}"></label>
-      <label>时长<select id="mapLimit">${[0,60,100,150,240,360].map(n=>opt(n,n?n+' 秒':'自动',status.horizon)).join('')}</select></label>
-      <label>可部署<strong>${slots??'—'} 人</strong></label>
+      <label>时长<select id="mapLimit">${times.map(n=>opt(n,n?n+' 秒':duel?'全程':'自动',status.horizon)).join('')}</select></label>
+      <label>${duel?'可上阵':'可部署'}<strong>${duel&&picked.length?picked.length:slots??'—'} 人</strong></label>
       ${scene.board.title==='授法'?`<label>尼卢火<input id="fires" type="number" min="0" max="30" value="${status.fires}"></label>`:''}
     </div>
     <label class="laneCheck"><input type="checkbox" id="mapSpread" ${status.spread?'checked':''}>持续回费按均匀到账估算</label>
+    <label class="laneCheck"><input type="checkbox" id="mapQuick" ${status.quick?'checked':''}>快速试排 · 仅用规则，跳过模型和条件复核</label>
     ${status.placement.length?`<div class="between"><span class="tiny">固定前 ${status.placement.length} 步</span>${btn('unpin','清空指定站位','bare')}</div>`:''}`:''}
     </div>`;
 }
@@ -265,11 +286,11 @@ function planBody(){
 function compute(){
   cancelJob();
   const run=job;
-  const opts={sent:status.sent,pins:status.placement,brand:scene.view.d>=14?status.brand:[],
+  const opts={sent:status.sent,declared:status.declared,pins:status.placement,brand:scene.view.d>=14?status.brand:[],
     fires:status.fires,spread:status.spread,dp:status.dp,horizon:status.horizon||undefined,
-    fps:30,width:5,probes:12};
+    fps:30,width:5,probes:12,ruleOnly:status.quick};
   const output=$('planAnswer');
-  output.innerHTML='<div class="laneBlank">正在核算费用、射程与第一处缺口…</div>';
+  output.innerHTML='<div class="laneBlank">'+(status.quick?'正在核算费用与射程…':'正在比较规则与模型方案，复核漏怪和费用…')+'</div>';
   function complete(data){
     if(job!==run||!dlg.open||status.tab!=='plan')return;
     cancelJob();
@@ -288,9 +309,7 @@ function compute(){
     if(worker)worker.terminate();worker=null;
     cycle=setTimeout(()=>{
       try{
-        const ranked=P.rank(scene,crew,opts);
-        const d=W.improve(ranked,opts);
-        complete({answer:d.best,probes:d.probes,accepted:d.accepted,checks:ranked.tests,conflict:ranked.conflict});
+        complete(Decision.solve(scene,crew,opts,localModel));
       }catch{complete({error:true});}
     },20);
   }
@@ -305,6 +324,8 @@ function compute(){
 function tip(f){
   if(!f)return '';
   if(f.r.air&&!f.firstHitBy)return '这一路没有吃到对空伤害，先检查射程和技能是否已就绪。';
+  if(f.r.air&&f.r.enemy.name==='托生莲座')return '两座最终经 C14 向左飞。对空范围尽量覆盖两条路线，别让输出位先被带走。';
+  if(f.r.air)return '飞行目标无法用常规地面阻挡。把对空范围移到转弯或停留处，再核对开技时间。';
   if(f.r.enemy.minBlock>1&&f.blockedAt==null)return '需空出 '+f.r.enemy.minBlock+' 阻挡，确认路上有能挡的单人地面位。';
   if(f.r.enemy.unblockable)return '无法阻挡，延长沿路的伤害覆盖。';
   if(f.r.enemy.rank==='领袖')return '按当前输出不足以在第一段路上处理领袖。先核对转阶段机制、练度与增伤。';
@@ -312,10 +333,70 @@ function tip(f){
   if(f.r.enemy.armor>900&&f.r.enemy.resistance<50)return '高防低法抗，换法伤覆盖经过的路段。';
   return f.blockedAt==null?'核对早期费用，尝试提前拦截。':'已经接敌，检查阻挡位生存与集火时机。';
 }
+function auditCard(info){
+  if(!info)return '';
+
+  const {regular,wide,chosen,next,selected,source}=info;
+  const gap=chosen.find(x=>x.leaks>selected.leaks||x.short>selected.short||x.critical>selected.critical);
+  const lead={ml:'采用模型候选',wide:'采用扩大搜索方案',base:'沿用基础方案'}[source];
+  const tag=selected.leaks<regular.leaks?'预计少漏 '+(regular.leaks-selected.leaks)+' 个':
+    selected.short<regular.short?'少 '+(regular.short-selected.short)+' 个费用缺口':
+    selected.critical<regular.critical?'关键目标风险下降':
+    selected.handled>regular.handled?'多处理 '+(selected.handled-regular.handled)+' 个':
+    selected.removed<regular.removed?'少 '+(regular.removed-selected.removed)+' 人离场':
+    source!=='base'?'同等漏怪下综合评分高':info.safe||info.wideSafe?'备选在变化条件下有退步':'未找到更稳的替代方案';
+  const mark=k=>source===k?' ✓':'';
+  const cell=x=>`<span>${x.leaks} / ${x.threats}</span><span>${x.short}</span><span>${x.first==null?'—':S.title(x.first)}</span>`;
+  return `<details class="policyCard"><summary><span>${lead}</span> · ${tag}</summary>
+    <div class="stressTable">
+      <b>方案</b><b>抵达 / 目标</b><b>缺费</b><b>首漏</b>
+      <span>基础${mark('base')}</span>${cell(regular)}
+      <span>扩大搜索${mark('wide')}</span>${cell(wide)}
+      <span>模型候选${mark('ml')}</span>${cell(next)}
+      <span>选定 · 加速</span>${cell(chosen[0])}
+      <span>选定 · 延后</span>${cell(chosen[1])}
+    </div>
+    <p>基础 → 选定　处理 ${regular.handled} → ${selected.handled}，仍在场 ${regular.left} → ${selected.left}，离场干员 ${regular.removed} → ${selected.removed}。评分参考伤害、处理进度与离场情况。</p>
+    <p>加速取敌速 +6%、我方伤害 −10%、敌方攻击 +8%。延后取敌速 −6% 和同刻出场队列的晚端。两项都沿用选定站位、原费用和部署秒数。统计时段固定，进入时段的目标总数可能随条件变化。</p>
+    <p>先把规则搜索宽度和微调次数翻倍，再和模型候选逐项比较。每轮核对费用、首漏、关键目标和生命损失，复查两组变化条件。模型基于合成压力样本训练，未学习个人战绩。</p></details>
+    ${gap?`<p class="shiftWarning">速度或伤害变化时，最多 ${Math.max(...chosen.map(x=>x.leaks))} 个抵达。留一手补漏。</p>`:''}`;
+}
+
+
+
+function summaryOrder(w){
+  if(!w.team.length)return '';
+  const first=w.team.slice(0,3).map((p,i)=>{
+    const m=p.m;
+    return `<button data-map="step" data-key="${i}" class="drop" aria-pressed="${i===status.step}">
+      <small>${p.short?'费用不足':S.title(m.at)}</small><strong>${esc(p.u.name)}</strong>
+      <b>${S.coord(m.pos)} ${P.ARROW[m.dir]}</b></button>`;
+  }).join('');
+  return `<div class="dropRow" aria-label="建议首手顺序">${first}</div>`;
+}
+function duelReport(w){
+  if(!scene.board.duel||!w.list.length)return '';
+  const cards=w.list.map(f=>{
+    const r=f.r,index=scene.routes.findIndex(x=>x.event.key===r.event.key);
+    const end=f.death!=null?S.title(f.death)+' 预计击破':f.arrival!=null?S.title(f.arrival)+' 抵达':'时段末仍在场';
+    const gap=f.life?`　剩 ${num(f.life)} / ${num(f.initial)}`:'';
+    const from=f.loadedAt!=null?' · '+S.title(f.loadedAt)+' 接人减速':'';
+    return `<button class="duelFoe" data-map="linkRoute" data-key="${index}">
+      <b>${S.coord(r.start)}　${esc(r.enemy.name)}</b><strong>${end}</strong>
+      <small>${r.enemy.name==='托生莲座'?'空载':'无阻挡'} ${S.title(r.eta)}${from}${gap}</small>
+      <progress max="${f.initial}" value="${f.life}" aria-label="预计剩余生命"></progress>
+    </button>`;
+  }).join('');
+  return `<div class="duelReport"><b>逐路复核</b><small> 点选定位路线 · 色条为剩余生命</small>${cards}</div>`;
+}
+
 function showAnswer(){
   const w=answer;
   const empty=!w.team.length,unpaid=w.team.find(x=>x.short),g=w.earliest;
-  const problem=unpaid?'费用缺口':g?'存在缺口':w.unfinished?'仍有目标在场':'此时段未见缺口';
+  const duel=scene.board.duel,protect=duel&&scene.routes.some(r=>r.event.friendly);
+  const problem=unpaid?'费用缺口':g?duel?'对手抵达 · 有判负风险':'存在缺口':
+    w.unfinished?duel&&w.until>=duel.limit?'到时未清 · 有平局风险':'仍有目标在场':
+    protect?'还须确认平民存活':'此时段未见缺口';
   const head=empty?'没有可行的首手':problem;
   const first=g?scene.routes.findIndex(r=>r.event.key===g.r.event.key):-1;
   const note=empty?'检查起手费用、可用格和选中时长。也可以点左侧地图指定人选。':
@@ -336,7 +417,7 @@ function showAnswer(){
       ${i===status.step?`<div class="moveInspect"><span>剩 ${Math.floor(m.wallet.dp+1e-6)} 费　${p.healed?'治疗 '+num(p.healed):'直接伤害 '+num(p.damage)}</span>
         <div class="row">${btn('layer','普攻','bare','idle')}${btn('layer','技能','bare','skill')}${btn('pin','固定至此步','bare',i)}</div></div>`:''}</div>`;
   }).join('');
-  const eligible=scene.part==='final'?crew.filter(u=>status.sent.includes(u.name)):crew;
+  const eligible=crew.filter(eligibleUnit);
   const uncertain=eligible.filter(u=>!u.c.known).length;
   const mixed=w.list.filter(x=>['mixed','unknown'].includes(x.r.event.unit.damage)).length;
   const gapLife=g?Math.ceil(g.life):0;
@@ -345,11 +426,11 @@ function showAnswer(){
   const extra=g&&g.firstHit!=null&&g.arrival>g.firstHit+1?Math.ceil(gapLife/(g.arrival-g.firstHit)):0;
   const reason=empty?'':(g?'<p class="tiny">'+receives+'。剩余约 '+num(gapLife)+' 生命。'+(extra?'按原接敌窗口，还缺约 '+num(extra)+' 点/秒有效伤害。':'')+'</p>':'')+
     (danger?'<p class="tiny">首位离场 · '+S.title(danger.end)+' '+esc(danger.u.name)+' / '+esc(danger.fallsTo)+'</p>':'');
-  const report=`<div class="capacity ${g||unpaid||empty?'bad':''}"><div class="between"><b>${head}</b><small>前 ${duration(w.until)}</small></div>
+  const report=`<div class="capacity ${g||unpaid||empty?'bad':w.unfinished?'pendingCheck':''}"><div class="between"><b>${head}</b><small>前 ${duration(w.until)}</small></div>
     <p>${note}</p>${reason}${first>=0?btn('linkRoute','定位第一处缺口 →','bare',first):''}
     <div class="tiny">预计处理 ${w.cleared}　·　抵达 ${w.gaps.length}　·　仍在场 ${w.unfinished}</div></div>`;
   $('planAnswer').innerHTML=`${measures.conflict?`<p class="danger">${esc(measures.conflict)}</p>`:''}
-    ${report}<div class="laneAssume">候选顺序 · 时间按游戏秒${uncertain?'　有 '+uncertain+' 人使用预设练度':''}</div>${cards}
+    ${report}${summaryOrder(w)}${duelReport(w)}${auditCard(measures.summary)}<div class="laneAssume">候选顺序 · 时间按游戏秒${uncertain?'　有 '+uncertain+' 人使用预设练度':''}</div>${cards}
     <details class="laneDetails"><summary>怎么估算？　比较了 ${num(measures.checks)} 个落点与时机</summary>
     <p class="tiny">以当前序列和费用进行有限搜索，按 30 次/秒复核攻击机会、阻挡和在场生命。额外比较 ${measures.probes} 次局部调整，采用 ${measures.accepted} 次。只排首轮部署与首轮技能。固定回费假设到点开技，击杀、命中回费不提前支取。</p>
     <p class="tiny">条件波次是下限。未录入的技能仅计普攻。天赋、模组、召唤物、控制、特殊攻击与转场未完整建模。${mixed?'涉及 '+mixed+' 个混伤或伤害类型未知的目标，承伤估计误差可能较大。':''}结果不能换算成通关概率。</p></details>`;
@@ -381,15 +462,19 @@ function open(tab){
 }
 
 
+function eligibleUnit(u){
+  if(scene.part==='final')return status.sent.includes(u.name);
+  return scene.part!=='duel'||!status.declared.length||status.declared.includes(u.name);
+}
 function configureCell(){
   const place=scene.spaces.find(p=>p.key===status.cell);
   const list=crew.map((u,i)=>({u,i})).filter(({u})=>u.op.high===(place.type==='high')&&
-    (scene.part!=='final'||status.sent.includes(u.name)));
+    eligibleUnit(u));
   const used=status.placement;
   const placers=list.filter(({u})=>!used.some(p=>p.name===u.name));
   const slot=used.length;
   const taken=used.some(x=>x.key===place.key);
-  const disabled=taken||!placers.length||slot>=scene.view.cap;
+  const disabled=taken||!placers.length||slot>=T.slots(scene.view);
   $('placeEdit').innerHTML=disabled?'<p class="tiny">已固定、部署已满或队伍没有合适的人选。</p>':
     `<div class="pinForm"><label>第 ${slot+1} 手<select id="pinUnit">${placers.map(({u,i})=>opt(i,u.name+' · '+u.v.dp+' 费',-1)).join('')}</select></label>
       <label>朝向<select id="pinDir">${P.DIR.map((d,i)=>opt(i,P.ARROW[i]+d,0)).join('')}</select></label>
@@ -449,7 +534,15 @@ function act(action,key){
       else if(status.pickup.length<3)status.pickup.push(i);
       status.cell=i;mapDetail();return;
     case 'sample':case 'original':
-      status.demo=action==='sample';status.sent=[];status.placement=[];break;
+      status.demo=action==='sample';status.sent=[];status.declared=[];status.placement=[];break;
+    case 'autoCrew':status.declared=[];status.placement=[];break;
+    case 'declare':{
+      const name=crew[i].name;
+      status.declared=status.declared.includes(name)?status.declared.filter(n=>n!==name):
+        [...status.declared,name].slice(0,scene.view.entrants);
+      status.placement=[];
+      break;
+    }
     case 'sent':{
       const name=crew[i].name;
       status.sent=status.sent.includes(name)?status.sent.filter(n=>n!==name):[...status.sent,name].slice(0,9);
@@ -459,7 +552,9 @@ function act(action,key){
     case 'step':
       status.step=i;status.layer=answer.team[i].m.spec.supports?'skill':'idle';
       status.cell=answer.team[i].m.key;
-      showAnswer();mapDetail();return;
+      showAnswer();mapDetail();
+      if(matchMedia('(max-width: 760px)').matches)$('routeView').scrollIntoView({block:'start'});
+      return;
     case 'pin':
       status.placement=answer.trial.moves.slice(0,i+1).map(m=>({name:m.spec.u.name,key:m.key,dir:m.dir,at:m.at,cast:m.cast}));
       break;
@@ -496,7 +591,11 @@ dlg.addEventListener('change',ev=>{
   else if(el.id==='mapDP')status.dp=el.value===''?null:Math.min(99,Math.max(0,Math.round(x)));
   else if(el.id==='fires')status.fires=Math.min(30,Math.max(0,Math.round(x)));
   else if(el.id==='mapSpread')status.spread=el.checked;
-  else if('duel' in meta)status.duel[+meta.duel]=x;
+  else if(el.id==='mapQuick')status.quick=el.checked;
+  else if(el.id==='duelPair'){
+    status.duel=el.value?el.value.split(',').map(Number):[];
+    status.placement=[];status.query='';status.declared=[];result.scrollTop=0;main.scrollTop=0;
+  }
   else if(meta.choice){
     if(x<0)delete status.pins[meta.choice];else status.pins[meta.choice]=x;
     status.gates={};

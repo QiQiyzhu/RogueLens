@@ -26,7 +26,8 @@ function shape(scene,spec,place,dir){
 }
 function demands(scene,limit){
   const first=scene.first?.eta||30;
-  const until=clip(limit??Math.max(100,first+60),20,600);
+  const stop=scene.board.duel?.limit;
+  const until=clip(limit??stop??Math.max(100,first+60),20,stop??600);
   const separate=T.twin(scene.board)&&!scene.clock.branch&&!scene.clock.waves[1]?.marked;
   const keep=scene.targets.filter(r=>r.enter<until&&(!separate||!r.event.conditional)).sort((a,b)=>a.eta-b.eta);
   const rows=keep.map((r,i)=>{
@@ -251,9 +252,11 @@ function extend(prev,move,request){
 function rank(scene,crew,settings={}){
   const v=scene.view;
   const transmission=new Set(settings.sent||[]);
-  const team=scene.part==='final'?crew.filter(u=>transmission.has(u.name)):crew;
+  const declared=new Set(settings.declared||[]);
+  const team=scene.part==='final'?crew.filter(u=>transmission.has(u.name)):
+    scene.part==='duel'&&declared.size?crew.filter(u=>declared.has(u.name)):crew;
   const request=demands(scene,settings.horizon);
-  const cap=clip(Math.trunc(settings.slots??v.cap??0),0,Math.min(12,team.length));
+  const cap=clip(Math.trunc(T.slots(v,settings.slots??v.cap)),0,Math.min(12,team.length));
   const width=clip(Math.trunc(settings.width??5),1,20);
   const bank=C.budget(v,team,settings);
   const specs=team.map(C.descriptor);
@@ -293,7 +296,10 @@ function rank(scene,crew,settings={}){
           if(state.busy.has(loc.key))continue;
           const result=mark(loc,wallet,state,request,pinned?.cast);
           tests++;
-          if(result.score>1e-6||pinned)options.push(result);
+          if(result.score>1e-6||pinned){
+            if(settings.scorer&&!pinned)result.score=settings.scorer(result,state,request);
+            options.push(result);
+          }
         }
         options.sort(grade);
         const top=options[0];
@@ -331,7 +337,7 @@ function rank(scene,crew,settings={}){
   }).slice(0,width);
   return {scene,request,bank,cap,team,pools,trials,pins:settings.pins||[],best:trials[0]||first,tests,conflict};
 }
-const api={DIR,ARROW,shape,keys,pass,demands,alternatives,bestWindow,pressAt,mark,rank};
+const api={DIR,ARROW,shape,keys,pass,demands,alternatives,bestWindow,pressAt,mark,extend,rank};
 if(common)module.exports=api;
 else root.LensPlanner=api;
 })(globalThis);

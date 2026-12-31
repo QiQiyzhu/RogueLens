@@ -185,7 +185,7 @@ function roster(ctx,clock){
 function advise(s,card,state,db,log){
   const d=clamp(state.d,0,18),hard=!!(state.hard&&s.hasEmergency);
   let mode=hard?s.emergency:s;
-  const depth=state.depth||parseInt(s.floor,10)||0;
+  const depth=state.depth||parseInt(s.floor,10)||(s.category==='狭路相逢'?5:0);
   const fx=modifiers(d,state,mode);
   const g=Math.pow(1+GROWTH[d]/100,depth);
   const relics=db.relics.filter(x=>state.relics.includes(x.name));
@@ -218,6 +218,7 @@ function advise(s,card,state,db,log){
     if(!tags.length)need('清杂');
   }
   const cap=mode.deployLimit==null?null:Math.max(0,mode.deployLimit+m.cap+fx.cap-(d>=10?1:0));
+  const entrants=board?.duel?.size??null;
   const dp=mode.initialDP==null?null:Math.min(s.name==='年代断层'?30:99,mode.initialDP+m.dp);
   const cost=state.cost>0?+state.cost+m.cost+fx.cost:0;
   const gap=dp==null||!cost?null:Math.max(0,cost-dp);
@@ -252,12 +253,13 @@ function advise(s,card,state,db,log){
   if(['卫士不语功','奉献'].includes(s.name))alerts.unshift('指挥终端手动激活要 20 费，激活后部署位 +1。守住终端，别把增量当起手位。');
   if(['紧急授课','思维矫正'].includes(s.name))alerts.unshift('再部署时间减半。'+(d>=15?'黑棺血量翻倍，可在下方其他单位中估算击破时间。':'留好第二轮回转。'));
   if(s.name==='年代断层')alerts.unshift('起手费用上限 30。处理街头应急储备后再安排高费干员。');
+  if(entrants)alerts.unshift('宣告上限 '+entrants+' 人，仅能使用本次宣告的干员。'+(state.depth?'已按第 '+depth+' 层估算。':'未指定楼层，暂按五层估算，请核对实际层数。'));
   if(!depth)alerts.push('这个节点的层数不固定。选择实际层数后才会叠加逐层增幅。');
   if(d>=16)alerts.push('纵向开路要额外消耗 1 个构想。选关前先核对余额。');
   if(d>=17&&depth===3&&!state.relics.some(n=>['戈渎不语','奎萨图什塔允诺','霸迩萨狂言','以勒什呓语','未叙魔王残片'].includes(n)))alerts.unshift('进入灰铸迷城时会随机获得遭诅古物，请在收藏品里选中实际拿到的那件。');
   if(state.confusion&&depth>=5&&s.category==='险路恶敌')alerts.unshift('思维混乱会触发首领额外机制，尽量先处理负荷。');
   const rows=log.filter(x=>x.name===s.name&&x.d===d&&x.hard===hard&&x.depth===depth);
-  return {s,card,fx,board,clock,level,label,blockers,tags,roles,requiredBlock:shield?.minBlock||0,missing,confirmed,unknown,alerts,cap,dp,cost,gap,mode,hard,d,depth,g,m,enemies,priority,history:history(rows),relics};
+  return {s,card,fx,board,clock,level,label,blockers,tags,roles,requiredBlock:shield?.minBlock||0,missing,confirmed,unknown,alerts,cap,dp,cost,gap,mode,hard,d,depth,g,m,enemies,priority,history:history(rows),relics,entrants};
 }
 function trial(e,a,o){
   const physical=o.kind==='phys',arts=o.kind==='arts',raw=o.kind==='true';

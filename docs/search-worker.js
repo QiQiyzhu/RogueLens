@@ -2,14 +2,13 @@
 // Local-only CPU work. The message holds numerical unit and stage facts,
 // no images, history or account data. The parent terminates abandoned jobs.
 self.window=self;
-importScripts('schedule.js','transit.js','operators.js','tempo.js','combat.js','planner.js','pressure.js');
+importScripts('schedule.js','transit.js','operators.js','tempo.js','combat.js','planner.js','pressure.js',
+  'policy-input.js','policy.js','policy-weights.js','decision.js');
+const model=LensDecision.compile(RLPolicyWeights);
 self.onmessage=function(event){
   const {scene,crew,opts}=event.data;
   try{
-    const ranked=LensPlanner.rank(scene,crew,opts);
-    const decision=LensPressure.improve(ranked,opts);
-    self.postMessage({answer:decision.best,probes:decision.probes,accepted:decision.accepted,
-      checks:ranked.tests,conflict:ranked.conflict});
+    self.postMessage(LensDecision.solve(scene,crew,opts,model));
   }catch{
     self.postMessage({error:true});
   }

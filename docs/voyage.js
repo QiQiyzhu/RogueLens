@@ -2,7 +2,7 @@
 'use strict';
 
 // One entry per exploration. Stage clears are receipts, never independent runs.
-const BUILD='0.5.0';
+const BUILD='0.6.0';
 const TARGETS={'2':'二结局','4':'四结局','24':'双王转四'};
 const RESULTS={two:'双王记',four:'遁入阇那',other:'其他结局',loss:'探索失败',quit:'中途放弃',unknown:'未核实'};
 const REASONS=['费用不够','早期漏怪','漏飞行单位','主力倒下','输出不足','技能时机','部署顺序','机制没处理','其他'];

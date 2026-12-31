@@ -255,5 +255,5 @@ document.addEventListener('change',ev=>{
     banner();
   }else render();
 });
-return {render,banner,attach,record,preview:target=>{if(!active&&Object.hasOwn(V.TARGETS,target))choice=target;},ongoing:()=>!!active};
+return {render,banner,attach,record,duelFloor:()=>active?.floor>=3&&active.floor<=5?active.floor:0,preview:target=>{if(!active&&Object.hasOwn(V.TARGETS,target))choice=target;},ongoing:()=>!!active};
 };
