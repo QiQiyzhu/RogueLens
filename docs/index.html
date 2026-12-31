@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>岔路 RogueLens · 萨卡兹的无终奇语 关前决策助手</title>
+<meta name="description" content="按你的难度、队伍和藏品比较关卡，查看紧急变化、开局出怪与过往战绩。无需登录，数据留在本机。">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css">
+</head><body>
+<header>
+<div class="brand"><img src="mark.svg" alt="" width="33" height="33"><strong>岔路</strong><b>RogueLens</b></div>
+<nav><button data-screen="play" class="active">作战台</button><button data-screen="log">复盘<span id="nlog"></span></button><button data-screen="about">说明</button></nav>
+<div id="platform"></div>
+</header>
+<div id="capture" hidden></div>
+<div id="notice" hidden role="status"></div>
+<main id="play">
+<aside class="catalog">
+<div class="series"><span class="minor">集成战略　/　主题 04</span><h2>萨卡兹的无终奇语</h2></div>
+<div class="search"><input id="query" type="search" placeholder="关卡或敌人名称" aria-label="搜索关卡或敌人" autocomplete="off"><kbd>/</kbd></div>
+<div id="floors" class="row"></div>
+<div id="list"></div>
+</aside>
+<div id="focus">
+<div class="mobile row"><button data-action="find">更换关卡</button><button data-action="team">队伍与藏品</button></div>
+<article id="brief"></article>
+<section id="comparison" hidden></section>
+<section id="tactics"></section>
+<section id="timing"></section>
+<section id="intel"></section>
+<div id="foot"></div>
+</div>
+<aside id="settings">
+<section id="team"></section>
+<section id="relics"></section>
+<section id="record"></section>
+</aside>
+</main>
+<main id="log" hidden></main><main id="about" hidden></main>
+<dialog id="modal"><div class="dialogTop"><h2 id="modalTitle"></h2><button data-action="close" aria-label="关闭">×</button></div><div id="modalBody"></div></dialog>
+<input id="importer" type="file" accept="application/json,.json" hidden>
+<div id="toast" role="status" hidden></div>
+<script src="facts.js"></script><script src="engine.js"></script><script src="app.js"></script>
+</body></html>

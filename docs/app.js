@@ -1,0 +1,547 @@
+'use strict';
+const D=window.FACTS, E=window.Engine, $=id=>document.getElementById(id);
+const repo='https://github.com/QiQiyzhu/RogueLens';
+const bridge=location.hostname==='roguelens.local'&&window.chrome?.webview;
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=x=>x==null?'—':Number(x).toLocaleString('zh-CN');
+const percent=x=>Math.round(100*x)+'%';
+const b=(a,t,cl='',v='')=>`<button data-action="${a}" data-v="${esc(v)}" class="${cl}">${t}</button>`;
+const link=(url,t,cls='')=>`<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${t} ↗</a>`;
+const opts=(values,current,label=x=>x)=>values.map(v=>`<option ${String(v)===String(current)?'selected':''} value="${esc(v)}">${esc(label(v))}</option>`).join('');
+const range=n=>Array.from({length:n},(_,i)=>i);
+const STAGE=new Map(D.stages.map(x=>[x.name,x])), CARD=new Map(D.cards.map(x=>[x.name,x])), RELIC=new Map(D.relics.map(x=>[x.name,x]));
+const REASONS=['费用不够','早期漏怪','漏飞行单位','主力倒下','输出不足','技能时机','部署顺序','机制没处理','其他'];
+const load=(k,f)=>{try{return JSON.parse(localStorage.getItem('rl2:'+k))??f;}catch{return f;}};
+function save(k,v){try{localStorage.setItem('rl2:'+k,JSON.stringify(v));return true;}catch{toast('本机存储不可用，请在关闭前导出备份');return false;}}
+const baseState=()=>({name:'坏邻居',d:15,depth:0,hard:false,roles:{},block:0,cost:0,relics:[],ore:0,other:'',otherHard:false,otherDepth:0,squad:[],inferred:[]});
+let state=Object.assign(baseState(),load('state',{})),records=load('log',[]);
+if(!STAGE.has(state.name)) state=baseState();
+let floor='全', screen='play', view, savedNotice='',timer, currentScan=[], otherPicker=false, noteKey='';
+const art=()=>{
+  let paths='';
+  for(let i=0;i<20;i++){
+    const p=range(90).map(j=>{
+      const t=j/89,x=480*t,z=(u,w)=>Math.exp(-(((t-u)/w)**2));
+      const y=173+5.1*i-(108-i*2)*z(.63+i*.005,.123)-67*z(.88-i*.004,.09)-47*z(.34,.1)+5*Math.cos(t*39-i/8);
+      return (j?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);
+    }).join('');
+    paths+=`<path d="${p}" opacity="${.57-i*.018}"/>`;
+  }
+  return `<svg class="art" aria-hidden="true" viewBox="0 0 480 250" preserveAspectRatio="none" fill="none" stroke="${state.hard?'#ffa495':'#ffb276'}" stroke-width="1"><defs><linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".56" stop-color="white"/></linearGradient><mask id="m"><rect width="480" height="250" fill="url(#fade)"/></mask></defs><g mask="url(#m)">${paths}<path d="M194 224 L297 73 344 128 413 67" stroke-dasharray="3 5" opacity=".8"/><path d="M297 63l9 10-9 10-9-10Z" fill="#f8b989" /><circle cx="297" cy="73" r="22" opacity=".45"/><path d="M297 15v42M297 90v48M271 73h-27M323 73h27" opacity=".42"/></g></svg>`;
+};
+const stageIcon=kind=>`<svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M9 1 17 9l-8 8-8-8Z"/>${kind==='险路恶敌'?'<path d="m5 7 4 5 4-5M9 5v7"/>':'<path d="m6 10 3-4 3 4"/>'}</svg>`;
+function toast(t){$('toast').hidden=false;$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3200);}
+function dialog(title,body,focus){
+  $('modalTitle').textContent=title;$('modalBody').oninput=null;$('modalBody').innerHTML=body;
+  if(!$('modal').open)$('modal').showModal();
+  if(focus)$(focus)?.focus();
+}
+const closeModal=()=>$('modal').close();
+function changeScreen(next){
+  screen=next;
+  for(const k of ['play','log','about'])$(k).hidden=next!==k;
+  document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('active',n.dataset.screen===next));
+  if(next==='log')logView();else if(next==='about')about();else main();
+  window.scrollTo(0,0);
+}
+const showFloor=s=>s.floor==='?'?'特殊节点':'第 '+s.floor+' 层';
+const depthField=(stage,depth)=>`<label class="pair">实际层数<select id="depth">${opts(range(8),depth,i=>i?'第 '+i+' 层':'自动 · '+stage.floor)}</select></label>`;
+function stageList(q,filter,compare=false){
+  const blankTitle=q.trim()==='「」';
+  q=E.normalize(q);
+  const matches=D.stages.filter(s=>{
+    if(blankTitle&&s.name!=='「」')return false;
+    if(compare&&s.name===state.name)return false;
+    if(filter==='首领'&&s.category!=='险路恶敌')return false;
+    if(filter==='特'&&s.floor!=='?')return false;
+    if(!['全','首领','特'].includes(filter)&&!s.floor.includes(filter))return false;
+    return !q||E.normalize(s.name+s.category).includes(q)||s.enemies.some(e=>E.normalize(e.name).includes(q));
+  });
+  let html='',last='';
+  for(const s of matches){
+    const key=s.category+' · '+showFloor(s);
+    if(key!==last)html+=`<div class="group"><span>${key}</span></div>`;
+    last=key;
+    const count=records.filter(x=>x.name===s.name).length;
+    html+=b(compare?'chooseOther':'stage',stageIcon(s.category)+esc(s.name)+`<small>${count?count+' 战':s.name===state.name?'◀':''}</small>`,'stage '+(s.name===state.name?'on':''),s.name);
+  }
+  return html||'<div class="empty">当前筛选下无结果<br>试试更短的关名或敌人名</div>';
+}
+function list(){
+  $('floors').innerHTML=['全','1','2','3','4','5','6','首领','特'].map(i=>b('floor',i,i===floor?'selected':'',i)).join('');
+  $('list').innerHTML=stageList($('query').value,floor);
+}
+function setStage(name,urgent=false){
+  const s=STAGE.get(name);if(!s)return;
+  state.name=name;state.hard=!!urgent&&s.hasEmergency;state.depth=0;
+  if(state.other===name)state.other='';
+  closeModal();if(screen!=='play')changeScreen('play');else main();
+  if(!$('list').querySelector('.on')){floor='全';$('query').value='';list();}
+  $('list').querySelector('.on')?.scrollIntoView({block:'nearest'});
+  window.scrollTo(0,0);
+}
+function routeUrl(){
+  const p=new URLSearchParams({stage:state.name,n:String(state.d)});
+  if(state.hard)p.set('hard','1');
+  if(state.depth)p.set('floor',state.depth);
+  if(STAGE.has(state.other)){
+    p.set('vs',state.other);
+    if(state.otherHard)p.set('urgent','1');
+    if(state.otherDepth)p.set('floor2',state.otherDepth);
+  }
+  return 'https://qiqiyzhu.github.io/RogueLens/#'+p.toString();
+}
+function readRoute(){
+  if(bridge || !location.hash || location.hash.length>800)return;
+  const p=new URLSearchParams(location.hash.slice(1)), s=STAGE.get(p.get('stage'));
+  if(!s)return;
+  const other=STAGE.get(p.get('vs'));
+  const depth=(s,k)=>s&&(s.floor==='?'||s.floor.includes('/'))&&/^[1-7]$/.test(p.get(k))?Number(p.get(k)):0;
+  state.name=s.name;state.hard=!!s.hasEmergency&&p.get('hard')==='1';state.depth=depth(s,'floor');
+  if(/^(?:[0-9]|1[0-8])$/.test(p.get('n')))state.d=+p.get('n');
+  state.other=other&&other!==s?other.name:'';
+  state.otherHard=!!state.other&&!!other.hasEmergency&&p.get('urgent')==='1';
+  state.otherDepth=depth(other,'floor2');
+  closeModal();floor='全';$('query').value='';changeScreen('play');
+  $('list').querySelector('.on')?.scrollIntoView({block:'nearest'});
+  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+  toast('已打开分享关卡，沿用本机队伍与收藏品');
+}
+function shareRoute(){
+  dialog('分享选关链接',`<p>包含关名、难度、模式、层数与对比关。接收者沿用自己的配置。队伍、收藏品、战绩、笔记和截图都不会写入链接。</p>
+    <input class="wide" id="shareUrl" aria-label="分享链接" readonly value="${esc(routeUrl())}">
+    <p class="tiny" id="shareHint">复制后可发给朋友，或贴在攻略下方。</p>${b('copyRoute','复制链接','primary wide')}`,'shareUrl');
+  $('shareUrl').select();
+}
+function stagePicker(compare){
+  otherPicker=compare;
+  dialog(compare?'选择另一条路线':'查找关卡',`<input class="wide" id="qstage" type="search" placeholder="关卡或敌人名称" aria-label="查找关卡"><div class="scrollList" id="stagePick">${stageList('','全',compare)}</div>`,'qstage');
+}
+const modeChoice=(s,on,action)=>s.hasEmergency?`<div class="split">${b(action,'普通',!on?'chosen':'','normal')}${b(action,'紧急',on?'chosen danger':'','hard')}</div>`:`<span class="tag">${s.category}</span>`;
+const metric=(label,val)=>`<div><label>${label}</label><b>${esc(val??'—')}</b></div>`;
+function hero(a){
+  $('brief').className=a.hard?'hard':'';
+  $('brief').innerHTML=art()+`<div class="between"><span class="minor">${a.s.code}　 /　 ${showFloor(a.s)}　 /　 N${a.d}</span>${modeChoice(a.s,a.hard,'mode')}</div>
+    <h1 id="stageName">${esc(a.s.name)}</h1>
+    <p class="heroCaption">${esc(a.card?.risk||a.priority.map(e=>e.name).join('、')||'参考敌方情报与阵容能力进行判断')}</p>
+    <div class="metrics">${metric('起始费用',a.dp)}${metric('初始部署位',a.cap)}${metric('敌人数参考',a.mode.enemyCount)}${metric('层数倍率',a.depth?'×'+a.g.toFixed(2):'待设')}</div>`;
+}
+const tagSet=a=>`<div class="tags">${a.tags.map(t=>{
+  const check=t==='阻挡'&&a.requiredBlock;
+  return b(check?'checkBlock':'cycle',(a.roles[t]===1?'✓ ':a.roles[t]===-1?'− ':'? ')+(check?'挡 '+check:t),'tag '+(a.roles[t]===1?'yes':a.roles[t]===-1?'no':''),t);
+}).join('')}</div>`;
+const step=(no,title,p)=>`<div class="step"><span>${no}</span><div><h3>${title}</h3><p>${esc(p)}</p></div></div>`;
+const similar=(a)=>records.filter(x=>x.name===a.s.name&&x.d===a.d&&x.hard===a.hard&&x.depth===a.depth);
+const shortStats=h=>h.n?h.win+' 过 / '+(h.n-h.win)+' 败':'暂无记录';
+function tactics(a){
+  const {card,history:h}=a;
+  const prior=similar(a).find(x=>!x.win&&x.note);
+  const focus=a.missing[0]||a.unknown[0]||a.tags[0];
+  const base=card?.plan||E.GUIDE[focus];
+  const advice=a.blockers.length?a.blockers.join(' · '):a.missing.length?'缺少 '+a.missing.join('、'):a.unknown.length?'点标签核对能力，挡数请按接敌时的空余位填写':'仍需检查练度、技能周期与站位';
+  let hard=a.hard?[a.mode.note,card?.hard].filter(Boolean).join('。').replace(/。。/g,'。'):'';
+  $('tactics').innerHTML=`<div class="between"><div class="verdict tone${a.level}"><i class="pulse"></i>${a.label}</div>${b('compare','＋ 对比另一关','bare')}</div>
+    ${tagSet(a)}<div class="tiny">${esc(advice)}</div>
+    ${a.missing.length?`<div class="note hazard">${esc(E.GUIDE[focus])}</div>`:''}
+    ${a.hard?`<div class="note hazard"><b>紧急变化</b>　${esc(hard||'本关有紧急变体，进场前请核对敌人资料。')}<br><small>${['hp','attack','defense'].map((k,i)=>['生命','攻击','防御'][i]+' '+(a.mode[k+'Pct']!=null?a.mode[k+'Pct']+'%':'待核实')).join('　·　')}（相对普通）</small></div>`:''}
+    ${step('01',card?'这关怎么开':'优先核对',base)}
+    ${!a.s.hasEmergency&&card?.hard?step('02','机制提醒',card.hard):''}
+    ${step(!a.s.hasEmergency&&card?.hard?'03':'02','进场前再看一眼',a.alerts[0]||card?.hard&&a.hard&&E.GUIDE[focus]||E.GUIDE[a.tags[1]||focus])}
+    ${a.alerts.length>1?`<details><summary class="tiny">还有 ${a.alerts.length-1} 条机制提示</summary>${a.alerts.slice(1).map(x=>`<p class="tiny">${esc(x)}</p>`).join('')}</details>`:''}
+    ${h.failures.length?`<div class="note"><b>这里曾因${esc(h.failures[0][0])}失利 ${h.failures[0][1]} 次。</b>${prior?'<br>上次笔记　'+esc(prior.note):''}</div>`:''}
+    <div class="line"></div><div class="footlinks"><span>${card?'关卡攻略 · 机制推演':'通用建议 · 按敌人推断'}</span>
+    ${b('share','分享选关','bare')} ${link(a.s.prts,'PRTS 关卡')} ${link(a.s.tomimi,'地图与路线')}${a.s.karmaPrts?link(a.s.karmaPrts,'变体'):''}</div>`;
+}
+const compareCard=(a,i)=>`<div class="item"><b>${esc(a.s.name)}</b>　<small>${showFloor(a.s)}</small>
+  <div class="tip">${modeChoice(a.s,a.hard,i?'otherMode':'mode')}</div>
+  <p class="tone${a.level}">${a.label} · ${a.missing.length} 缺项</p><div class="tiny">${a.tags.map(t=>(a.roles[t]===1?'✓':a.roles[t]===-1?'−':'?')+(t==='阻挡'&&a.requiredBlock?'挡'+a.requiredBlock:t)).join('　')}</div>
+  <p>${esc(a.card?.risk||a.alerts[0]||'对照敌人表选择')}</p>
+  <div class="tiny">${a.dp??'—'} 费 · ${a.cap??'—'} 位 · ${shortStats(a.history)}</div>${i?b('swap','查看这关 →','bare'):''}</div>`;
+function compare(a){
+  const box=$('comparison'),s=STAGE.get(state.other);box.hidden=!s;if(!s)return;
+  const c=E.advise(s,CARD.get(s.name),{...state,depth:state.otherDepth||0,hard:state.otherHard},D,records);
+  const order=v=>v.blockers.length*10+v.missing.length*3+Number(v.gap>0);
+  const delta=order(a)-order(c);
+  const conclusion=[a,c].some(v=>v.s.name==='「」'||v.s.category==='狭路相逢')?'剧情关和随机敌组不能直接对比，请先核对实际机制。':delta?'按已确认的短板，优先看「'+(delta>0?c.s.name:a.s.name)+'」。':'已知缺口没有拉开差距，请对照两关的威胁和战绩。';
+  box.innerHTML=`<div class="between"><h2>路线比较</h2>${b('clearOther','收起 ×','bare')}</div><div class="grid2">${compareCard(a,0)}${compareCard(c,1)}</div><p class="note">${esc(conclusion)}${a.unknown.length+c.unknown.length?' 有未确认项，结论可能变化。':''}</p><details><summary class="tiny">比较依据</summary><p class="tiny">只排已知缺口。每个硬缺口 10 分、每项缺失 3 分，起手费用不够加 1 分。硬缺口指明确缺对空且有飞行威胁、遇到高阻挡要求但缺阻挡、费用不足又缺回费。分数越低越优先，不代表通关概率。</p></details>`;
+}
+function wave(a){
+  const w=D.waves[a.s.name],node=$('timing');node.hidden=!w||a.hard;
+  if(node.hidden)return;
+  const top=Math.max(...w.bins),i=w.bins.indexOf(top);
+  const bars=w.bins.map((n,j)=>`<div class="bar ${n===top?'peak':''}" title="${j*5}–${j*5+5} 秒 · ${n} 条" style="height:${n?n/top*72:0}%">${n?'<span>'+n+'</span>':''}</div>`).join('');
+  node.innerHTML=`<div class="between"><h2>开局 90 秒</h2><span class="tiny">普通 · ${w.partial?'部分事件':'参考节奏'}</span></div>
+    <div class="tip">首个参考事件约 ${w.firstSec} 秒　·　${5*i}–${5*i+5} 秒最密集，${top} 条</div>
+    <div class="wave" role="img" aria-label="每五秒参考出怪数 ${w.bins.join(', ')}">${bars}</div>
+    <div class="scale">${range(7).map(x=>'<span>'+x*15+'s</span>').join('')}</div>
+    <div class="between" style="margin-top:10px"><span class="tiny">普通版 · 不含随机分支</span>${b('sandbox','试算爆发时机','selected')}</div><details><summary class="tiny">以出场时刻计，不是接敌时间</summary><p class="tiny">每格 5 秒，仅统计普通参考时间表。随机、条件分支、清场速度和年代会改变结果。该表不计入胜率。${link('https://github.com/SusieGlitter/arknights-timeline','时间表来源')}</p></details>`;
+}
+
+let budget=load('budget',{ready:10,rate:2,extra:3,duration:15});
+function sandbox(){
+  const w=D.waves[state.name];if(!w||state.hard)return;
+  const slider=(id,title,min,max,step)=>`<label class="pair" for="p${id}">${title}<b id="pv${id}" class="num"></b></label><input type="range" class="wide" min="${min}" max="${max}" step="${step}" id="p${id}" value="${budget[id]}">`;
+  dialog(state.name+' · 开局压力试算',`<p>从你的阵容估一下，每 5 秒能处理几名普通敌人？让工具帮你比较不同的爆发起点。</p>
+    <div class="note" id="pResult"></div>
+    ${slider('ready','首位输出就绪时间（秒）',0,60,1)}
+    ${slider('rate','常态清杂量 / 5 秒',0,12,1)}
+    ${slider('extra','技能期间额外清杂量 / 5 秒',0,12,1)}
+    ${slider('duration','技能持续时间（秒）',5,40,5)}
+    <details><summary>这个结果怎么读？</summary><p class="tiny">以 5 秒为一段，把每条出怪事件当成同样的工作量。各段积压 = 上一段积压 + 本段事件 − 可处理量，下限为 0。就绪前无输出，首段按实际时长折算。尝试所有完整的单次技能窗口，先最小化最高积压，再比较累计积压和最后一格积压。并列时选最早起点。</p>
+    <p class="tiny">这是排队压力的假设实验，只看普通版的统计出场节奏。没有地图行走时间、个体血量、技能冷却、阻挡与随机事件。请按路线延迟调整，结果不代表漏怪或胜率。</p></details>${b('close','完成','primary wide')}`);
+  function calc(){
+    for(const k of ['ready','rate','extra','duration']){
+      budget[k]=+$('p'+k).value;$('pv'+k).textContent=budget[k];
+    }
+    const {base,best,improves}=E.pressure(w.bins,budget);
+    const title=improves?'建议试算 '+best.start+'–'+(best.start+budget.duration)+' 秒的爆发窗口':!best?'剩余时间放不下完整技能':'这组假设下无需提前交爆发';
+    const fmt=x=>Math.round(x*10)/10;
+    const chart=(c,cl)=>`<div class="spark ${cl}" aria-label="${c.map(fmt).join(', ')}">${c.map((v,i)=>`<i title="${(i+1)*5}s · ${fmt(v)}" style="height:${100*v/Math.max(1,base.peak)}%"></i>`).join('')}</div>`;
+    $('pResult').innerHTML=`<b class="accent">${title}</b><p>不交技能 · 峰值积压 ${fmt(base.peak)}</p>${chart(base.curve,'')}
+      ${best?`<p>单次爆发 · 峰值积压 ${fmt(best.peak)}</p>${chart(best.curve,'after')}`:''}
+      <div class="scale"><span>0</span><span>30s</span><span>60s</span><span>90s</span></div>
+      <div class="tiny">${w.partial?'部分事件 · ':''}以关卡计时为起点。图示压力变化，不含敌人走到防线的时间。</div>`;
+    save('budget',budget);
+  }
+  $('modalBody').oninput=calc;calc();
+}
+
+function intel(a){
+  const rows=(minor)=>a.enemies.map((e,i)=>e.minor!==minor?'':`<tr><td>${b('sim',esc(e.name),'',i)}<small>${[e.flying?'空中':e.airPhase?'可升空':'',e.minBlock>1?'挡'+e.minBlock:'',e.unblockable?'不受阻挡':'',e.rank==='普通'?'':e.rank].filter(Boolean).join(' ')}</small></td><td>${num(e.health)}</td><td>${num(e.power)}</td><td>${num(e.armor)}</td><td>${e.resistance??'—'}</td></tr>`).join('');
+  const table=v=>`<div class="table"><table><thead><tr><th>敌人</th><th>生命</th><th>攻击</th><th>防御</th><th>法抗</th></tr></thead><tbody>${v}</tbody></table></div>`;
+  const min=rows(true),core=rows(false);
+  $('intel').innerHTML=`<div class="between"><h2>敌人面板估算</h2>${b('sim','单体试算 ↗','bare',Math.max(0,a.enemies.findIndex(x=>!x.minor)))}</div>
+    <p class="tiny">点击名字试算击杀时间。候选名单可能包括其他分支或变体。</p>
+    ${core?table(core):''}${min?`<details ${!core?'open':''}><summary class="tiny">随机、可选与其他单位</summary>${table(min)}</details>`:''}
+    <details><summary class="tiny">查看倍率、假设与未计算项</summary>
+    <p class="tiny">层数系数为 (1 + ${E.GROWTH[a.d]}%) 的 ${a.depth} 次方，作用于攻击和生命。${a.d===0?'仅 N0 所有敌人生命 ×0.8。':''}${a.d>=4?'精英及领袖生命额外 ×1.2。':''}${a.d>=7?'精英及领袖攻击额外 ×1.1。':''}${a.d>=10?'部署位减 1。':''}未考虑动态技能、词条、部分特殊分支及游戏取整。面板数值为近似值，未核实的紧急修正按基础值估算。</p></details>`;
+  $('foot').innerHTML=`<span>资料快照　${D.source}</span>${link('https://prts.wiki/w/萨卡兹的无终奇语','主题规则')}${link(repo,'项目源码')}`;
+}
+const attackTypes={phys:'物理',arts:'法术',true:'真实'};
+let attacker=load('attacker',{kind:'phys',atk:1500,interval:1,count:1,brand:false});
+function simulate(i){
+  const e=view.enemies[i];if(!e)return;
+  dialog('单体伤害试算',`<div class="row">${b('simPrev','‹','',i)}<select id="unit" aria-label="目标敌人">${opts(range(view.enemies.length),i,j=>view.enemies[j].name)}</select>${b('simNext','›','',i)}</div>
+    <p class="tiny">N${view.d} · ${esc(state.name)} · ${view.hard?'紧急':'普通'}　血量 ${num(e.health)} / 防御 ${num(e.armor)} / 法抗 ${e.resistance??'—'}</p>
+    <label class="pair">伤害类型<select id="kind">${opts(Object.keys(attackTypes),attacker.kind,k=>attackTypes[k])}</select></label>
+    <label class="pair">每段攻击（已含技能倍率）<input id="atk" type="number" min="1" max="1000000" value="${attacker.atk}"></label>
+    <label class="pair">攻击间隔（秒，未计攻速藏品）<input id="interval" type="number" min="0.01" step=".01" max="120" value="${attacker.interval}"></label>
+    <label class="pair">每次段数<input id="count" type="number" min="1" max="100" step="1" value="${attacker.count}"></label>
+    ${view.d>=14?`<label class="pair">敌人处于年代印痕中<input type="checkbox" id="brand" ${attacker.brand?'checked':''}></label>`:''}
+    <div class="note" id="result"></div><p class="tiny">首击从 0 秒计，连续命中同一静止目标，不含前摇、技能空窗、天赋、护盾、回复和转阶段。物法最低伤害按 5% 简化；速度藏品按基础攻速 100 估算。只比较这一组假设。</p>
+    ${b('close','完成','primary wide')}`);
+  const calc=()=>{
+    if(['atk','count','interval'].some(k=>!$(k).value||!$(k).validity.valid)){$('result').textContent='请输入范围内的有效数值';return}
+    attacker={kind:$('kind').value,atk:+$('atk').value,interval:+$('interval').value,count:+$('count').value,brand:!!$('brand')?.checked};
+    save('attacker',attacker);
+    const v=E.trial(e,view,attacker);
+    $('result').innerHTML=v?`<b class="accent">${v.cycles} 次攻击　约 ${v.sec.toFixed(2)} 秒</b><br>每段 ≈ ${num(v.hit)}　持续秒伤 ≈ ${num(Math.round(v.dps))}${view.m.speed?'　攻速 +'+view.m.speed:''}`:'该单位缺少可用于试算的数值。';
+  };
+  $('modalBody').oninput=ev=>{if(ev.target.id!=='unit')calc();};calc();
+}
+$('modal').addEventListener('close',()=>{$('modalBody').oninput=null;});
+let picked=new Set(),seenRoster=[];
+function roster(openFromScan=false){
+  picked=new Set(openFromScan?[...state.squad,...seenRoster]:state.squad);
+  dialog('按干员核对队伍能力',`<p class="tiny">仅收录 ${D.roster.length} 位。选中后逐项核对精英化、技能和条件。应用时只填「未确认」项，已标明的短板保留；撤下干员会清除对应自动标记，手动修改不受影响。此处不计算个人练度。</p>
+    <input id="qop" class="wide" type="search" placeholder="搜索干员或能力，如 对空" aria-label="搜索干员">
+    <div class="scrollList" id="opList" style="max-height:38vh"></div>
+    <div id="opSummary"></div>${b('applyRoster','确认并补齐未知能力','primary wide')}`,'qop');
+  rosterList();
+}
+function rosterList(){
+  const q=E.normalize($('qop').value);
+  const arr=D.roster.filter(x=>!q||E.normalize(x.name+' '+x.tags.join('')).includes(q));
+  arr.sort((a,b)=>Number(picked.has(b.name))-Number(picked.has(a.name)));
+  $('opList').innerHTML=arr.map(x=>`<div class="item"><div class="between">${b('operator',(picked.has(x.name)?'✓ ':'＋ ')+esc(x.name),picked.has(x.name)?'yes':'',x.name)}<span class="tiny">${esc(x.tags.join(' / '))}　${link(x.url,'技能')}</span></div><p>${esc(x.when)}</p></div>`).join('')||'<p>未收录。可在队伍能力中手动填写。</p>';
+  const tags=rosterTags();
+  $('opSummary').innerHTML=`<div class="tiny">选中 ${picked.size} 人　·　${esc(Array.from(picked).join('、'))}</div><div class="tags">${tags.map(t=>`<span class="tag ${state.roles[t]===-1?'no':'yes'}">${t}${state.roles[t]===-1?' · 保留缺项':''}</span>`).join('')}</div>`;
+}
+const rosterTags=()=>[...new Set(D.roster.filter(x=>picked.has(x.name)).flatMap(x=>x.tags))];
+function applyRoster(){
+  for(const t of (state.inferred||[]))if(state.roles[t]===1)delete state.roles[t];
+  state.inferred=rosterTags().filter(t=>!state.roles[t]);
+  for(const t of state.inferred)state.roles[t]=1;
+  if(state.squad.some(x=>!picked.has(x)))state.block=0;
+  state.squad=[...picked];closeModal();main();$('notice').hidden=true;
+}
+
+function team(a){
+  $('team').innerHTML=`<div class="between"><h2>本局配置</h2>${b('reset','新一局','bare')}</div>
+    <label class="pair">直面魂灵<select id="difficulty">${opts(range(19).reverse(),state.d,n=>'N'+n)}</select></label>
+    ${a.s.floor.includes('/')||a.s.floor==='?'?depthField(a.s,state.depth):''}
+    <label class="pair">起手干员费用<input id="cost" title="不含藏品额外费用，留空表示未知" type="number" min="0" max="99" value="${state.cost||''}" placeholder="未知"></label>
+    <label class="pair">单人空余阻挡<select id="block">${opts(range(5),state.block,i=>i===0?'未确认':i===4?'4 或更多':i)}</select></label>
+    <div class="line"></div><div class="between"><h3>队伍能力</h3>${b('clearRoles','清空','bare')}</div>
+    <div class="row" style="margin-top:9px">${b('roster',state.squad.length?'已选 '+state.squad.length+' 人 · 修改':'按干员选择 →','selected')}<span class="tiny">${esc(state.squad.slice(0,4).join('、'))}</span></div>
+    <div class="roles">${E.ROLES.map(t=>b('cycle','<span>'+(state.roles[t]===1?'✓':state.roles[t]===-1?'−':'?')+'</span>'+t,state.roles[t]===1?'yes':state.roles[t]===-1?'no':'',t)).join('')}</div>
+    <p class="tiny">点一下 <span class="tone0">✓ 有</span>，再点 <span class="danger">− 缺</span>，第三次还原。</p>`;
+}
+const relicInfo=x=>E.modLabel(x.m)||('仅记录 · '+(x.t.join(' / ')||'特殊效果'));
+const wikiRelic=x=>link('https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴#'+encodeURIComponent(x.name.replace(/-[αβγ]$/,'')),'图鉴');
+function relicView(a){
+  $('relics').innerHTML=`<div class="between"><h2>收藏品 <span class="tiny">${a.relics.length}</span></h2>${b('relics','＋ 添加','selected')}</div>
+    ${!a.relics.length?'<p class="tiny hint">试试「人偶之家」，查看起手费用变化。</p>':''}
+    ${a.relics.map(x=>`<div class="item"><div class="between"><b>${esc(x.name)}</b>${b('removeRelic','移除','bare',x.name)}</div><small>${esc(relicInfo(x))}　${wikiRelic(x)}</small></div>`).join('')}
+    ${a.relics.some(x=>x.m.speed)?`<label class="pair">源石锭<input type="number" id="ore" min="0" max="999" value="${state.ore}"></label>`:''}
+    <p class="tiny">${D.relics.length} 件可搜 · ${D.relics.filter(x=>Object.keys(x.m).length).length} 件含计算项</p>`;
+}
+function relicOptions(){
+  const q=E.normalize($('qrel').value);
+  const list=D.relics.filter(x=>!q||E.normalize(x.name+' '+x.t.join(' ')+relicInfo(x)).includes(q));
+  list.sort((a,b)=>(Number(state.relics.includes(b.name))-Number(state.relics.includes(a.name)))||Number(!!Object.keys(b.m).length)-Number(!!Object.keys(a.m).length));
+  $('relicPick').innerHTML=list.map(x=>b('toggleRelic',(state.relics.includes(x.name)?'✓　':'＋　')+esc(x.name)+'<small>'+esc(relicInfo(x))+'</small>',state.relics.includes(x.name)?'yes':'',x.name)).join('')||'<div class="empty">没有匹配的收藏品</div>';
+  $('doneRel').textContent='完成 · 已选 '+state.relics.length+' 件';
+}
+function relicPicker(){
+  dialog('添加收藏品',`<input type="search" class="wide" id="qrel" placeholder="输入名称或效果，如 部署、生命" aria-label="搜索收藏品"><p class="tiny">只计算标明数值的效果，同一件的强化版自动替换。其余仅记录。</p><div class="scrollList" id="relicPick"></div><button class="primary wide" data-action="close" id="doneRel"></button>`,'qrel');relicOptions();
+}
+function toggleRelic(name){
+  if(!RELIC.has(name))return;
+  const family=t=>t.replace(/-[αβγ]$/,'');
+  const rm=state.relics.includes(name);
+  state.relics=state.relics.filter(x=>family(x)!==family(name));if(!rm)state.relics.push(name);
+  main();
+}
+function recordPanel(a){
+  const h=a.history;
+  $('record').innerHTML=`<div class="between"><h2>本关记录</h2>${b('history','全部复盘 ↗','bare')}</div>
+    <div class="tiny">N${a.d} · ${a.hard?'紧急':'普通'} · ${a.depth?a.depth+' 层':'层数未知'}</div>
+    ${h.n?`<div class="histNum"><b>${h.win}</b> 过　<b class="fail">${h.n-h.win}</b> 败</div>
+      <div class="meter"><i style="width:${percent(h.win/h.n)}"></i></div>
+      <p class="tiny">${h.n>=10?'历史通过率 '+percent(h.win/h.n)+' · 95% 区间 '+h.ci.map(percent).join('–'):'当前 '+h.n+' 场，满 10 场才展示历史比例。'}</p>`:'<p class="tiny hint">暂无同条件样本，暂不显示历史通过率。</p>'}
+    <div class="grid2">${b('outcome','✓ 通过','yes','pass')}${b('outcome','× 失利','no','fail')}</div>`;
+}
+function outcome(win){
+  const a=view;
+  dialog(win?'记一次通过':'记一次失利',`<p>${esc(a.s.name)}　N${a.d}　${a.hard?'紧急':'普通'}</p>
+    ${win?'':`<label class="pair">主要原因<select id="reason">${opts(REASONS,'其他')}</select></label>`}
+    <label style="display:block" for="note">下次要记得什么？</label>
+    <textarea id="note" rows="3" maxlength="220" placeholder="可选，例如左路留一格，第二波再开技能"></textarea>
+    <p class="tiny">会一并保存当前能力、藏品、起手费用和难度，仅留在本机。</p>${b('submitRun','保存战绩','primary wide',win?'pass':'fail')}`);
+  noteKey=JSON.stringify(state);
+}
+function saveRun(win){
+  if(noteKey!==JSON.stringify(state)||!$('note'))return;
+  const rec={...state,roles:{...state.roles},relics:[...state.relics],depth:view.depth,when:Date.now(),win,note:$('note').value.trim(),reason:win?'':$('reason').value};
+  delete rec.other;delete rec.otherHard;delete rec.otherDepth;
+  records.unshift(rec);save('log',records);closeModal();main();toast('已保存 · 可在复盘页删除或重看');
+}
+function main(){
+  const s=STAGE.get(state.name);
+  view=E.advise(s,CARD.get(s.name),state,D,records);
+  list();hero(view);compare(view);tactics(view);wave(view);intel(view);team(view);relicView(view);recordPanel(view);
+  $('nlog').textContent=records.length||'';save('state',state);
+}
+function historyRow(x,i){
+  const info=[...(x.squad||[]),...E.ROLES.filter(t=>x.roles[t]===1),...x.relics];
+  return `<div class="item"><div class="between"><div><span class="${x.win?'tone0':'danger'}">${x.win?'通过':'失利'}</span>　<b>${esc(x.name)}</b>　<span class="tiny">N${x.d} · ${x.hard?'紧急':'普通'}　${new Date(x.when).toLocaleString('zh-CN',{hour12:false})}</span></div>
+    <span>${b('replay','载入配置','bare',i)}　${b('delete','删除','bare',i)}</span></div>
+    <p>${esc([x.reason,x.note].filter(Boolean).join(' · '))}</p><div class="tiny">${esc(info.join(' / '))}</div></div>`;
+}
+function logView(){
+  const h=E.history(records);
+  const groups={};
+  for(const x of records)if(!x.win)groups[x.name]=(groups[x.name]||0)+1;
+  const ranked=Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  $('nlog').textContent=h.n||'';
+  $('log').innerHTML=`<div class="between"><h1>我的复盘</h1><div class="row">${b('import','导入 JSON')}${b('export','导出备份')}${b('csv','导出 CSV')}</div></div>
+    <div class="grid3">${['记录数','通过','失利'].map((l,i)=>`<div><span class="tiny">${l}</span><b>${[h.n,h.win,h.n-h.win][i]}</b></div>`).join('')}</div>
+    ${ranked.length?`<section><h2>优先复习</h2><p class="tiny">按失利次数排列，重复挑战多的关卡也可能排在前面。</p><div class="tags">${ranked.map(([name,n])=>b('stage',esc(name)+' · '+n,'',name)).join('')}</div><div class="line"></div><p>${h.failures.map(([r,n])=>esc(r)+' '+n).join('　/　')}</p></section>`:''}
+    <section><h2>对局记录</h2><p class="tiny">本机数据 · 每条代表一场战斗，网页版与桌面版需手动导入备份互通。</p>${h.n?'<label class="pair">筛选关卡<select id="historyFilter">'+opts(['全部',...new Set(records.map(r=>r.name))],'全部')+'</select></label><div id="entries"></div>':'<div class="note">打完在作战台点「通过」或「失利」，这里会保留当时的配置与笔记。</div>'}</section>`;
+  if(h.n)entries();
+}
+function entries(){const f=$('historyFilter').value;$('entries').innerHTML=records.map((x,i)=>f==='全部'||x.name===f?historyRow(x,i):'').join('');}
+function fileSave(csv){
+  const cell=x=>{let v=String(x);if(/^[\s]*[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const lines=[['时间','关卡','难度','层数','紧急','结果','原因','笔记','起手费用','能力状态','藏品','锭数','干员','单人空余阻挡'],...records.map(x=>[new Date(x.when).toISOString(),x.name,x.d,x.depth,x.hard,x.win?'通过':'失利',x.reason,x.note,x.cost,JSON.stringify(x.roles),x.relics.join(' / '),x.ore,(x.squad||[]).join(' / '),x.block||0])];
+  const body=csv?'\uFEFF'+lines.map(r=>r.map(cell).join(',')).join('\r\n'):JSON.stringify({rogueLens:1,records},null,2);
+  const url=URL.createObjectURL(new Blob([body],{type:csv?'text/csv;charset=utf-8':'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='RogueLens-'+new Date().toISOString().slice(0,10)+(csv?'.csv':'.json');a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function sanitize(x){
+  if(!x||!STAGE.has(x.name)||typeof x.win!=='boolean'||typeof x.hard!=='boolean'||!Number.isSafeInteger(x.when)||x.when<0||x.when>8640000000000000||!Number.isInteger(x.d)||x.d<0||x.d>18||!Array.isArray(x.relics)||!x.relics.every(n=>RELIC.has(n)))throw Error('invalid');
+  const s=STAGE.get(x.name);
+  return {name:x.name,squad:Array.isArray(x.squad)?D.roster.filter(y=>x.squad.includes(y.name)).map(y=>y.name):[],inferred:Array.isArray(x.inferred)?E.ROLES.filter(y=>x.inferred.includes(y)):[],when:x.when,win:x.win,hard:!!(s.hasEmergency&&x.hard),d:x.d,depth:Math.trunc(E.clamp(x.depth,0,7)),relics:[...new Set(x.relics)],block:Math.trunc(E.clamp(x.block,0,4)),cost:Math.trunc(E.clamp(x.cost,0,99)),ore:Math.trunc(E.clamp(x.ore,0,999)),note:String(x.note||'').slice(0,220),reason:x.win?'':REASONS.includes(x.reason)?x.reason:'其他',roles:Object.fromEntries(E.ROLES.map(t=>[t,[-1,0,1].includes(x.roles?.[t])?x.roles[t]:0]))};
+}
+$('importer').onchange=async ev=>{
+  const file=ev.target.files[0];ev.target.value='';if(!file)return;
+  try{
+    if(file.size>4000000)throw Error('size');
+    const content=JSON.parse(await file.text());
+    if(content.rogueLens!==1||!Array.isArray(content.records)||content.records.length>6000)throw Error('schema');
+    const id=x=>[x.when,x.name,x.hard,x.win,x.d,x.depth].join(':');
+    const map=new Map(records.map(x=>[id(x),x]));
+    for(const x of content.records.map(sanitize))if(!map.has(id(x)))map.set(id(x),x);
+    const merged=[...map.values()].sort((a,b)=>b.when-a.when);
+    if(save('log',merged)){const count=merged.length-records.length;records=merged;logView();toast('新增 '+count+' 条，重复项已跳过');}
+  }catch{toast('备份无效或超过 4 MB / 6000 条，请选择本工具导出的 JSON');}
+};
+
+function about(){
+  $('about').innerHTML=`<h1>岔路　<span class="muted">RogueLens</span></h1>
+  <p>专注《明日方舟》集成战略「萨卡兹的无终奇语」。个人开发，和游戏官方无关联。${link(repo,'GitHub')}</p>
+  <section><h2>第一次使用</h2>
+  <p>1. 选关、选难度，确认是否为紧急作战。网页端用手动检索，Windows 版支持读取选定窗口、粘贴和导入截图。窗口最小化或显卡只输出黑画面时，可在系统截图后按 Ctrl+V。</p>
+  <p>2. 点队伍能力标签，标明本局有或缺的手段。快活指快速复活或能临时处理漏怪的机动位。填起手费用时，使用不含收藏品额外费用的面板值。加入收藏品后，点击「对比另一关」。</p>
+  <p>3. 查敌人面板、点击敌人名试算输出。打完点「通过」或「失利」，下次能看到相同关名、难度、层数和模式下的战绩。按 / 搜索，按 Esc 退出弹层。</p>
+  <p>Windows 版只查已选窗口。连续模式约每 3.4 秒采样，未匹配时会保留上一关并提示，暂停后不再读屏。读屏默认只给候选关名，点击确认。连接窗口后可点「手动确认」切到自动切关，仅对唯一匹配生效。紧急状态请自行确认，识别到的收藏品需要逐件点选。切勿根据识别内容盲目进关。</p></section>
+  <section><h2>判断边界</h2>
+  <p>现有 ${D.stages.length} 关，${D.cards.length} 张按关卡编写的提示卡，${Object.keys(D.waves).length} 关有普通版开局节奏。能力清单来自关卡机制和候选敌人；「覆盖」只代表已勾选，不代表通关。敌方名单可能混有变体、随机或友方单位。请结合下方原始资料核实。</p>
+  <p>仅计入收藏品面板明示的数值。加成按独立倍率相乘简化，部署位和开局费按加算处理。未计入分队、动态减益、天灾、关卡内特殊技、实际部署费用上限与多效果冲突。状态或分支切换后请复核。</p>
+  <p>N5–18 的每层增幅依次为 1、2、3、5、6、7、8、10、13、16、20、21、22、22%。从第 1 层计，诡谲断章不增加层数。N4 起精英和领袖生命增 20%，N7 起攻击增 10%，N10 起物法减伤 10% 且我方少一个部署位。N14 起印痕内物法减伤 50% 仅在试算中按选项启用。</p>
+  <p>同条件战斗满 10 次才显示个人历史比例及 Wilson 95% 区间。记录由你手动选择，不控制队伍、操作、藏品和重复样本的差异。没有训练出覆盖全部玩家的胜率模型。</p></section>
+  <section><h2>本地数据与来源</h2>
+  <p>配置和记录保存在当前浏览器或应用的本地存储里，清缓存会丢失。用 JSON 迁移，CSV 用于分析。程序不接管游戏，不读取内存，截图只在本机内存中识别。外部链接按点击在浏览器打开。</p>
+  <p>${link('https://prts.wiki/w/萨卡兹的无终奇语','PRTS Wiki')}　${link('https://tomimi.dev/zh/sarkaz','Tomimi')}　${link('https://github.com/Kengxxiao/ArknightsGameData','游戏数据表')}　${link('https://github.com/SusieGlitter/arknights-timeline','Arknights Timeline')}　${link(repo+'/blob/main/DATA.md','计算细节')}</p></section>`;
+}
+let autoSwitch=false;
+let native={target:'',pin:false,live:false,hint:''};
+function chromeBar(){
+  if(!bridge){
+    $('platform').innerHTML=`<span class="tiny hideSmall">网页端 · 本地保存</span>${link(repo+'/releases/latest','桌面版')}<a class="repo" target="_blank" rel="noopener noreferrer" href="${repo}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-label="GitHub 源码"><path d="M7 6v10c0 4 10 1 10-6V7"/><circle cx="7" cy="4" r="2.5"/><circle cx="17" cy="4" r="2.5"/><circle cx="7" cy="20" r="2.5"/></svg>GitHub</a>`;
+    return;
+  }
+  $('platform').innerHTML=b('native',native.pin?'取消置顶':'置顶',native.pin?'selected':'','pin')+b('native',innerWidth<=630?'展开':'窄窗','','compact');
+  $('capture').hidden=false;
+  $('capture').innerHTML=b('native',native.target?'换窗口':'选择窗口','selected','choose')+
+    (native.target?`<span class="target">${esc(native.target)}</span>`+b('native','读取一次','','once')+b('native',native.live?'暂停连续':'连续识别',native.live?'yes':'','live')+b('native','断开','bare','off')+b('autoSwitch',autoSwitch?'自动切关 ✓':'手动确认',autoSwitch?'yes':''):'')+
+    b('native','粘贴截图','','paste')+b('native','导入图片','','load')+`<span class="tiny" id="scanHint" role="status">${esc(native.hint)}</span>`;
+}
+function scan(data){
+  const hit=E.detect(data.text,D);
+  const name=hit.stages[0],locked=screen!=='play'||$('modal').open||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+  const unique=hit.stages.length===1;
+  const switchable=unique&&!locked&&autoSwitch&&!(hit.hard&&hit.normal);
+  if(switchable){
+    const old=name===state.name;
+    const urgent=STAGE.get(name).hasEmergency&&(hit.hard||(!hit.normal&&old&&state.hard));
+    if(!old||urgent!==state.hard)setStage(name,urgent);
+  }
+  if(savedNotice&&(!name||!savedNotice.includes(name)))savedNotice='';
+  const time=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  native.hint=time+' · '+(switchable?'匹配「'+name+'」· 请核对模式':hit.stages.length?'请手动选关':'未匹配关名，保留上次显示');
+  $('scanHint').textContent=native.hint;
+  seenRoster=hit.operators;
+  currentScan=hit.relics.filter(x=>!state.relics.includes(x));
+  const choices=switchable?[]:hit.stages;
+  let txt=(choices.length?'可能是 '+choices.map(n=>b(hit.hard&&!hit.normal?'scanHard':'scanStage',esc(n)+(hit.hard&&STAGE.get(n).hasEmergency&&!hit.normal?' · 紧急':''),'selected',n)).join(''):'')+
+   (currentScan.length?'　发现收藏品 '+currentScan.slice(0,15).map(n=>b('scanRelic','＋ '+esc(n),'',n)).join(''):'');
+  if(seenRoster.length)txt+='　'+b('checkRoster','核对 '+seenRoster.length+' 位干员');
+  if(hit.hard&&unique&&STAGE.get(name).hasEmergency)txt+='　检测到紧急作战，请核对。';
+  if(savedNotice===txt)return;
+  $('notice').hidden=!txt;
+  $('notice').dataset.hit=txt;
+  $('notice').innerHTML=txt+b('dismiss','关闭','bare');
+}
+if(bridge){
+  bridge.addEventListener('message',ev=>{
+    const data=ev.data;
+    if(data.type==='state'){native={...native,...data};chromeBar();}
+    if(data.type==='ocr')scan(data);
+  });
+  window.addEventListener('resize',chromeBar);
+  bridge.postMessage('hello');
+}
+$('query').oninput=()=>{if($('query').value)floor='全';list();$('list').scrollTop=0};
+window.addEventListener('keydown',ev=>{
+  if(['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName)||$('modal').open)return;
+  if(ev.key==='/'&&screen==='play'){ev.preventDefault();if(innerWidth<=960)stagePicker(false);else $('query').focus();}
+  if(bridge&&ev.ctrlKey&&ev.key.toLowerCase()==='v'){ev.preventDefault();bridge.postMessage('paste');}
+});
+document.addEventListener('input',ev=>{
+  if(['cost','ore'].includes(ev.target.id)){
+    const k=ev.target.id;
+    state[k]=Math.round(E.clamp(ev.target.value,0,k==='cost'?99:999));
+    view=E.advise(STAGE.get(state.name),CARD.get(state.name),state,D,records);
+    if(k==='cost'){hero(view);tactics(view);compare(view);}
+    save('state',state);
+  }
+  if(ev.target.id==='qop')rosterList();
+  if(ev.target.id==='qrel')relicOptions();
+  if(ev.target.id==='qstage')$('stagePick').innerHTML=stageList(ev.target.value,'全',otherPicker);
+});
+document.addEventListener('change',ev=>{
+  const {id,value}=ev.target;
+  if(id==='historyFilter'){entries();return}
+  if(id==='unit'){simulate(+value);return}
+  if(['cost','ore'].includes(id)){ev.target.value=state[id]||'';return;}
+  if(id==='block'){
+    state.block=Math.round(E.clamp(value,0,4));
+    if(state.block){state.roles.阻挡=1;state.inferred=state.inferred.filter(t=>t!=='阻挡');}
+    main();return;
+  }
+  if(!['difficulty','depth'].includes(id))return;
+  const max={difficulty:18,cost:99,depth:7,ore:999}[id];
+  state[id==='difficulty'?'d':id]=Math.round(E.clamp(value,0,max));main();
+});
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('button');if(!t)return;
+  if(t.dataset.screen){changeScreen(t.dataset.screen);return;}
+  const v=t.dataset.v, action=t.dataset.action;
+  switch(action){
+    case 'stage':setStage(v);$('notice').hidden=true;return;
+    case 'autoSwitch':autoSwitch=!autoSwitch;chromeBar();return;
+    case 'scanStage':case 'scanHard':{
+      setStage(v,action==='scanHard');savedNotice=$('notice').dataset.hit;
+      const remaining=[...$('notice').querySelectorAll('[data-action="scanRelic"],[data-action="checkRoster"]')];
+      $('notice').replaceChildren(...remaining);
+      if(remaining.length)$('notice').insertAdjacentHTML('beforeend',b('dismiss','关闭','bare'));
+      $('notice').hidden=!remaining.length;return;
+    }
+    case 'scanRelic':if(!state.relics.includes(v))toggleRelic(v);t.remove();return;
+    case 'dismiss':savedNotice=$('notice').dataset.hit;$('notice').hidden=true;return;
+    case 'floor':floor=v;list();$('list').scrollTop=0;return;
+    case 'find':stagePicker(false);return;
+    case 'team':$('settings').scrollIntoView({block:'start'});return;
+    case 'share':shareRoute();return;
+    case 'copyRoute':{
+      $('shareUrl').select();
+      const tip=$('shareHint');
+      try{if(document.execCommand('copy')){tip.textContent='已复制，发送前可以先在浏览器打开检查。';return;}}catch{}
+      tip.textContent='链接已选中，请按 Ctrl+C 或长按复制。';return;
+    }
+    case 'compare':stagePicker(true);return;
+    case 'chooseOther':state.other=v;state.otherHard=false;state.otherDepth=0;closeModal();break;
+    case 'clearOther':state.other='';break;
+    case 'swap':{
+      const {name,hard,other,otherHard}=state;state.name=other;state.hard=otherHard;state.other=name;state.otherHard=hard;[state.depth,state.otherDepth]=[state.otherDepth||0,state.depth];floor='全';$('query').value='';break;
+    }
+    case 'mode':state.hard=v==='hard';break;
+    case 'otherMode':state.otherHard=v==='hard';break;
+    case 'roster':roster();return;
+    case 'checkRoster':roster(true);return;
+    case 'operator':if(picked.has(v))picked.delete(v);else picked.add(v);rosterList();return;
+    case 'applyRoster':applyRoster();return;
+    case 'checkBlock':$('block').scrollIntoView({block:'center'});$('block').focus();toast('请选择一名干员接敌时空余的阻挡数');return;
+    case 'cycle':if(v==='阻挡')state.block=0;state.inferred=state.inferred.filter(x=>x!==v);state.roles[v]=state.roles[v]===1?-1:state.roles[v]===-1?0:1;break;
+    case 'clearRoles':state.block=0;state.roles={};state.squad=[];state.inferred=[];break;
+    case 'reset':dialog('开始新一局？','<p>清空本局队伍、收藏品和对比项。保留已选难度、关卡及全部战绩。</p>'+b('confirmReset','开始新一局','primary wide'));return;
+    case 'confirmReset':state={...baseState(),d:state.d,name:state.name};closeModal();break;
+    case 'relics':relicPicker();return;
+    case 'toggleRelic':toggleRelic(v);relicOptions();return;
+    case 'removeRelic':toggleRelic(v);return;
+    case 'outcome':outcome(v==='pass');return;
+    case 'submitRun':saveRun(v==='pass');return;
+    case 'sandbox':sandbox();return;
+    case 'sim':simulate(+v);return;
+    case 'simNext':simulate((+v+1)%view.enemies.length);return;
+    case 'simPrev':simulate((+v+view.enemies.length-1)%view.enemies.length);return;
+    case 'history':changeScreen('log');return;
+    case 'close':closeModal();return;
+    case 'native':if(bridge){if(['off','choose','load','paste'].includes(v)){savedNotice='';$('notice').hidden=true;}if(['off','choose'].includes(v))autoSwitch=false;bridge.postMessage(v);}return;
+    case 'delete':dialog('删除这条本地记录？','<p>'+esc(records[+v].name)+'　'+esc(new Date(records[+v].when).toLocaleString())+'</p>'+b('confirmDelete','删除这条记录','primary wide',v));return;
+    case 'confirmDelete':records.splice(+v,1);save('log',records);closeModal();logView();return;
+    case 'replay':{
+      const r=records[+v];
+      state={...baseState(),name:r.name,d:r.d,depth:r.depth,hard:r.hard,roles:{...r.roles},relics:[...r.relics],squad:[...(r.squad||[])],inferred:[...(r.inferred||[])],cost:r.cost,block:r.block||0,ore:r.ore};
+      floor='全';$('query').value='';changeScreen('play');toast('已载入这场战斗的配置');return;
+    }
+    case 'csv':fileSave(true);return;
+    case 'export':fileSave(false);return;
+    case 'import':$('importer').click();return;
+    default:return;
+  }
+  main();
+});
+chromeBar();main();readRoute();window.addEventListener('hashchange',readRoute);document.body.dataset.ready='yes';

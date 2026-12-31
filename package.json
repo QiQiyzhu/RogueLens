@@ -1,0 +1,12 @@
+{
+  "name": "roguelens",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/engine.test.js tests/opening.test.js",
+    "test:ui": "node --test tests/ui.test.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
+  }
+}

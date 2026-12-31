@@ -1,0 +1,25 @@
+{
+  "snapshot": "2026-12-31",
+  "gameData": [
+    "Change:130719 on 2026/12/08",
+    "VersionControl:80.4.0"
+  ],
+  "sources": {
+    "theme": "https://prts.wiki/w/萨卡兹的无终奇语",
+    "index": "https://tomimi.dev/zh/sarkaz",
+    "counts": "https://prts.wiki/w/萨卡兹的无终奇语/关卡敌人数量速查",
+    "thorns": "https://prts.wiki/w/萨卡兹的无终奇语/年代之刺速查",
+    "ids": "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/roguelike_topic_table.json",
+    "enemyFlags": "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/excel/enemy_handbook_table.json",
+    "enemyMotion": "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/levels/enemydata/enemy_database.json",
+    "stageDetails": "各条记录的 prts、tomimi、karmaPrts 网址"
+  },
+  "scope": [
+    "74 个页面按关卡名合并相同名称的变体，含无字隐藏关「」。带阿纳萨羯磨的 4 个同名分支不单独计数，数值以未持有该收藏品的常规关为准。",
+    "楼层按 tomimi 目录，? 表示特殊节点或不固定。基础敌人数量优先取 PRTS 速查表，未列入速查表的取该关待处理目标数。实际有随机选项、额外单位和不同变体。",
+    "普通属性未叠加难度、年代、收藏品。紧急百分数为相对基础的倍率，100 即不变，其他机制可继续改变数值。紧急数量缺信息时留空，玩具的报复紧急资料按 tomimi。",
+    "敌方名单为 PRTS 各关卡数量非零的情报候选，可能含分支、随机、友方、特定版本或事件单位。数量不可求和。狭路相逢为候选池。variant=shared 表示未按版本区分。",
+    "flying 按同名敌人基础行动方式，airPhase 补充部分阶段性空中状态。unblockable 和 minBlock 仅标出手册明示的持续不可阻挡和特殊最低阻挡要求，缺失表示未知。敌人可能另有临时切换机制。",
+    "thorns 为常态年代之刺数量，disasterThorns 为天灾年代数量。并非实战胜率或出怪模拟。"
+  ]
+}

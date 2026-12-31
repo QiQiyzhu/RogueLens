@@ -1,0 +1,343 @@
+// node --test tests/ui.test.cjs  (requires playwright-core and Microsoft Edge)
+'use strict';
+const { before, after, test } = require('node:test');
+const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright-core');
+
+const url = pathToFileURL(resolve(__dirname, '../docs/index.html')).href;
+let browser;
+before(async () => {
+  browser = await chromium.launch({ channel: 'msedge', headless: true });
+});
+after(async () => browser?.close());
+
+function scenario(name, check) {
+  test(name, async () => {
+    const context = await browser.newContext({
+      offline: true, serviceWorkers: 'block', locale: 'zh-CN',
+      viewport: { width: 1366, height: 900 }, acceptDownloads: true
+    });
+    const errors = [];
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(4000);
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('request', r => {
+        if (/^https?:/.test(r.url())) errors.push('Unexpected network request ' + r.url());
+      });
+      await page.goto(url);
+      await page.locator('body[data-ready="yes"]').waitFor();
+      const $ = css => page.locator(css);
+      const action = (key, value, parent = '') =>
+        $(parent + ' [data-action="' + key + '"]' + (value == null ? '' : '[data-v="' + value + '"]'));
+      const click = (...args) => action(...args).click();
+      const text = selector => $(selector).innerText();
+      const metrics = () => $('#brief .metrics b').allTextContents();
+      const change = async (id, value) => {
+        await $(id).fill(value);
+        await $(id).press('Tab');
+      };
+      await check({page, $, action, click, text, metrics, change});
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+scenario('终结系列可同时持有且叠加起手费用',async ({click,$,text,change})=>{
+  await change('#cost','8');await click('relics');await $('#qrel').fill('终结');
+  await click('toggleRelic','终结的骨架');await click('toggleRelic','终结的躯体');
+  await $('#doneRel').click();
+  assert.equal(await $('#relics .item').count(),2);
+  assert.match(await text('#tactics'),/还差 2 费/);
+});
+scenario('预设只填未知标签，撤下干员会清除推断并保留用户手动指定的缺口',async ({$,action,click,text,page})=>{
+  for(let i=0;i<2;i++)await click('cycle','对空','#team');
+  await click('roster');await $('#qop').fill('玛恩纳');
+  assert.equal(await $('#opList .item').count(),1);
+  await click('operator','玛恩纳');assert.match(await text('#opSummary'),/保留缺项/);
+  await click('applyRoster');
+  const role=t=>action('cycle',t,'#team').getAttribute('class');
+  assert.match(await role('对空'),/no/);assert.match(await role('爆发'),/yes/);
+  await page.reload();await click('roster');await click('operator','玛恩纳');await click('applyRoster');
+  assert.match(await role('对空'),/no/);assert.equal(await role('爆发'),'');
+  await click('clearRoles');assert.equal(await role('对空'),'');
+});
+scenario('开局滑块能处理就绪过晚、无技能增量和有效完整窗口',async({$,click,text})=>{
+  await click('sandbox');assert.equal(await $('#pResult .spark i').count(),36);
+  await $('#pready').fill('60');await $('#pduration').fill('40');
+  assert.match(await text('#pResult'),/放不下/);
+  await $('#pready').fill('0');await $('#pextra').fill('0');
+  assert.match(await text('#pResult'),/无需提前/);
+  await $('#prate').fill('0');await $('#pextra').fill('3');
+  assert.match(await text('#pResult'),/建议试算/);
+});
+scenario('选关分享只传公开关卡信息，能还原两条路线',async ({$,page,click,text})=>{
+  await $('#difficulty').selectOption('16');await click('mode','hard','#brief');
+  await click('cycle','对空','#team');
+  await click('compare');await click('chooseOther','公害');
+  await click('share');const link=new URL(await $('#shareUrl').inputValue());
+  assert.deepEqual([...new URLSearchParams(link.hash.slice(1)).keys()],['stage','n','hard','vs']);
+  await $('#modal [aria-label="关闭"]').click();
+  await click('clearOther');await click('mode','normal','#brief');
+  await page.goto(url+link.hash);await $('#comparison').waitFor();
+  assert.match(await text('#comparison'),/公害/);
+  assert.equal(await $('#brief.hard').count(),1);
+  assert.equal(await $('#difficulty').inputValue(),'16');
+});
+scenario('搜索关名与敌人、楼层筛选、普通和紧急的敌人及时间表', async ({page, $, click, text, metrics}) => {
+  await page.keyboard.press('/');
+  assert.equal(await $('#query:focus').count(), 1);
+  await $('#query').fill('没有这样的关卡');
+  assert.ok(await $('#list .empty').isVisible());
+  await $('#query').fill('萨卡兹狙击手');
+  await click('stage', '坏邻居', '#list');
+  assert.deepEqual((await metrics()).slice(0, 3), ['10', '5', '21']);
+  assert.equal(await $('#timing .bar').count(), 18);
+  await click('mode', 'hard', '#brief');
+  assert.equal((await metrics())[2], '20');
+  assert.match(await text('#intel'), /残党萨克斯手/);
+  assert.match(await text('#tactics'), /紧急变化/);
+  assert.ok(await $('#timing').isHidden());
+  await click('mode', 'normal', '#brief');
+  assert.ok(await $('#timing').isVisible());
+  await $('#query').fill('');
+  await click('floor', '首领');
+  assert.equal(await $('#list [data-v="坏邻居"]').count(), 0);
+  await click('stage', '守望的河水', '#list');
+  assert.equal(await $('#brief [data-action="mode"]').count(), 0);
+  await $('#query').fill('不容 拒绝');
+  await click('stage', '不容拒绝', '#list');
+  const before = (await metrics())[3];
+  await $('#depth').selectOption('7');
+  assert.notEqual((await metrics())[3], before);
+});
+
+scenario('仅含标点的特殊关名也可精确查找', async ({$, click, text}) => {
+  await $('#query').fill('「」');
+  assert.equal(await $('#list .stage').count(), 1);
+  await click('stage', '「」', '#list');
+  assert.equal(await text('#stageName'), '「」');
+});
+
+scenario('修改费用后，无须先移出焦点即可单击阵容标签', async ({$, click, action}) => {
+  await $('#cost').fill('19');
+  await click('cycle', '阻挡', '#team');
+  assert.match(await action('cycle', '阻挡', '#team').innerText(), /✓/);
+  assert.equal(await $('#cost').inputValue(), '19');
+});
+
+scenario('切换难度、阵容三态、起手费用与配置持久化', async ({page, $, click, action, metrics, text, change}) => {
+  await $('#difficulty').selectOption('9');
+  assert.equal((await metrics())[1], '6');
+  for (const symbol of ['✓', '−', '?']) {
+    await click('cycle', '阻挡', '#team');
+    assert.ok((await action('cycle', '阻挡', '#tactics').innerText()).startsWith(symbol));
+  }
+  await change('#cost', '19');
+  await click('cycle', '回费', '#tactics');
+  await click('cycle', '回费', '#team');
+  assert.match(await text('#tactics'), /起手费用有缺口/);
+  await page.reload();
+  assert.equal(await $('#difficulty').inputValue(), '9');
+  assert.equal(await $('#cost').inputValue(), '19');
+  assert.match(await text('#tactics'), /优先考虑绕行/);
+  await click('clearRoles');
+  assert.equal(await $('#team .roles .no').count(), 0);
+});
+
+scenario('收藏品增删、强化版互斥、源石锭加成', async ({$, click, metrics, text, change}) => {
+  await click('relics');
+  await $('#qrel').fill('人偶之家');
+  await click('toggleRelic', '人偶之家');
+  await $('#qrel').fill('精选兽肉罐头');
+  await click('toggleRelic', '精选兽肉罐头-α');
+  await click('toggleRelic', '精选兽肉罐头-β');
+  await $('#qrel').fill('金酒之杯');
+  await click('toggleRelic', '金酒之杯');
+  assert.match(await text('#doneRel'), /已选 3 件/);
+  await $('#doneRel').click();
+  assert.equal((await metrics())[0], '20');
+  assert.doesNotMatch(await text('#relics'), /罐头-α/);
+  await click('removeRelic', '人偶之家');
+  assert.equal((await metrics())[0], '10');
+  await change('#ore', '14');
+  await $('#intel .bare').click();
+  assert.match(await text('#result'), /攻速 \+14/);
+  await $('#modal [aria-label="关闭"]').click();
+  await $('#ore').fill('15');
+  await click('removeRelic', '金酒之杯');
+  assert.equal(await $('#ore').count(), 0);
+});
+
+scenario('分别选择两关的模式、交换路线与收起', async ({$, click, text}) => {
+  await $('#query').fill('坏邻居');
+  await click('stage', '坏邻居', '#list');
+  await click('compare');
+  assert.equal(await $('#stagePick [data-v="坏邻居"]').count(), 0);
+  await $('#qstage').fill('公害');
+  await click('chooseOther', '公害');
+  await click('otherMode', 'hard');
+  assert.ok(await $('#timing').isVisible());
+  await click('swap');
+  assert.equal(await text('#stageName'), '公害');
+  assert.ok(await $('#brief.hard').isVisible());
+  assert.ok(await $('#timing').isHidden());
+  assert.deepEqual(await $('#comparison .item > b').allTextContents(), ['公害', '坏邻居']);
+  await click('clearOther');
+  assert.ok(await $('#comparison').isHidden());
+  assert.equal(await $('#list .stage.on').getAttribute('data-v', {timeout: 500}), '公害');
+});
+
+scenario('交换再返回保留自选层数和倍率', async ({$, click, metrics, text}) => {
+  await $('#query').fill('时光凯旋');
+  await click('stage', '时光凯旋', '#list');
+  await $('#depth').selectOption('7');
+  const multiplier = (await metrics())[3];
+  await click('compare');
+  await click('chooseOther', '坏邻居');
+  await click('swap');
+  assert.equal(await text('#stageName'), '坏邻居');
+  await click('swap');
+  assert.equal(await $('#depth').inputValue(), '7');
+  assert.equal((await metrics())[3], multiplier);
+});
+
+scenario('单体试算按首击为零秒计算，校验输入并切换目标', async ({page, $, click, text}) => {
+  await $('#difficulty').selectOption('1');
+  await $('#intel').getByRole('button', {name: '猎狗', exact: true}).click();
+  assert.match(await text('#modalBody'), /血量 820/);
+  await $('#kind').selectOption('true');
+  await $('#atk').fill('100');
+  await $('#interval').fill('0.5');
+  await $('#count').fill('2');
+  assert.match(await text('#result'), /5 次攻击\s+约 2\.00 秒/);
+  await $('#atk').fill('1000');
+  assert.match(await text('#result'), /1 次攻击\s+约 0\.00 秒/);
+  await $('#count').fill('1.5');
+  assert.match(await text('#result'), /有效数值/);
+  await $('#count').fill('2');
+  const target = await $('#unit').inputValue();
+  await click('simNext');
+  assert.notEqual(await $('#unit').inputValue(), target);
+  await click('simPrev');
+  assert.equal(await $('#unit').inputValue(), target);
+  await page.keyboard.press('Escape');
+  assert.ok(await $('#modal').isHidden());
+});
+
+async function download(page, click, action, ext) {
+  const [file] = await Promise.all([page.waitForEvent('download'), click(action)]);
+  assert.ok(file.suggestedFilename().endsWith(ext));
+  const chunks = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+async function upload(page, click, buffer, expected) {
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), click('import')]);
+  await picker.setFiles({ name: 'fixture.json', mimeType: 'application/json', buffer });
+  await page.locator('#toast').filter({hasText: expected}).waitFor();
+}
+
+scenario('记录与复盘、筛选、删除、JSON 恢复和去重、CSV 字段转义', async ({page, $, click, text, change}) => {
+  const note = '第一波，等 "猎狗" <到位> 再开技能';
+  await click('mode', 'hard', '#brief');
+  await click('cycle', '阻挡', '#team');
+  await change('#cost', '17');
+  await click('relics');
+  await click('toggleRelic', '人偶之家');
+  await $('#doneRel').click();
+  await click('outcome', 'fail');
+  await $('#reason').selectOption('技能时机');
+  await $('#note').fill(note);
+  await click('submitRun');
+  assert.ok((await text('#tactics')).includes(note));
+  await click('stage', '公害', '#list');
+  await click('outcome', 'pass');
+  await click('submitRun');
+  await click('reset');
+  await click('confirmReset');
+  assert.equal(await $('#relics .item').count(), 0);
+  await page.reload();
+  await $('#query').fill('公害');
+  await click('history');
+  const totals = () => $('#log .grid3 b').allTextContents();
+  assert.deepEqual(await totals(), ['2', '1', '1']);
+  await $('#historyFilter').selectOption('坏邻居');
+  assert.equal(await $('#entries .item').count(), 1);
+  const data = await download(page, click, 'export', '.json');
+  assert.equal(JSON.parse(data).records.length, 2);
+  assert.equal(JSON.parse(data).records[1].note, note);
+  const csv = await download(page, click, 'csv', '.csv');
+  assert.ok(csv.toString().includes('第一波，等 ""猎狗"" <到位> 再开技能'));
+  await click('delete', null, '#entries');
+  await click('confirmDelete');
+  assert.deepEqual(await totals(), ['1', '1', '0']);
+  await upload(page, click, Buffer.from('{"rogueLens":1,"records":[{}]}'), '备份无效');
+  assert.deepEqual(await totals(), ['1', '1', '0']);
+  await upload(page, click, data, '新增 1 条');
+  await upload(page, click, data, '新增 0 条');
+  assert.deepEqual(await totals(), ['2', '1', '1']);
+  await $('#historyFilter').selectOption('坏邻居');
+  await click('replay', null, '#entries');
+  assert.equal(await text('#stageName'), '坏邻居');
+  assert.equal(await $('#cost').inputValue(), '17');
+  assert.equal(await $('#team .roles .yes').count(), 1);
+  assert.ok(await $('#brief.hard').isVisible());
+  assert.match(await text('#relics'), /人偶之家/);
+  assert.match(await text('#record'), /当前 1 场/);
+  assert.equal(await $('#list .stage.on').getAttribute('data-v', {timeout: 500}), '坏邻居');
+  await click('mode', 'normal', '#brief');
+  assert.match(await text('#record'), /暂无同条件样本/);
+});
+
+scenario('同条件满十场才展示个人历史比例，切换难度后隔离样本', async ({page, $, click, text}) => {
+  await click('history');
+  const records = Array.from({length: 10}, (_, i) => ({
+    name: '坏邻居', d: 15, hard: false, depth: 1, win: i < 7,
+    when: 1700000000000 + i, relics: [], roles: {}, cost: 0, ore: 0
+  }));
+  const backup = Buffer.from(JSON.stringify({rogueLens: 1, records}));
+  await upload(page, click, backup, '新增 10 条');
+  await $('[data-screen="play"]').click();
+  assert.match(await text('#record'), /历史通过率 70%.*95% 区间/);
+  await $('#difficulty').selectOption('14');
+  assert.match(await text('#record'), /暂无同条件样本/);
+  await click('history');
+  await click('delete', '0', '#entries');
+  await click('confirmDelete');
+  await $('[data-screen="play"]').click();
+  await $('#difficulty').selectOption('15');
+  assert.match(await text('#record'), /当前 9 场/);
+  assert.doesNotMatch(await text('#record'), /95% 区间/);
+});
+
+scenario('窄窗、平板、桌面布局与移动端查找', async ({page, $, click, text}) => {
+  const overflow = [];
+  for (const width of [1440, 1130, 961, 960, 768, 700, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(await $('.catalog').isVisible(), width > 960);
+    assert.equal(await $('.mobile [data-action="find"]').isVisible(), width <= 960);
+    assert.equal(await $('.mobile [data-action="team"]').isVisible(), width <= 700);
+    const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (excess > 1) overflow.push({ width, excess });
+  }
+  await click('find');
+  await $('#qstage').fill('安全检查');
+  await click('stage', '安全检查', '#stagePick');
+  assert.equal(await text('#stageName'), '安全检查');
+  await click('team');
+  await page.waitForFunction(() => {
+    const top = document.getElementById('team').getBoundingClientRect().top;
+    return top >= 0 && top < innerHeight;
+  });
+  await page.keyboard.press('/');
+  assert.ok(await $('#qstage').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(await $('#modal').isHidden());
+  assert.deepEqual(overflow, []);
+});

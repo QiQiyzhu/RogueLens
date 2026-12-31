@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-31",
+  "source": "https://github.com/SusieGlitter/arknights-timeline",
+  "publishedData": "https://raw.githubusercontent.com/SusieGlitter/arknights-timeline/main/spawn-data.js",
+  "viewer": "https://susieglitter.github.io/arknights-timeline/",
+  "version": "2.7.71 / 190",
+  "matched": 56,
+  "availableStages": 74,
+  "refresh": "python build_waves.py",
+  "usage": "仅含独立统计的基础出怪节奏，未附上游工程、原始时间线、地图或素材。仅发布分桶计数和筛选结果。原项目权利归其权利人。",
+  "notes": [
+    "参考社区时间表的默认分支，同名关卡优先取现有最高 r 编号的常规版本。按 30 个逻辑帧/秒，筛选普通 SPAWN 记录，排除随机组、隐藏组、附加分支、仅紧急版和可选敌人。",
+    "同名敌人统计超过 PRTS 可能数量上限时剔除该类。保留数少于 PRTS 基础总量下界 70%、高于上界、首条晚于 30 秒或狭路相逢的关卡不画图。选择阈值是展示层质量筛选，非游戏规则。",
+    "bins 为 18 个连续 5 秒桶，左闭右开覆盖 0 到 90 秒。firstSec 是首条保留事件秒数，firstCount 为从该事件开始一秒内的保留数。opening 为前 90 秒合计，total 为全时段保留数，均不等于实战总出敌。",
+    "partial 表示保留事件数少于表列基础总量下界或与列出的离散结果不符。uncertain 标记数量未对齐、基准有不同数量或 90 秒内涉及后续波次。未标记仍非实测值。",
+    "预置和额外单位、枝节事件、DLC 版本、前一波清场、敌人选择和紧急作战均可能改变结果。首条保留事件不保证为实际首敌。图表仅作普通版开场节奏参考。"
+  ],
+  "excluded": [
+    "炉工志愿队",
+    "丛林密布",
+    "大棋一盘",
+    "溃乱魔典",
+    "火力小队",
+    "现代战争法则",
+    "幽灵城",
+    "“外道”",
+    "或然面纱",
+    "不容拒绝",
+    "信号灯",
+    "鸭速公路",
+    "继承",
+    "叙事要约",
+    "以血还血",
+    "善恶同道",
+    "石心双子",
+    "轻舟共渡"
+  ]
+}

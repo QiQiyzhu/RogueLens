@@ -1,0 +1,13 @@
+dist/
+build/
+*.user
+*.pdb
+*.log
+node_modules/
+__pycache__/
+*.tmp
+captures/
+*.csv
+data/sarkaz_stages.json
+*.zip
+*.profile/

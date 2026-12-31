@@ -1,0 +1,205 @@
+using System;
+using System.IO;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Windows.Forms;
+using System.Collections.Generic;
+using System.Linq;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Reflection;
+[assembly: AssemblyTitle("RogueLens")]
+[assembly: AssemblyVersion("0.1.0.0")]
+
+sealed class Lens : Form {
+    const string Origin="https://roguelens.local";
+    readonly WebView2 view=new WebView2();
+    readonly JavaScriptSerializer js=new JavaScriptSerializer();
+    readonly Timer ticker=new Timer{Interval=3400};
+    readonly string test;
+    IntPtr target=IntPtr.Zero;
+    uint targetPid;
+    bool busy, live;
+    Task<string> timedOutCapture;
+    int generation;
+    Size oldSize;
+    string targetName;
+    delegate bool EnumProc(IntPtr handle,IntPtr arg);
+    [DllImport("user32.dll")]static extern bool EnumWindows(EnumProc cb,IntPtr arg);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder buffer,int size);
+    [STAThread] static int Main(string[] args){
+        Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+        if(args.Length==1 && args[0]=="--test-ocr"){
+            try{return Probe().GetAwaiter().GetResult()?0:2;}
+            catch(Exception e){Console.Error.WriteLine(e);return 3;}
+        }
+        using(var app=new Lens(args.Length==2 && args[0]=="--test-ui" ? Path.GetFullPath(args[1]) : null))
+            Application.Run(app);
+        return Environment.ExitCode;
+    }
+    static async Task<bool> Probe(){
+        using(var b=new Bitmap(1152,648)){
+            using(var g=Graphics.FromImage(b)) using(var f=new Font("Microsoft YaHei",30)){
+                g.Clear(Color.FromArgb(24,29,42));
+                g.DrawString("紧急作战   坏邻居",f,Brushes.White,660,188);
+                g.DrawString("人偶之家",f,Brushes.White,704,348);
+            }
+            var result=(await Reader.Read(b)).Replace(" ","");
+            return result.Contains("坏邻居") && result.Contains("紧急作战") && result.Contains("人偶之家");
+        }
+    }
+    Lens(string testPath){
+        test=testPath;
+        Text="RogueLens   /   岔路    ·    萨卡兹的无终奇语";
+        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor=Color.FromArgb(23,27,36);StartPosition=FormStartPosition.CenterScreen;
+        MinimumSize=new Size(400,540);
+        Size=new Size(Math.Min(1280,Screen.PrimaryScreen.WorkingArea.Width),Math.Min(902,Screen.PrimaryScreen.WorkingArea.Height));
+        view.Dock=DockStyle.Fill;view.DefaultBackgroundColor=BackColor;Controls.Add(view);
+        Shown+=Start; ticker.Tick+=async(o,e)=>{if(live)await Scan(false);};
+        FormClosing+=(o,e)=>{ticker.Stop();generation++;};
+    }
+    async void Start(object sender,EventArgs args){
+        try{
+            string profile=test==null?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RogueLens","WebView"):test+".profile";
+            var env=await CoreWebView2Environment.CreateAsync(null,profile);
+            await view.EnsureCoreWebView2Async(env);
+            var core=view.CoreWebView2;
+            core.Settings.AreHostObjectsAllowed=false;
+            core.Settings.AreDevToolsEnabled=false;core.Settings.IsStatusBarEnabled=false;
+            core.Settings.AreDefaultContextMenusEnabled=false;
+            core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
+            core.SetVirtualHostNameToFolderMapping("roguelens.local",Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"docs"),CoreWebView2HostResourceAccessKind.Deny);
+            core.NavigationStarting+=(o,e)=>{if(e.Uri!=Origin+"/index.html"){e.Cancel=true;}else Stop();};
+            core.NewWindowRequested+=(o,e)=>{
+                e.Handled=true;Uri u;
+                if(e.IsUserInitiated && Uri.TryCreate(e.Uri,UriKind.Absolute,out u) && u.Scheme=="https" &&
+                   new[]{"prts.wiki","tomimi.dev","github.com","www.bilibili.com"}.Contains(u.Host))
+                    Process.Start(new ProcessStartInfo(u.AbsoluteUri){UseShellExecute=true});
+            };
+            core.PermissionRequested+=(o,e)=>{e.State=CoreWebView2PermissionState.Deny;};
+            core.WebMessageReceived+=Message;
+            if(test!=null)core.NavigationCompleted+=TestUI;
+            core.Navigate(Origin+"/index.html");
+        }catch(Exception e){Fail("启动失败，请检查 Edge WebView2 运行时。\n"+e.Message);}
+    }
+    async void TestUI(object sender,CoreWebView2NavigationCompletedEventArgs e){
+        try{
+            await Task.Delay(800);
+            string check=await view.CoreWebView2.ExecuteScriptAsync("document.body.dataset.ready === 'yes' && document.getElementById('stageName').innerText.length>0");
+            if(check!="true")throw new Exception("UI not ready");
+            using(var stream=new FileStream(test,FileMode.CreateNew,FileAccess.Write))await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            Close();
+        }catch(Exception ex){Fail(ex.ToString());}
+    }
+    void Fail(string s){
+        Environment.ExitCode=1;
+        if(test==null)MessageBox.Show(this,s,"RogueLens");else Console.Error.WriteLine(s);
+        Close();
+    }
+    void Post(object value){
+        if(!IsDisposed&&view.CoreWebView2!=null)view.CoreWebView2.PostWebMessageAsJson(js.Serialize(value));
+    }
+    void State(string hint){
+        Post(new {type="state",target=targetName,live=live,pin=TopMost,hint=hint});
+    }
+    void Stop(){++generation;ticker.Stop();live=false;}
+    async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs args){
+        if(args.Source!=Origin+"/index.html")return;
+        try{
+            string m=args.TryGetWebMessageAsString();
+            switch(m){
+                case "hello":State(Reader.HasChinese()?"选择游戏窗口，或粘贴截图":"未检测到简体中文 OCR，请手动选关");break;
+                case "choose":
+                    Stop();Choose();State(target==IntPtr.Zero?"尚未选择窗口":"已选定，单次识别或开启连续读取");break;
+                case "once":await Scan(false);break;
+                case "paste":Stop();await Scan(true);break;
+                case "live":
+                    if(live){Stop();State("已暂停读屏");}
+                    else if(target!=IntPtr.Zero){live=true;ticker.Start();State("识别中");await Scan(false);}
+                    break;
+                case "off":
+                    Stop();target=IntPtr.Zero;targetName=null;State("已断开，停止读取");break;
+                case "pin":TopMost=!TopMost;State("");break;
+                case "compact":
+                    if(Width>630){oldSize=Size;Width=456;Left=Screen.FromControl(this).WorkingArea.Right-Width;}
+                    else {var area=Screen.FromControl(this).WorkingArea;Size=oldSize.Width>0?oldSize:new Size(1200,820);Left=area.Left+Math.Max(0,(area.Width-Width)/2);}
+                    break;
+                case "load":
+                    Stop();State("已暂停读屏");
+                    using(var d=new OpenFileDialog{Filter="截图|*.png;*.jpg;*.jpeg;*.bmp"}){
+                        if(d.ShowDialog(this)==DialogResult.OK) await Scan(false,d.FileName);
+                    }break;
+            }
+        } catch(Exception){Stop();State("操作失败，请重新选择窗口或手动查询。");}
+    }
+    void Choose(){
+        var list=new Dictionary<IntPtr,string>();
+        uint me=(uint)Process.GetCurrentProcess().Id;
+        EnumWindows(delegate(IntPtr h,IntPtr p){
+            if(!Reader.IsWindowVisible(h)||Reader.Owner(h)==me)return true;
+            var name=new StringBuilder(160);GetWindowText(h,name,name.Capacity);
+            if(name.Length>0 && name.ToString()!="Program Manager")list[h]=name.ToString();
+            return true;
+        },IntPtr.Zero);
+        using(var dialog=new Form{Text="只读取你选择的窗口  ·  在本机识别",Size=new Size(540,435),StartPosition=FormStartPosition.CenterParent,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false,Font=new Font("Microsoft YaHei UI",10)}){
+            var choices=new ListBox{Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
+            var ordered=list.OrderByDescending(k=>new[]{"明日方舟","模拟器","雷电","MuMu","Arknights","BlueStacks"}.Any(x=>k.Value.Contains(x))).ToList();
+            foreach(var entry in ordered)choices.Items.Add(entry.Value);
+            var ok=new Button{Text="确认选择",Dock=DockStyle.Bottom,Height=44,Enabled=false,DialogResult=DialogResult.OK};
+            choices.SelectedIndexChanged+=(o,e)=>ok.Enabled=choices.SelectedIndex>=0;
+            choices.DoubleClick+=(o,e)=>{if(ok.Enabled)dialog.DialogResult=DialogResult.OK;};
+            dialog.Controls.Add(choices);dialog.Controls.Add(ok);dialog.AcceptButton=ok;
+            if(dialog.ShowDialog(this)==DialogResult.OK&&choices.SelectedIndex>=0){
+                var item=ordered[choices.SelectedIndex];target=item.Key;targetPid=Reader.Owner(target);targetName=item.Value;
+            }
+        }
+    }
+    static async void ObserveTimeout(Task task){
+        try{await task.ConfigureAwait(false);}catch(Exception){ /* Already timed out. */ }
+    }
+    async Task Scan(bool fromClip,string path=null){
+        if(busy){if(!live)State("前一次识别仍在处理，请稍候");return;}
+        if(!fromClip&&path==null&&target==IntPtr.Zero){State("请先选择游戏窗口");return;}
+        bool captureWindow=!fromClip && path==null;
+        if(captureWindow && timedOutCapture!=null && !timedOutCapture.IsCompleted){
+            Stop();State("原窗口仍无响应，请使用粘贴截图或导入图片。");return;
+        }
+        busy=true;int token=generation;IntPtr win=target;uint pid=targetPid;
+        try{
+            if(!live)State("正在本地识别…");
+            Bitmap input=null;
+            if(fromClip){
+                using(var source=Clipboard.GetImage()){
+                    if(source==null){State("剪贴板里没有图片");return;}
+                    input=new Bitmap(source);
+                }
+            }
+            if(path!=null){
+                if(new FileInfo(path).Length>32000000)throw new InvalidOperationException("文件超过 32 MB，请裁剪。");
+                using(var source=Image.FromFile(path)){
+                    if((long)source.Width*source.Height>36000000)throw new InvalidOperationException("图片分辨率过大，请裁剪。");
+                    input=new Bitmap(source);
+                }
+            }
+            var pending=Task.Run(async delegate {
+                using(var frame=input??Reader.Capture(win,pid))return await Reader.Read(frame);
+            });
+            if(await Task.WhenAny(pending,Task.Delay(9000))!=pending){
+                if(token==generation){Stop();State("识别超时，已停止连续读取。可粘贴截图。");}
+                // A stalled PrintWindow must not block independent clipboard input.
+                if(captureWindow)timedOutCapture=pending;
+                ObserveTimeout(pending);return;
+            }
+            string text=await pending;
+            if(token==generation)Post(new {type="ocr",text=text,live=live});
+        }catch(Exception ex){
+            if(token==generation){Stop();State(ex is InvalidOperationException ? ex.Message : "没有读到有效图像。请重选窗口或粘贴截图。");}
+        }finally{busy=false;}
+    }
+}
