@@ -43,11 +43,14 @@ function choices(board,rows,prefix,config,groups){
         const n=board.units[c[0]]?.name;
         if(n)counts.set(n,(counts.get(n)||0)+c[2]);
       }
+      const spines=includes.filter(c=>c[11]).map(c=>coord(c[10]));
+      const imprint=!!spines.length||counts.has('饮泣之刺');
       let label;
       if(r[0]===-3)label='无额外目标';
+      else if(spines.length)label='年代之刺 '+spines.join(' / ')+(counts.size?'、'+[...counts.keys()].join('、'):'');
       else if(counts.size)label=[...counts].map(([n,c])=>n+(c>1?' ×'+c:'')).join('、');
-      else label=r[10]?'装置 '+coord(r[10]):'选项 '+(i+1);
-      return {i,label,pack:r[8],weight:total?r[9]/total:null};
+      else label=r[10]?(r[11]?'年代之刺 ':'装置 ')+coord(r[10]):'选项 '+(i+1);
+      return {i,label,pack:r[8],weight:total?r[9]/total:null,imprint,affects:counts.size>0};
     });
     const pinned=config.pins?.[key];
     let chosen=options.find(x=>x.i===pinned);
@@ -58,7 +61,7 @@ function choices(board,rows,prefix,config,groups){
         chosen=options.find(x=>(source-=x.weight)<0)||options.at(-1);
       }else chosen=options.reduce((a,b)=>b.weight>a.weight?b:a);
     }
-    const variation={key,options,chosen:chosen.i,manual,name,affects:options.some(x=>board.units[rows[x.i][0]])};
+    const variation={key,options,chosen:chosen.i,manual,name,affects:options.some(x=>x.affects),imprint:options.some(x=>x.imprint)};
     groups.push(variation);
     for(const p of pool){
       if(p.i!==chosen.i||p.r[0]===-3&&!config.branch){
@@ -128,7 +131,7 @@ function follow(board,config={}){
         if(id===-2){
           occupancy(birth,'guide',false);occupancy(birth+9000,'guide',false);
         }else if(!unit){
-          queue.push({at:birth,kind:'aux',cell:row[10]});
+          queue.push({at:birth,kind:'aux',cell:row[10],thorn:row[11],group:pool.enabled.get(idx),flag:row[6]});
         }else{
           for(let ordinal=0;ordinal<count;ordinal++){
             queue.push({at:birth+gap*ordinal,kind:'unit',id:which,path,unit,ordinal,bits,
@@ -152,7 +155,12 @@ function follow(board,config={}){
         const lo=cursor,hi=lo+stop-k-1;
         for(;k<stop;k++,cursor++){
           const step=queue[k];
-          if(step.cell)devices.push({cell:step.cell,lo,hi});
+          if(step.cell){
+            const v={cell:step.cell,lo,hi};
+            if(step.thorn)Object.assign(v,{thorn:true,conditional,group:step.group?.key,
+              optional:!!step.group&&!step.group.manual,flag:step.flag,wave:i});
+            devices.push(v);
+          }
           if(step.kind!=='unit')continue;
           const {unit,id,ordinal,bits,source,path,group}=step;
           const line=board.paths[path],friendly=!!(bits&16);

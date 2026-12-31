@@ -236,7 +236,7 @@ function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1){
     const z=h.lm.kit.one;
     mul*=(z.damage_scale??1)+(p===h.lm?z.damage_scale_add||0:0);
   }
-  if(h.brand.has(f.pos.key))mul*=.5;
+  if(h.brand.has(f.pos.key)||T.shaded(h.zone??f.r.zone,f.pos.key,t/h.fps))mul*=.5;
   f.hits++;
   const n=settle(p,f,rawHit*mul,t,h,type)||0;
   if(arts&&p.kit.gear.ep_damage_ratio&&f.decayEnd<=t&&alive(f)){
@@ -289,6 +289,48 @@ function priority(f){
 }
 function earlier(a,b){
   return priority(a)<=priority(b)?a:b;
+}
+// Model an unhealed operator standing on a stationary imprint. Exposure
+// accumulates on (t-1,t], then the lock blocks even a newly-ready skill.
+// No overlap stacking. The 15th damage tick precedes the unlock.
+function necrosis(p,t,h){
+  const z=h.zone,k=p.m.key,s=p.u.skill,fps=h.fps;
+  if(!z?.intervals.has(k))return true;
+  const state=p.injury??={frames:0,bursts:[],until:-1,sp:s?.initial??0,shots:0};
+  const since=t-p.at;
+  const applies=s?.source==='time'&&s.rate>0&&s.type!=='passive'&&p.m.cast!=null&&!p.m.spec.grant;
+  if(t<=state.until){
+    if(since>0&&(state.until-t)%fps===0){
+      const hit=100*Math.max(.05,1-p.u.v.res/100);
+      p.hp-=hit;p.lost+=hit;state.sp=Math.max(0,state.sp-1);
+      if(p.hp<=EPS){
+        p.dead=true;p.up=false;p.end=t/fps;p.fallsTo='凋亡损伤';
+        if(p.using)p.casts.at(-1).interrupted=true;
+        return false;
+      }
+    }
+    if(t<state.until){state.shots=p.attacks;return false;}
+  }else if(since>0){
+    if(!p.using&&applies){
+      // Finishing a main skill is neither a recharge tick nor a new pulse.
+      const ended=p.casts.at(-1)?.end;
+      if(ended!=null&&Math.abs(ended*fps-t)<=1+EPS&&ended*fps<=t)state.sp=0;
+      if(ended==null||Math.abs(ended*fps-t)>EPS){
+        const pulse=s.everySP&&since%step(s.everySP,fps)===0?1:0;
+        const extra=p.attacks>state.shots&&['逻各斯','蕾缪安'].includes(p.u.name)?p.kit.gear.sp||0:0;
+        state.sp=Math.min(s.sp,state.sp+s.rate/fps+pulse+extra);
+      }
+    }else if(p.using)state.sp=0;
+    state.frames+=T.coveredFor(z,k,(t-1)/fps,t/fps)*fps;
+    if(state.frames+EPS>=10*fps){
+      state.frames=0;state.until=t+15*fps;state.bursts.push(t/fps);
+      state.shots=p.attacks;p.next=Infinity;
+      return false;
+    }
+  }
+  state.shots=p.attacks;
+  if(state.bursts.length&&applies&&!p.using)p.next=state.sp+EPS>=s.sp?t:Infinity;
+  return true;
 }
 function skillReady(p,foes,t,h){
   const s=p.m.spec;
@@ -996,7 +1038,7 @@ function protocolCheck(w,opts,roster,context){
 // carriers. Ally losses are applied before same-frame attacks.
 function focus(moves,enemy,positions,waves,opts){
   const fps=30,steps=opts.steps;
-  const h={fps,ground:true,mod:opts.mod,queue:[],rain:[],aim:0,castDelay:0,control:false,
+  const h={fps,ground:true,zone:opts.zone,mod:opts.mod,queue:[],rain:[],aim:0,castDelay:0,control:false,
     rand:opts.seed==null?null:rng(opts.seed),output:opts.output??1,brand:new Set(),log:opts.log,earn:opts.earn,frameTime:opts.frameTime};
   const party=moves.map((m,i)=>{
     const p=unit(m,i,h);
@@ -1101,6 +1143,7 @@ function focus(moves,enemy,positions,waves,opts){
     opts.wards?.update(t,f);
     for(const p of party)if(p.up&&!p.special){
       if(p.using&&t>=p.off)finish(p,t,h);
+      if(opts.necrosis&&!necrosis(p,t,h))continue;
       if(skillReady(p,foes,t,h)&&(!opts.command||opts.command(p,t)))activate(p,foes,t,h);
     }
     watch(party,foes,t,h);
@@ -1121,7 +1164,7 @@ function focus(moves,enemy,positions,waves,opts){
     count:next,life,hits:f.hits};
 }
 
-const api={focus,spread,reuse,guard,protocolCheck,TESTS,replayable,solve,utility,compact,expose,air,describe,talents,skillAmmo,trace,prepare,measure,tileOptions,schedule,run,meleePower};
+const api={necrosis,focus,spread,reuse,guard,protocolCheck,TESTS,replayable,solve,utility,compact,expose,air,describe,talents,skillAmmo,trace,prepare,measure,tileOptions,schedule,run,meleePower};
 if(common)module.exports=api;
 else root.LensLotus=api;
 })(globalThis);

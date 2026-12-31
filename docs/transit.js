@@ -212,6 +212,127 @@ function pickupWindow(intervals,at,until){
   return null;
 }
 
+
+// Stationary fields are a union of time intervals. Two intact sources
+// never stack, and clearing one does not erase another covering the tile.
+function footprint(board,pos,wide=false){
+  const ids=[],radius=wide?2:1;
+  for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
+    if((!i&&!j)||wide&&Math.abs(i)+Math.abs(j)>3)continue;
+    const at=[pos[0]+i,pos[1]+j],ch=board.grid[at[1]]?.[at[0]];
+    if(ch&&ch!=='#')ids.push(tileKey(at));
+  }
+  return ids.sort((a,b)=>a-b);
+}
+function imprints(view,main,region,opts={}){
+  const {board}=view;
+  const opened=new Set((opts.open||[]).map(tileKey)),list=[];
+  const intervals=new Map();
+  const add=(pos,row,kind,enemy)=>{
+    const key=tileKey(pos);
+    if(pos[0]<region.min||pos[0]>=region.max||list.some(q=>q.key===key))return;
+    const carry=opts.trigger>=0;
+    const begin=carry?0:((opts.late?row.hi:row.lo)||0)/S.FPS;
+    const removed=opts.clears?.[key];
+    const end=opened.has(key)?0:Number.isFinite(removed)?Math.max(0,removed):Infinity;
+    const cells=footprint(board,pos,kind==='tear');
+    const q={key,pos,cells,kind,enemy,begin,end,carry,group:row.group,
+      late:carry?0:(row.hi||0)/S.FPS,optional:!!row.optional,conditional:!!row.conditional,
+      flag:row.flag,source:row.source,off:end<=begin||opts.noImprints===true};
+    list.push(q);
+    if(!q.off)for(const k of cells){
+      if(!intervals.has(k))intervals.set(k,[]);
+      intervals.get(k).push({begin,end});
+    }
+  };
+  for(const pos of main.mode.spines||[])add(pos,{source:'pre'},'device');
+  for(const d of main.devices)if(d.thorn)add(d.cell,d,'device');
+  for(const e of main.events)if(e.unit.id==='2073_skzrck'){
+    const pos=board.paths[e.path]?.steps[0];
+    if(pos)add(pos,e,'tear',E.unitStats(view,e.id));
+  }
+  for(const [key,items] of intervals)if(items.length>1){
+    const union=[];
+    for(const curr of items.sort((a,b)=>a.begin-b.begin)){
+      const prev=union.at(-1);
+      if(prev&&prev.end>=curr.begin)prev.end=Math.max(prev.end,curr.end);
+      else union.push(curr);
+    }
+    intervals.set(key,union);
+  }
+  return {list,intervals,halve:view.d>=14,enabled:opts.noImprints!==true};
+}
+// Build 10 s of aggregate exposure, fire a 15 s lock, then start at
+// zero. Input spans must be the sorted, non-overlapping field union.
+function burstTimes(spans,begin,until){
+  const bursts=[];
+  if(!spans?.length||!(until>begin)||!Number.isFinite(until))return bursts;
+  let ready=begin,need=10;
+  for(const span of spans){
+    if(span.begin>=until)break;
+    let t=Math.max(span.begin,ready);
+    const end=Math.min(until,span.end);
+    while(t<end-EPS){
+      if(end-t+EPS<need){need-=end-t;break;}
+      const at=Math.ceil((t+need)*30-EPS)/30;
+      if(at>until+EPS)return bursts;
+      bursts.push(at);
+      ready=at+15;
+      need=10;
+      t=ready;
+    }
+  }
+  return bursts;
+}
+function decayTicks(bursts,t){
+  let n=0;
+  for(const at of bursts){
+    if(t<at+1-EPS)break;
+    n+=Math.min(15,Math.floor(t-at+EPS));
+  }
+  return n;
+}
+function shaded(zone,key,time){
+  if(!zone?.halve)return false;
+  const ranges=zone.intervals.get(key);
+  if(!ranges)return false;
+  for(const q of ranges){
+    if(time+EPS<q.begin)break;
+    if(time<q.end-EPS)return true;
+  }
+  return false;
+}
+function coveredFor(zone,key,start,end){
+  const ranges=zone?.intervals.get(key);
+  let seconds=0;
+  if(ranges&&end>start)for(const v of ranges){
+    if(v.begin>=end)break;
+    seconds+=Math.max(0,Math.min(v.end,end)-Math.max(v.begin,start));
+  }
+  return seconds;
+}
+// Derive visit segments for the placement engine without changing the
+// source route's clocks, waits, or count of tiles on the diagram.
+function light(route,until){
+  if(!route.zone?.halve||!route.zone.intervals.size)return route.visits;
+  const out=[];
+  for(const v of route.visits){
+    if(v.start>=until)break;
+    const spans=route.zone.intervals.get(v.key);
+    if(!spans){out.push(v);continue;}
+    let start=v.start;
+    for(const p of spans){
+      if(p.begin>=v.end)break;
+      if(p.end<=start)continue;
+      if(p.begin>start)out.push({...v,start,end:p.begin});
+      out.push({...v,start:Math.max(start,p.begin),end:Math.min(v.end,p.end),branded:true});
+      start=Math.min(v.end,p.end);
+    }
+    if(start<v.end)out.push({...v,start});
+  }
+  return out;
+}
+
 function assemble(view,config={}){
   const board=view.board;
   if(!board)return null;
@@ -219,15 +340,22 @@ function assemble(view,config={}){
   const args={...config,hard:view.hard,relics:view.relics.map(x=>x.name),extra};
   const clock=board.id.startsWith('ro4_duel_')?duelQueue(board,args):S.follow(board,args);
   const part=classify(board,clock.branch),region=bounds(board,part);
+  // Standalone boss branches inherit intact main-map devices. The
+  // trigger time is not an observation that a device has been destroyed.
+  const main=clock.branch?S.follow(board,{...args,trigger:-1}):clock;
+  const zone=imprints(view,main,region,{...config,trigger:clock.branch?config.trigger:-1});
   const units=new Map();
   const routes=clock.events.map(e=>{
     if(!units.has(e.id))units.set(e.id,E.unitStats(view,e.id));
-    return travel(board,e,units.get(e.id),config);
+    const r=travel(board,e,units.get(e.id),config);
+    if(zone.intervals.size)r.zone=zone;
+    return r;
   });
   const targets=routes.filter(r=>r.threat);
   const first=targets.slice().sort((a,b)=>Number(a.event.conditional)-Number(b.event.conditional)||a.eta-b.eta)[0]||null;
   const blocked=new Set(clock.mode.occupied.map(tileKey));
   for(const {cell} of clock.devices)blocked.add(tileKey(cell));
+  for(const p of zone.list)if(p.kind==='device'&&p.end>p.begin)blocked.add(p.key);
   for(const p of config.locked||[])if(Array.isArray(p))blocked.add(tileKey(p));
   // "Open" is a manual override for a removed obstacle. Terrain restrictions
   // still apply, as does the area boundary after switching phases.
@@ -238,7 +366,7 @@ function assemble(view,config={}){
     const pos=[x,y],key=tileKey(pos);
     if(type&&!blocked.has(key))spaces.push({pos,key,terrain,type});
   }
-  return {view,board,part,region,clock,routes,targets,first,blocked,spaces,units,...carriers(board,routes,spaces)};
+  return {view,board,part,region,clock,zone,routes,targets,first,blocked,spaces,units,...carriers(board,routes,spaces)};
 }
 function branchName(board,i){
   if(i<0)return board.title==='授法'?'正面战场 · 主序列':'主序列';
@@ -296,7 +424,7 @@ function aoeRisk(scene,loc){
   }
   return lines;
 }
-const api={branchName,contacts,carriers,pickupWindow,twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,slots,duelGroups,duelIds,assemble,groupByPath};
+const api={burstTimes,decayTicks,footprint,imprints,shaded,coveredFor,light,branchName,contacts,carriers,pickupWindow,twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,slots,duelGroups,duelIds,assemble,groupByPath};
 if(common)module.exports=api;
 else root.LensTransit=api;
 })(globalThis);

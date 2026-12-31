@@ -113,6 +113,11 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
+  if(!s&&p.get('demo')==='imprint'){
+    closeModal();tryImprint();
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    return;
+  }
   if(!s&&p.get('demo')==='watch'){
     closeModal();reader.example();
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -192,7 +197,7 @@ function tactics(a){
   let hard=a.hard?[a.mode.note,card?.hard].filter(Boolean).join('。').replace(/。。/g,'。'):'';
   $('tactics').innerHTML=`<div class="between"><div class="verdict tone${a.level}"><i class="pulse"></i>${a.label}</div>${b('compare','＋ 对比另一关','bare')}</div>
     ${tagSet(a)}<div class="tiny">${esc(advice)}</div>
-    ${a.fx.age||state.confusion?`<div class="note"><b>${esc([a.fx.age,state.confusion?'思维混乱':''].filter(Boolean).join(' · '))}</b>　${a.cost?'首选需 '+a.cost+' 费　':''}年代之刺 ${esc(a.fx.thorns??'待查')}<br><small>${esc(a.fx.details[0])}</small></div>`:''}
+    ${a.fx.age||state.confusion?`<div class="note"><b>${esc([a.fx.age,state.confusion?'思维混乱':''].filter(Boolean).join(' · '))}</b>　${a.cost?'首选需 '+a.cost+' 费　':''}当前预览刺数 ${esc(a.fx.thorns??'待查')}<br><small>${esc(a.fx.details[0])}</small></div>`:''}
     ${a.missing.length?`<div class="note hazard">${esc(E.GUIDE[focus])}</div>`:''}
     ${a.hard?`<div class="note hazard"><b>紧急变化</b>　${esc(hard||'本关有紧急变体，进场前请核对敌人资料。')}<br><small>${['hp','attack','defense'].map((k,i)=>['生命','攻击','防御'][i]+' '+(a.mode[k+'Pct']!=null?a.mode[k+'Pct']+'%':'待核实')).join('　·　')}（相对普通）</small></div>`:''}
     ${step('01',card?'这关怎么开':'优先核对',base)}
@@ -310,7 +315,7 @@ function sandbox(){
 }
 
 function intel(a){
-  const rows=(minor)=>a.enemies.map((e,i)=>e.minor!==minor?'':`<tr><td>${b('sim',esc(e.name),'',i)}<small>${[a.fx.age==='魔王'&&e.sarkaz?'萨':'',e.flying?'空中':e.airPhase?'可升空':'',e.transport?'带走干员':'',e.minBlock>1?'挡'+e.minBlock:'',e.unblockable?'不受阻挡':'',e.rank==='普通'?'':e.rank].filter(Boolean).join(' ')}</small></td><td>${num(e.health)}</td><td>${num(e.power)}</td><td>${num(e.armor)}</td><td>${e.resistance??'—'}</td></tr>`).join('');
+  const rows=(minor)=>a.enemies.map((e,i)=>e.minor!==minor?'':`<tr><td>${b('sim',esc(e.name),'',i)}<small>${[(a.fx.age==='魔王'||e.tagScale>1)&&e.sarkaz?'萨卡兹':'',e.flying?'空中':e.airPhase?'可升空':'',e.transport?'带走干员':'',e.minBlock>1?'挡'+e.minBlock:'',e.unblockable?'不受阻挡':'',e.rank==='普通'?'':e.rank].filter(Boolean).join(' ')}</small></td><td>${num(e.health)}</td><td>${num(e.power)}</td><td>${num(e.armor)}</td><td>${e.resistance??'—'}</td></tr>`).join('');
   const table=v=>`<div class="table"><table><thead><tr><th>敌人</th><th>生命</th><th>攻击</th><th>防御</th><th>法抗</th></tr></thead><tbody>${v}</tbody></table></div>`;
   const min=rows(true),core=rows(false);
   $('intel').innerHTML=`<div class="between"><h2>敌人面板估算</h2>${b('sim','单体试算 ↗','bare',Math.max(0,a.enemies.findIndex(x=>!x.minor)))}</div>
@@ -332,6 +337,8 @@ function simulate(i){
     <label class="pair">每次段数<input id="count" type="number" min="1" max="100" step="1" value="${attacker.count}"></label>
     ${view.d>=14?`<label class="pair">敌人处于年代印痕中<input type="checkbox" id="brand" ${attacker.brand?'checked':''}></label>`:''}
     ${e.rangeGuard?`<label class="pair">伤害来源在 2 格外（物法减伤 80%）<input type="checkbox" id="far" ${attacker.far?'checked':''}></label>`:''}
+    ${e.interval!=null&&e.power>0?`<p class="tiny">攻速 ${e.attackSpeed} · 基础攻击间隔 ${Number(e.interval.toFixed(2))} 秒${view.m.enemyHasteDown?' · 已计眼熟的雕像':''}，不含技能及动作延迟。</p>`:''}
+    ${e.tagScale>1?'<p class="tiny">文学的开端 · 对核实带萨卡兹标签的目标，物理与法术伤害按 ×'+e.tagScale+' 估算。</p>':''}
     ${e.armorStart?'<p class="tiny">戈渎不语 · 初始防御额外 +3000。假设每段都独立造成伤害，命中后减少 100 防御，最多 30 次。未计队友提前破防。</p>':''}
     <div class="note" id="result"></div><p class="tiny">首击从 0 秒计，连续命中同一静止目标，不含前摇、技能空窗、天赋、护盾、回复和转阶段。物法最低伤害按 5% 简化；速度藏品按基础攻速 100 估算。只比较这一组假设。</p>
     ${b('close','完成','primary wide')}`);
@@ -391,6 +398,14 @@ const sermonUI=window.LensSermonUI({$,esc,opts,read:()=>state,hand:plan=>reader.
     }
     return demo;
   }});
+function tryImprint(){
+  const demo={...baseState(),d:18,depth:4,name:'争议频发',tech:true,
+    squad:['伊内丝','逻各斯','维什戴尔','山','锏','提丰','黍','夜莺'],relics:['文学的开端','雕词錾刀','眼熟的雕像']};
+  for(const name of demo.squad)demo.details[name]=Ops.normalize(Book,name,
+    {phase:2,level:90,trust:100,potential:1,skill:['伊内丝','山'].includes(name)?2:3,rank:10,known:true});
+  const view=E.advise(STAGE.get(demo.name),CARD.get(demo.name),demo,D,[]);
+  atlasUI.imprint(demo,view);
+}
 function tryLotus(){
   const demo={...baseState(),name:'轻舟共渡',d:18,depth:5,relics:['片瓣']};
   demo.field.growth={atk:30,def:30,hp:30};

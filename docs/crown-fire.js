@@ -77,7 +77,7 @@ function scoreShot(set,m,over={}){
   const custom=moves.some(m=>m.spec.powerKit);
   const ground=custom?ctx.scene.spaces.filter(p=>p.type==='ground'):null;
   const shot=L.focus(moves,ctx.enemy,positions,line.pulses,{mod:ctx.scene.view.m,tactics:opts.tactics,
-    rules:custom?V:null,ground,deploy,changes:set.changes,board:ctx.board,
+    rules:custom?V:null,ground,deploy,changes:set.changes,board:ctx.board,zone:ctx.scene.zone,
     castDelay:over.delay||0,second:opts.second!==false,land:T.center(set.path.pos),risk:set.risk,tokenDelay:over.delay||0,
     support,rides:set.rides,prelude:Q.targetFrames,cold:opts.charged===false,recover:opts.recover,steps:line.until,output:over.output,
     record:over.record,seed:over.seed});

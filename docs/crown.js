@@ -234,7 +234,7 @@ function timeline(ctx,path,options={}){
     if(t>0){
       if(t>awake)meter+=k.rate;
       if(t>delay){
-        exposure+=k.taken*base/FPS;
+        exposure+=k.taken*base*(T.shaded(ctx.scene.zone,T.tileKey(p),t/FPS) ? .5:1)/FPS;
         stock+=1/FPS;
       }
     }

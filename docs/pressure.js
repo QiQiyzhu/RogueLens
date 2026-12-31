@@ -24,6 +24,14 @@ function advance(p,now,dt){
   const m=p.m,s=m.spec;
   if(p.dead||now+EPS<m.at)return;
   p.up=true;
+  if(m.bursts?.length){
+    const ticks=T.decayTicks(m.bursts,now),delta=ticks-(p.decayTicks||0);
+    if(delta>0){
+      p.decayTicks=ticks;
+      injured(p,delta*100*Math.max(.05,1-p.u.v.res/100),now,'凋亡损伤');
+      if(p.dead)return;
+    }
+  }
   const live=m.cast!=null&&now+EPS>=m.cast&&now<m.off-EPS;
   if(s.mode==='twilight'&&m.cast!=null&&now>=m.off){
     p.dead=true;p.end=now;p.fallsTo='黄昏保守窗口结束';return;
@@ -145,7 +153,8 @@ function strike(p,flow,now,params){
     }
     const far=dist(p,f)>2;
     const hits=firstRain?{...form,hits:2,scale:form.first}:form;
-    const base=C.harm(hits,f.r,f.hits,far,params.brand.has(f.pos.key),firstRain?form.first:scale);
+    const shaded=params.brand.has(f.pos.key)||T.shaded(f.r.zone,f.pos.key,now);
+    const base=C.harm(hits,f.r,f.hits,far,shaded,firstRain?form.first:scale);
     const reduction=f.r.twin?T.sisters(f.r.twin,f.pos.pos).taken:1;
     const flames=f.r.enemy.name==='奎隆，摩诃萨埵权化'?Math.pow(.8,params.fires):1;
     const n=base*reduction*flames*params.output;
@@ -331,7 +340,7 @@ function improve(search,opts={}){
     function add(loc,cast){
       if(!loc||occupied.has(loc.key))return;
       if(pin?.key!=null&&loc.key!==pin.key||pin?.dir!=null&&loc.dir!==pin.dir)return;
-      const m=P.mark(loc,p.wallet,neutral,request,pin?.cast??cast);
+      const m=P.mark(loc,p.issued||p.wallet,neutral,request,pin?.cast??cast);
       const key=m.key+'/'+m.dir+'/'+m.cast;
       if(tried.has(key))return;
       tried.add(key);

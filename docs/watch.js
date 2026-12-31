@@ -181,6 +181,7 @@ function prepare(scene,route,u){
   const row={...route,visits:route.visits.filter(v=>v.end>v.start),
     index:0,weight:1,phys:scene.view.m.phys,arts:scene.view.m.arts,
     twin:T.twin(scene.board)&&route.enemy.name==='特雷西斯，黑冠尊主'?scene.board:null};
+  row.lit=T.light(row,route.eta+5);
   const request={rows:[row],total:1,until:route.eta+5,rides:scene.rides};
   const {slots}=P.alternatives(scene,spec,request);
   return {spec,request,slots:slots.filter(v=>v.tracks.length)};

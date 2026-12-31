@@ -109,6 +109,27 @@ function changes(before,after){
   for(const [key,title] of [['arts','法术承伤'],['phys','物理承伤'],['true','真实承伤']]){
     line('敌方'+title+'倍率',Math.round(100*before.a.m[key])+'%',Math.round(100*after.a.m[key])+'%');
   }
+  if(before.a.m.enemyHasteDown!==after.a.m.enemyHasteDown){
+    const a=before.a.enemies.find(e=>e.power>0&&e.interval>0&&!e.minor);
+    const b=a&&after.a.enemies.find(e=>e.name===a.name&&e.index===a.index);
+    if(b?.interval){
+      line(a.name+' 攻速',a.attackSpeed,b.attackSpeed);
+      line(a.name+' 普攻间隔',Number(a.interval.toFixed(2))+' 秒',Number(b.interval.toFixed(2))+' 秒');
+    }
+  }
+  if(before.a.m.sarkazPct!==after.a.m.sarkazPct){
+    const race=before.a.enemies.filter(e=>e.sarkaz&&e.health>0);
+    if(race.length)line('对萨卡兹物法倍率（'+race[0].name+'等）',
+      100+before.a.m.sarkazPct+'%',100+after.a.m.sarkazPct+'%');
+  }
+  if(before.a.m.spineDef!==after.a.m.spineDef){
+    const n=before.a.clock;
+    if(n?.mode.spines?.length||n?.devices.some(d=>d.thorn))
+      line('年代之刺 防御',Game.spineArmor(before.a.m),Game.spineArmor(after.a.m));
+    const a=before.a.enemies.find(e=>e.name==='饮泣之刺');
+    const b=after.a.enemies.find(e=>e.name==='饮泣之刺');
+    if(a&&b)line('饮泣之刺 防御'+(a.optional?'（随机）':''),a.armor,b.armor);
+  }
   return {table,stage};
 }
 function related(name,bag){
@@ -167,6 +188,8 @@ function create({Engine,Field,Ops,db,book,rules}){
       const detail=related(name,preview.a.relics.map(x=>x.name));
       const todo=new Set(preview.units.flatMap(u=>u.ignored.filter(w=>w.startsWith(name+' · '))));
       const notes=[];
+      if(name==='文学的开端'&&!preview.a.enemies.some(e=>e.sarkaz))notes.push('本关已知敌人没有萨卡兹标签');
+      if(name==='雕词錾刀'&&+preview.a.fx.thorns===0)notes.push('当前预览没有已定位的刺');
       if(name==='老蒲扇'&&preview.units.length){
         const n=new Set(preview.units.map(u=>u.op.job)).size;
         notes.push('当前编队 '+n+' 个不同职业，攻击 +'+n*10+'%');

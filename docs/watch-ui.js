@@ -300,7 +300,7 @@ window.LensWatchUI=function({$,esc,context}){
     const move=pick?.move,focus=pick?.route||t.focus;
     const map=$('watchMap');
     if(focus){
-      const opts={mini:true,place:move,moves:move?[move]:[],layer:move?'idle':'path',highlight:[...tiles]};
+      const opts={mini:true,imprints:true,place:move,moves:move?[move]:[],layer:move?'idle':'path',highlight:[...tiles]};
       map.innerHTML=window.LensDiagram.map(scene,focus,opts)+
         `<small>${esc(focus.enemy.name)} · ${S.coord(focus.start)} → ${S.coord(focus.end)}</small>`;
     }else map.replaceChildren();
@@ -314,7 +314,7 @@ window.LensWatchUI=function({$,esc,context}){
     const {card,known}=pick;
     const cast=move.cast,castUseful=move.spec.manual&&cast!=null&&cast<door.eta;
     const labels=[card.manual?'手选假设':'手牌匹配',card.fee+' 费',known?'':'练度待核',
-      move.held?'可尝试阻挡':'尝试覆盖路线',move.aoe?.length?'注意十字火力':'',move.pickup!=null?'可能被莲座带走':''];
+      move.held?'可尝试阻挡':'尝试覆盖路线',move.bursts?.length?'约 '+seconds(move.bursts[0]-t.at)+'后凋亡，锁技 15 秒':'',move.aoe?.length?'注意十字火力':'',move.pickup!=null?'可能被莲座带走':''];
     const skill=castUseful?' · 约 '+seconds(cast-t.at)+'开技':'';
     action.innerHTML=`<div class="watchOrder">
       <strong>试放 ${esc(card.name)} · ${S.coord(move.pos)} ${P.ARROW[move.dir]} 朝${P.DIR[move.dir]}</strong>

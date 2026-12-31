@@ -1,0 +1,43 @@
+.imprintCell rect{fill:#dd95e12f;stroke:#e4a5ed;stroke-dasharray:2 2;stroke-width:1.25}
+.imprintCell path{fill:#f5b2ed}
+.imprintSrc circle{fill:#522a43;stroke:#f2ae89;stroke-width:2}
+.laneMap .imprintSrc .stamp{font-size:15px;fill:#ffe0bb;stroke-width:2}
+.laneLegend .shade:before{--chip:#775775;border:1px dashed #f4c6f5}
+.laneTag.ink{color:#f3b7ef;background:#483047}
+.inkStrip{padding:10px 12px;margin:10px 0;border-radius:9px;background:#251f29}
+.inkStrip b{color:#f7c3ec;font-size:14px}
+.inkTrack{position:relative;height:10px;border-radius:3px;overflow:hidden;background:#44414b;margin:9px 0 6px}
+.inkTrack i{position:absolute;top:0;bottom:0;background:#d089c8}
+.inkSpans,.inkChoose{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.inkSpans{margin-bottom:0}
+.inkPanel{font-size:14px;line-height:1.6;padding:10px 0 4px}
+.inkPanel small,.inkStrip small,.inkLabel{font-size:12px;color:#adbbc0;line-height:1.6}
+.inkPanel .between{gap:4px;flex-wrap:wrap}
+.inkTitle{margin-top:10px}
+.inkTitle strong{font-size:18px;letter-spacing:.01em}
+.inkStat{font-size:13px;color:#c3ccd0;font-family:var(--mono)}
+.inkAdvice{padding:11px 13px;border-radius:8px;background:#3b3026;margin:11px 0;color:#ffdeb9}
+.inkAdvice b{font-size:17px;color:#ffc18e}
+.inkAdvice p{font-size:13px;margin:3px 0 0}
+.inkSetup{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:10px 0 5px}
+.inkSetup label{flex:1;font-size:12px;color:#b2bfc3}
+.inkSetup input,.inkSetup select{display:block;width:100%;min-width:72px;height:35px;margin-top:3px;padding:5px 7px}
+#atlasDialog .inkPanel button{font-size:13px;padding:6px 9px}
+.inkOp{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.inkOp b{font-size:15px;color:#a7ddcf}
+.inkRisk{color:#f4ae9e}
+.inkStress{display:flex;gap:5px;margin:12px 0 5px}
+.inkStress>div{padding:6px;background:#10171a;border-radius:7px;flex:1;min-width:0;text-align:center}
+.inkStress strong{display:block;font-size:13px}
+.inkStress>div:nth-child(2){background:#243832;color:#a8e2ce}
+.inkList{display:grid;gap:4px;margin-top:10px}
+#atlasDialog .inkTry{display:flex;align-items:center;gap:7px;justify-content:space-between;text-align:left;font-size:13px;min-width:0;background:#21292e}
+#atlasDialog .inkTry span:last-child{font-family:var(--mono);font-size:12px;color:#bfd9ce;flex-shrink:0}
+#atlasDialog .inkTry.on,#atlasDialog .inkTry:hover{background:#263d38;border-color:#61c2a6}
+.inkMethod{font-size:13px;line-height:1.7;margin:12px 0 5px;color:#e6c1df}
+.inkPanel h3{font-size:15px;margin:16px 0 5px}
+@media(max-width:440px){
+ #atlasTabs{gap:6px}
+ .inkStress>div{padding:5px 2px}
+ .inkStress strong{font-size:12px}
+}

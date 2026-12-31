@@ -22,7 +22,7 @@ function shape(scene,spec,place,dir){
   const {pos,key,type}=place,board=scene.board;
   const idle=keys(board,spec.idle.range,pos,dir);
   const active=spec.active.range===spec.idle.range?idle:keys(board,spec.active.range,pos,dir);
-  return {spec,key,pos,type,dir,idle,active,danger:scene.danger?.get(key)};
+  return {spec,key,pos,type,dir,idle,active,spans:scene.zone?.intervals.get(key),danger:scene.danger?.get(key)};
 }
 function demands(scene,limit){
   const first=scene.first?.eta||30;
@@ -34,7 +34,7 @@ function demands(scene,limit){
     const label=r.enemy.rank;
     const value=(label==='领袖'?2.7:label==='精英'?1.4:1)*(r.objective?1.8:1);
     const weight=value*(i<2?1.8:i<5?1.3:1)/(1+Math.max(0,r.eta-first)/55);
-    return {...r,twin:T.twin(scene.board)&&r.enemy.name==='特雷西斯，黑冠尊主'?scene.board:null,index:i,weight:weight*(r.eta>until ? .48:1),phys:scene.view.m.phys,arts:scene.view.m.arts};
+    return {...r,lit:T.light(r,until),twin:T.twin(scene.board)&&r.enemy.name==='特雷西斯，黑冠尊主'?scene.board:null,index:i,weight:weight*(r.eta>until ? .48:1),phys:scene.view.m.phys,arts:scene.view.m.arts};
   });
   return {rows,until,rides:scene.rides,total:rows.reduce((z,r)=>z+r.weight,0),last:Math.min(until,Math.max(0,...rows.map(r=>r.eta)))};
 }
@@ -49,7 +49,7 @@ function pass(row,loc,until){
   const canHold=body&&spec.canPress&&spec.active.block>=need;
   const windows=[];
   let at=-1,hitTime=0,boostTime=0;
-  for(const seg of row.visits){
+  for(const seg of row.lit||row.visits){
     if(seg.start>=until)break;
     const onTile=key===seg.key;
     const one=canIdle&&idle.has(seg.key);
@@ -60,7 +60,7 @@ function pass(row,loc,until){
     if(two)boostTime+=end-seg.start;
     if(onTile&&at===-1&&(canBlock||canHold))at=seg.start;
     const far=!!enemy.rangeGuard&&Math.hypot(loc.pos[0]-seg.pos[0],loc.pos[1]-seg.pos[1])>2;
-    const taken=row.twin?T.sisters(row.twin,seg.pos).taken:1;
+    const taken=(row.twin?T.sisters(row.twin,seg.pos).taken:1)*(seg.branded ? .5:1);
     const prev=windows.at(-1);
     if(prev&&prev.end===seg.start&&prev.one===one&&prev.two===two&&prev.far===far&&prev.taken===taken)prev.end=end;
     else windows.push({start:seg.start,end,one,two,far,taken});
@@ -174,7 +174,16 @@ function mark(loc,wallet,prev,request,manual){
   const pickup=T.pickupWindow(loc.danger,at,request.until);
   const until=pickup==null?request.until:Math.min(request.until,pickup+.1);
   const start=at+Math.max(u.freeze||0,.33);
-  const cast=pressAt(loc,at,prev.rem,until,manual);
+  const planned=pressAt(loc,at,prev.rem,until,manual);
+  const bursts=loc.spans?T.burstTimes(loc.spans,at,until):null;
+  const cast=C.delayed(u.skill,at,planned,bursts,until);
+  // Keep the original credit calendar for local replays. Moving a
+  // vanguard off a hazardous tile must restore its unadjusted income.
+  const issued=spec.grant?wallet:null;
+  if(spec.grant&&planned!=null&&cast!==planned){
+    wallet={...wallet,credits:wallet.credits.flatMap(c=>c.name!==u.name?[c]:
+      cast==null?[]:[{...c,at:C.tick(c.at+cast-planned)}]).sort((a,b)=>a.at-b.at)};
+  }
   const on=cast??Infinity,off=cast==null?Infinity:on+spec.length;
   const form=C.power(spec,cast==null?0:cast-at),idle=spec.idle;
   const indexes=[],chunks=[],chokes=[];
@@ -211,7 +220,8 @@ function mark(loc,wallet,prev,request,manual){
         if(!active&&spec.flag)delay=Math.min(delay,Math.max(0,on-t.at));
         if(active&&!t.canBlock)delay=Math.min(delay,Math.max(0,off-t.at));
         const dps=(active?heavy:basic)/stance.interval;
-        raw+=delay*dps*(r.twin?T.sisters(r.twin,loc.pos).taken:1);
+        const dim=r.zone?.halve?T.coveredFor(r.zone,loc.key,t.at,t.at+delay):0;
+        raw+=(delay-dim*.5)*dps*(r.twin?T.sisters(r.twin,loc.pos).taken:1);
         moment=Math.min(moment,t.at);
         if(delay>.3)chokes.push(j);
         held++;
@@ -239,18 +249,22 @@ function mark(loc,wallet,prev,request,manual){
   }
   const medics=prev.moves.filter(x=>x.spec.idle.heal).length;
   const aid=Math.min(links,2.5)*Math.min(1.25,request.total*.045)/(1+medics*2);
-  const grantAt=spec.grant?at+spec.first:null;
-  const income=spec.grant*Math.max(0,1-(grantAt||0)/until);
+  const grantAt=spec.grant&&cast!=null?C.tick(at+spec.first+cast-planned):null;
+  const income=grantAt==null?0:spec.grant*Math.max(0,1-grantAt/until);
   const benefit=income*clip((prev.leftCost-u.v.dp)/75,0,1)*Math.min(.075,request.total*.006);
   // Scores only compare candidate placements in this state. None of these
   // quantities is a probability. The selected alternatives are replayed.
   score+=aid+benefit;
   if(loc.aoe?.length)score*=.75;
+  if(bursts?.length){
+    const loss=100*Math.max(.05,1-u.v.res/100)*T.decayTicks(bursts,until);
+    score*=1-.4*Math.min(1,loss/Math.max(1,u.start??u.v.hp));
+  }
   if(pickup!=null){
     score*=.45;
     if(spec.grant)wallet={...wallet,credits:wallet.credits.filter(c=>c.name!==u.name||c.at<until)};
   }
-  return {...loc,at,start,pickup,cast,off,form,grantAt,wallet,score,pressure,first,held,links,indexes,chunks,chokes};
+  return {...loc,at,start,pickup,cast,planned,bursts,off,form,grantAt,issued,wallet,score,pressure,first,held,links,indexes,chunks,chokes};
 }
 function extend(prev,move,request){
   const rem=prev.rem.slice(),held=new Set(prev.held),busy=new Set(prev.busy),used=new Set(prev.used);

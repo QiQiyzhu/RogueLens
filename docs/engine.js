@@ -14,8 +14,8 @@ const GUIDE={
   回费:'先上低费位，保证下一位能在漏怪前落地。检查本关是否限制自然回费。'
 };
 const GROWTH=[0,0,0,0,0,1,2,3,5,6,7,8,10,13,16,20,21,22,22];
-const LABELS={cap:'部署位 +',dp:'初始费 +',hp:'敌生命 -',atk:'敌攻击 -',def:'敌防御 -',phys:'物理易伤 +',arts:'法术易伤 +',true:'真实易伤 +',speed:'每 5 锭攻速 +',elite:'精英及领袖生命 +',strong:'精英及领袖三围 +',cost:'单人费用 +',cut:'物法减伤 +',armorStart:'初始敌防 +',faster:'敌移速 +',slow:'敌移速 -',slowSarkaz:'萨卡兹移速 -'};
-const modLabel=m=>Object.entries(m).map(([k,v])=>(v<0?LABELS[k].replace('-','+'):LABELS[k])+Math.abs(v)+(['dp','cap','cost','speed','armorStart'].includes(k)?'':k==='faster'?'%，敌攻速 +'+v:'%')).join('，');
+const LABELS={cap:'部署位 +',dp:'初始费 +',hp:'敌生命 -',atk:'敌攻击 -',def:'敌防御 -',phys:'物理易伤 +',arts:'法术易伤 +',true:'真实易伤 +',speed:'每 5 锭攻速 +',elite:'精英及领袖生命 +',strong:'精英及领袖三围 +',cost:'单人费用 +',cut:'物法减伤 +',armorStart:'初始敌防 +',faster:'敌移速 +',slow:'敌移速 -',slowSarkaz:'萨卡兹移速 -',enemyHasteDown:'敌攻速 -',sarkazPct:'对萨卡兹物法伤害 +',spineDef:'年代之刺防御 -',tearDef:'饮泣之刺防御 -'};
+const modLabel=m=>Object.entries(m).map(([k,v])=>(v<0?LABELS[k].replace('-','+'):LABELS[k])+Math.abs(v)+(['dp','cap','cost','speed','armorStart','enemyHasteDown'].includes(k)?'':k==='faster'?'%，敌攻速 +'+v:'%')).join('，');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+v)?+v:a));
 const normalize=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s·\-=：:「」『』"'“”‘’《》()，。,.!?【】]/gu,'');
 function detect(text,db){
@@ -53,7 +53,7 @@ function history(rows){
   return {n,win,ci,failures:Object.entries(failed).sort((a,b)=>b[1]-a[1])};
 }
 function mods(relics,ore){
-  const m={hp:1,atk:1,def:1,phys:1,arts:1,true:1,elite:1,strong:1,cap:0,dp:0,cost:0,cut:1,speed:0,faster:0,slow:0,slowSarkaz:0,armorStart:0};
+  const m={hp:1,atk:1,def:1,phys:1,arts:1,true:1,elite:1,strong:1,cap:0,dp:0,cost:0,cut:1,speed:0,faster:0,slow:0,slowSarkaz:0,armorStart:0,enemyHasteDown:0,sarkazPct:0,spineDef:0,tearDef:0};
   for(const item of relics)for(const [k,v] of Object.entries(item.m)){
     if(['hp','atk','def','cut'].includes(k))m[k]*=1-v/100;
     else if(['elite','strong','phys','arts','true'].includes(k))m[k]*=1+v/100;
@@ -122,18 +122,24 @@ function scaleEnemy(e,ctx){
   const hp=read('hp',e.hp),atk=read('atk',e.attack),def=read('def',e.defense);
   const aspd=read('aspd',raw?.aspd);
   const speed=read('speed',raw?.speed);
+  const attackSpeed=aspd>0?clamp(aspd+m.faster-m.enemyHasteDown,20,600):null;
+  const tagScale=e.sarkaz?1+m.sarkazPct/100:1;
+  const spine=(raw?.id==='2073_skzrck'||e.name==='饮泣之刺')?1-m.tearDef/100:1;
   // Apply permanent move modifiers to walking segments only. Stationary
   // entries stay stationary, and all positive speeds have a 0.1 stat floor.
   const movement=(1+m.faster/100)*(1-m.slow/100)*(e.sarkaz?1-m.slowSarkaz/100:1);
   return {...e,
     health:hp==null?null:Math.round(hp*layer*fx.hp*thorns*([.8,.85,.9][d]??1)*m.hp*special*(elite?m.elite*m.strong*(d>=4?1.2:1):1)),
     power:atk==null?null:Math.round(atk*layer*(e.sarkaz?fx.power:1)*m.atk*(elite?m.strong*(d>=7?1.1:1):1)),
-    armor:def==null?null:Math.round(def*m.def*(elite?m.strong:1))+m.armorStart,
+    armor:def==null?null:Math.round(def*m.def*spine*(elite?m.strong:1))+m.armorStart,
     resistance:read('res',e.resistance),
     armorStart:m.armorStart,rangeGuard:s.name==='圣城'&&e.name==='博卓卡斯替，圣卫铳骑',
-    mitigation:(d>=10&&elite ? .9:1)*m.cut*(s.name==='不容拒绝'&&e.name==='特雷西斯，黑冠尊主' ? .5:1),
+    // 'mitigation' is always a net physical/arts multiplier. True
+    // damage, elemental ticks and hit counters bypass this field.
+    tagScale,attackSpeed,
+    mitigation:tagScale*(d>=10&&elite ? .9:1)*m.cut*(s.name==='不容拒绝'&&e.name==='特雷西斯，黑冠尊主' ? .5:1),
     move:speed==null?null:speed<=0?0:Math.max(.1,speed*movement)*board.move,
-    interval:aspd&&raw?.interval>0?raw.interval*100/(aspd+m.faster):null,
+    interval:attackSpeed&&raw?.interval>0?raw.interval*100/attackSpeed:null,
     minor:!!e.optional||e.lifeCost===0
   };
 }
@@ -200,6 +206,13 @@ function advise(s,card,state,db,log){
   }
   const board=Schedule.pick(Atlas,s,state.relics);
   const clock=board?Schedule.follow(board,{hard,relics:state.relics,extra:fx.age==='天灾'?['calamity']:[]}):null;
+  if(clock){
+    // Alternatives in a linked device pack are mutually exclusive. Use
+    // the selected pack for this preview and retain the published summary.
+    fx.reportedThorns=fx.thorns;
+    fx.thorns=String((clock.mode.spines?.length||0)+clock.devices.filter(v=>v.thorn).length+
+      clock.events.filter(e=>e.unit.id==='2073_skzrck').length);
+  }
   if(board?.karma)mode={...mode,enemyCount:String(clock.events.filter(x=>!x.friendly).length)};
   const ctx={d,g,fx,m,board,hard,s};
   const enemies=roster(ctx,clock);
@@ -327,7 +340,8 @@ function briefing(wave,advice){
   });
 }
 
-const api={unitStats,ERAS,modifiers,briefing,pressure,ROLES,GUIDE,GROWTH,modLabel,clamp,normalize,detect,history,mods,advise,trial};
+const spineArmor=m=>Math.round(1200*(1-(m.spineDef??0)/100));
+const api={spineArmor,unitStats,ERAS,modifiers,briefing,pressure,ROLES,GUIDE,GROWTH,modLabel,clamp,normalize,detect,history,mods,advise,trial};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.Engine=api;
 })(globalThis);

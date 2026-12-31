@@ -471,8 +471,8 @@ function threat(set,opts){
       const p=aim(f,friends);
       if(!p)continue;
       pending.push({t:t+wind,p,f,key:cellOf(p)});
-      const aspd=(f.r.event?.unit.aspd||100)+set.ctx.view.m.faster;
-      const period=f.hasteLost?fr(f.r.enemy.interval*aspd/Math.max(10,aspd-f.hasteLost)):f.period;
+      const aspd=f.r.enemy.attackSpeed??(f.r.event?.unit.aspd||100)+set.ctx.view.m.faster;
+      const period=f.hasteLost?fr(f.r.enemy.interval*aspd/Math.max(20,aspd-f.hasteLost)):f.period;
       f.aim=t+period;f.claim++;
     }
   }
@@ -639,7 +639,7 @@ function battle(set,deploy,over={}){
     if(trace)hits.push({t,n,type,amount});
   }
   const shot=L.focus(moves,ctx.enemy,road.active,[],{
-    board:ctx.board,mod:ctx.view.m,tactics:true,deploy,changes:[],support:[],ground,rules,
+    board:ctx.board,zone:ctx.last.zone,mod:ctx.view.m,tactics:true,deploy,changes:[],support:[],ground,rules,
     prelude,cold:true,record:trace,steps,sweepUntil,output:over.output??1,seed:over.seed,
     frameTime:over.roundUp||set.opts.roundUp?x=>Math.ceil(x-EPS):null,
     command:calls.press,castDelay:0,second:false,once:true,wards:scene,wave,earn,log

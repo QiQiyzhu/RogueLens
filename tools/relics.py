@@ -44,6 +44,21 @@ for item in data["items"].values():
             assert bb.get('selector.tag') in (None, 'sarkaz')
             key='slowSarkaz' if bb.get('selector.tag') else 'slow'
             modifiers[key]=round(-100*bb['move_speed'])
+        if buff['key']=='global_buff_normal':
+            if bb.get('key')=='enemy_attack_speed_down' and bb['attack_speed']>0:
+                # 滚动先祖 also uses this key with a positive delta. Its
+                # movement and ASPD increases are already paired by faster.
+                assert name=='滚动先祖' and bb['attack_speed']==modifiers['faster']
+            elif bb.get('key')=='enemy_attack_speed_down' and bb['attack_speed']<0:
+                assert name=='眼熟的雕像'
+                modifiers['enemyHasteDown']=round(-bb['attack_speed'])
+            elif bb.get('key')=='rogue_4_damage_scale[tag]':
+                assert bb['tag']=='sarkaz' and name=='文学的开端'
+                modifiers['sarkazPct']=round(100*(bb['damage_scale']-1))
+        if name=='雕词錾刀' and buff['key'] in ('enemy_attribute_mul','char_attribute_mul'):
+            assert bb.get('selector.enemy')=='enemy_2073_skzrck' or bb.get('selector.char')=='trap_760_skztzs'
+            key='spineDef' if 'selector.char' in bb else 'tearDef'
+            modifiers[key]=round(-100*bb['def'])
     labels = [k for k in ["希望","源石锭","部署","技力","生命","防御","攻击","伤害","护盾","诡谲断章","招募","阻挡","目标生命","灵感","构想","思绪","负荷","眩晕","治疗","先锋","近卫","狙击","术师","特种","重装","医疗","辅助"] if k in text]
     facts.append(dict(name=name,t=labels[:4],m=modifiers))
 assert len(set(v['name'] for v in facts))==len(facts)

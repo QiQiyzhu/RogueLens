@@ -3,12 +3,13 @@
 const T=root.LensTransit,S=root.LensSchedule;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyph={A:'空',S:'入',U:'出',I:'传',G:'守',O:'◎',x:'║',d:'−',i:'♦',v:'▲',b:'➚',t:'∴',T:'∴',z:'×',M:'〰',m:'〰',X:'〰'};
-function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[],highlight=[],passed=[],markers=false}={}){
+function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[],highlight=[],passed=[],markers=false,imprints=false}={}){
   const {board,region,blocked}=scene;
   const tile=40,pad=24,wide=region.width*tile+pad+5,tall=region.height*tile+pad+5;
   const x=i=>pad+(i-region.min+.5)*tile,y=j=>pad+(j+.5)*tile;
   const label=(a,b,txt,cls)=>`<text class="${cls}" x="${a}" y="${b}" text-anchor="middle" dominant-baseline="central">${esc(txt)}</text>`;
   const fills=[],notes=[],line=[],badges=[],hot=[];
+  const sources=new Map((imprints?scene.zone?.list||[]:[]).filter(q=>!q.off).map(q=>[q.key,q.kind==='tear'?'饮泣之刺':'年代之刺']));
   const keys=new Set(highlight),path=new Set(route?.visits.map(v=>v.key)||[]);
   const occupied=new Map(moves.map((m,i)=>[m.key,i]));
   for(let i=region.min;i<region.max;i++)notes.push(label(x(i),11,i+1,'axis'));
@@ -18,14 +19,17 @@ function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[
       const ch=board.grid[j][i],pos=[i,j],key=T.tileKey(pos),type=T.surface(ch);
       if(ch==='#')continue;
       const exposed=!mini&&scene.danger?.has(key);
-      const c=x(i),r=y(j),name=S.coord(pos),title=name+' · '+T.legend[ch]+(blocked.has(key)?' · 已占用':'')+(exposed?' · 莲座经过':'');
+      const spike=sources.get(key),shade=imprints&&scene.zone?.intervals.has(key);
+      const c=x(i),r=y(j),name=S.coord(pos),title=name+' · '+T.legend[ch]+(blocked.has(key)?' · 已占用':'')+(exposed?' · 莲座经过':'')+(shade?' · 年代印痕':'')+(spike?' · '+spike:'');
       const isRange=layer==='skill'?place?.active.has(key):layer==='idle'?place?.idle.has(key):false;
       const cls=[type||'road',ch==='G'?'dest':'',ch==='S'||ch==='A'?'src':'',ch==='U'||ch==='I'?'gate':'',
         path.has(key)?'cross':'',isRange?'cover':'',keys.has(key)?'chosen':''].join(' ');
       fills.push(`<g class="cell ${cls}" transform="translate(${c} ${r})">
         <rect x="-18.5" y="-18.5" width="37" height="37" rx="4"/>${type==='high'?'<path d="M-11,-11H11M-11,11H11"/>':''}
         ${type==='ground'&&!glyph[ch]?'<circle cy="0" r="1.4" fill="#a3b7c3" opacity=".35"/>':''}</g>`);
-      if(blocked.has(key))notes.push(`<path d="M${c-7},${r-7}l14,14m-14,0l14,-14" stroke="#e2ac84" opacity=".87" stroke-width="2.8"/>`);
+      if(shade)fills.push(`<g class="imprintCell" transform="translate(${c} ${r})"><rect x="-16" y="-16" width="32" height="32" rx="4"/><path d="M-15-15h8l-8 8z"/></g>`);
+      if(spike)notes.push(`<g class="imprintSrc"><circle r="14" cx="${c}" cy="${r}"/>${label(c,r,spike==='饮泣之刺'?'泣':'刺','stamp')}</g>`);
+      else if(blocked.has(key))notes.push(`<path d="M${c-7},${r-7}l14,14m-14,0l14,-14" stroke="#e2ac84" opacity=".87" stroke-width="2.8"/>`);
       else if(glyph[ch])notes.push(label(c,r,glyph[ch],'stamp '+(ch==='G'?'blue':'SA'.includes(ch)?'coral':'')));
       if(exposed)badges.push(`<path class="seatAlert" d="M${c-15} ${r-15}h10l-10 10Z" fill="#f8a1dc"/>`);
       if(key===selected)badges.push(`<rect x="${c-18}" y="${r-18}" width="36" height="36" rx="4" fill="none" stroke="#fff" stroke-width="2"/>`);

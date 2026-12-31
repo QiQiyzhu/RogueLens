@@ -129,7 +129,29 @@ function pulseHP(u,from,to,cap=u.v.hp){
   const count=t=>Math.floor(Math.max(0,t)/m.everyHP+1e-8);
   return (count(to)-count(from))*m.hpTick*cap;
 }
-const api={recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
+// The shared placement model uses first casts only. A lock before a
+// planned cast halts both charging mechanisms and drains SP, even at
+// full charge. Only a known time-based skill can be projected forward.
+function delayed(s,at,desired,bursts,until){
+  if(desired==null||!bursts?.length||desired+EPS<bursts[0])return desired;
+  if(!s||s.type==='passive')return desired;
+  if(s.source!=='time'||!(s.rate>0))return null;
+  let sp=Math.min(s.sp,s.initial),from=at,press=desired;
+  const pulse=t=>s.everySP?Math.floor((t-at)/s.everySP+EPS):0;
+  for(const b of bursts){
+    if(press+EPS<b)break;
+    if(b+15>until+EPS)return null;
+    const gain=(b-from)*s.rate+pulse(b)-pulse(from);
+    sp=Math.max(0,Math.min(s.sp,sp+gain)-15);
+    from=b+15;
+    const wait=M.recharge(s.sp-sp,s.rate,s.everySP,from-at);
+    if(wait==null)return null;
+    press=tick(Math.max(press,from+wait));
+    if(press>until+EPS)return null;
+  }
+  return press;
+}
+const api={delayed,recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
 if(common)module.exports=api;
 else root.LensCombat=api;
 })(globalThis);

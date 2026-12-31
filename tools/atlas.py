@@ -157,11 +157,15 @@ def stage(key, row, b, db, birth):
         return indices[code]
 
     device_map = {}
+    thorn_aliases = set()
     pre = b.get("predefines") or {}
     for t in (pre.get("tokenInsts") or []) + (pre.get("characterInsts") or []):
         alias = t.get("alias") or t["inst"]["characterKey"]
         where = point(board, t["position"])
         device_map[alias] = [*where, not t["hidden"]]
+        if t['inst']['characterKey'] == 'trap_760_skztzs':
+            assert t['inst']['level'] == 1
+            thorn_aliases.add(alias)
 
     def fragment(f, source):
         events = []
@@ -181,11 +185,12 @@ def stage(key, row, b, db, birth):
             if cls == "ACTIVATE_PREDEFINED" and code in device_map:
                 cell = device_map[code][:2]
             # id, path, count, delay and gap in milli-frames, occupancy flags,
-            # optional visibility name, choice, bundle, weight, device cell.
+            # optional visibility name, choice, bundle, weight, device cell and thorn marker.
             event = [kind, route, action["count"] if is_spawn else 1, round(action["preDelay"]*30000),
                      round(action["interval"]*30000) if is_spawn and action["count"] > 1 else 0, bit,
                      action["hiddenGroup"], action["randomSpawnGroupKey"], action["randomSpawnGroupPackKey"],
-                     action["weight"] if action["randomSpawnGroupKey"] else None, cell]
+                     action["weight"] if action["randomSpawnGroupKey"] else None, cell,
+                     1 if cell is not None and code in thorn_aliases else None]
             while event[-1] is None:
                 event.pop()
             events.append(event)
@@ -202,6 +207,9 @@ def stage(key, row, b, db, birth):
     for mode in MODE:
         rules, devices = derive_rules(b, mode, lookup)
         rules["occupied"] = [d[:2] for n, d in device_map.items() if devices.get(n, d[2])]
+        initial = [d[:2] for n, d in device_map.items() if n in thorn_aliases and devices.get(n, d[2])]
+        if initial:
+            rules['spines'] = initial
         modes.append(rules)
     opt = b["options"]
     result = dict(id=key, title=row["name"].strip() or "「」", karma=key in KARMA,
