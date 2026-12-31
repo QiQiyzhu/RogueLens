@@ -287,14 +287,19 @@ function create(party,all,places,h,plan){
     p.up=false;p.dead=true;p.end=t/FPS;p.fallsTo=cause;
     if(p.using)conclude(p,t,p.fallsTo);
   }
+  function hitSummon(p,t,cause){
+    if(p.hp>EPS)return;
+    if(p===token){remove(t,cause);remind(t);}
+    else p.up=false;
+  }
   function shock(t,damage,within=null,cause='意志震荡'){
     if(token&&(!within||within(token.anchor))){
       hurt(token,damage*(1-D.core.res/100));
-      if(token.hp<=EPS){remove(t,cause);remind(t);}
+      hitSummon(token,t,cause);
     }
     for(const q of crowns)if(q.up&&(!within||within(T.cell(q.key)))){
       hurt(q,damage*(1-D.oath.res/100));
-      if(q.hp<=EPS)q.up=false;
+      hitSummon(q,t,cause);
     }
   }
   function stop(t){
@@ -439,7 +444,7 @@ function create(party,all,places,h,plan){
   function summons(){
     return {token,crowns};
   }
-  return {hitThreshold,shock,clock,stop,act,boost,summons};
+  return {hitThreshold,hitSummon,shock,clock,stop,act,boost,summons};
 }
 
 const api={who,cost,medic,conflict,describe,pairTiles,tokenHealth,create};

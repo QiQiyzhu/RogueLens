@@ -1138,3 +1138,56 @@ scenario('无忧觉混乱排阵 · 模型、费用校正与藏品对照，335 �
   assert.match(await text('#sPanel'),/可用部署位只有 2 个/);
   await cmd('close');
 });
+
+scenario('阵雷预警 · 校时、换算法、补救、虚线格和 335 像素宽的地图',async({page,$,text})=>{
+  page.setDefaultTimeout(55000);
+  await page.goto(url+'#demo=thunder');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const click=(k,v)=>b(k,v).click();
+  const ready=()=>$('#sermonBoard[data-computing=false] .sbPick').waitFor();
+  const number=async(k,n)=>{
+    const q=$('#sPanel [data-sparam="'+k+'"]');
+    await q.fill(String(n));await q.press('Tab');
+  };
+  await ready();
+  assert.match(await text('#sMessage'),/首批漏 1 个/);
+  assert.equal(await $('#sMap .sbMark').count(),3);
+  assert.equal(await $('#sMap .sTile').count(),72);
+  assert.equal(await $('#sMap .sbCross3').getAttribute('data-sv'),'D24');
+  assert.match(await text('#sPanel'),/两种重叠算法得出了不同结果/);
+  await click('fBView','other');
+  assert.match(await text('#sMessage'),/清掉首批/);
+  await click('fBView','hit');
+  await click('fBTask','rescue');await ready();
+  assert.match(await text('.sbAdvice'),/延后部署.*维什戴尔[\s\S]*17 秒 D24←/);
+  assert.equal(await $('.sbScore b').innerText(),'8 / 12 → 12 / 12');
+  await click('fBView','repair');
+  assert.match(await text('#sMessage'),/43.07 秒 清掉首批/);
+  await click('fBTask','survey');await ready();
+  assert.equal(await $('#sPanel > .sbTable tbody tr').count(),3);
+  assert.match(await text('#sPanel > .sbTable'),/59,640/);
+  assert.ok(await $('#sMap .sbHigh').count()>0);
+  await click('fBSample','0');
+  assert.equal(await $('.sbAdvice').count(),0);
+  await click('cell','H25');
+  assert.match(await text('#sPanel'),/已有 3 个中心/);
+  await click('fBClear');
+  await click('cell','H25');await click('cell','D24');
+  await b('cell','D23').press('Enter');
+  assert.equal(await b('cell','D23').getAttribute('aria-pressed'),'true');
+  assert.equal(await b('cell','H25').getAttribute('aria-pressed'),'true');
+  await click('fBAt','1374');
+  assert.equal(await $('#sMap .sbHigh').count(),0);
+  assert.match(await text('#sNow'),/365 秒/);
+  await click('fBMerge','once');
+  await number('sf_boltTime',9.3);await number('sf_boltLag',1.5);
+  assert.match(await text('#sPanel'),/预警 \+4.3 秒/);
+  await click('fPanel','guide');await click('fPanel','bolt');
+  assert.equal(await $('#sPanel [data-sparam="sf_boltLag"]').inputValue(),'1.5');
+  assert.match(await text('#sMode'),/9.3 秒/);
+  await page.setViewportSize({width:335,height:800});
+  assert.ok((await b('cell','D23').boundingBox()).width>22);
+  for(const k of ['#sermonBoard','#sPanel','#sTabs','.sChart'])
+    assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),k);
+  await click('close');
+});

@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.18.0.0")]
+[assembly: AssemblyVersion("0.19.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -323,6 +323,31 @@ sealed class Lens : Form {
             if(storm!="true")throw new Exception("Sermon ranker results mismatched");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".storm.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            // Reuse the current formation. Select three centres through the
+            // rendered map, then verify that advice preserves the old prefix.
+            string marked=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector('#sermonBoard '+x);" +
+                "q('[data-sact=fPanel][data-sv=bolt]').click();" +
+                "for(const k of ['D24','E24','D23'])q('[data-sact=cell][data-sv='+k+']').dispatchEvent(new MouseEvent('click',{bubbles:true}));" +
+                "if(!q('.sbCross3[data-sv=D24]')||!q('#sMessage').textContent.includes('首批漏 1'))return false;" +
+                "q('[data-sact=fBTask][data-sv=rescue]').click();return true})()");
+            if(marked!="true")throw new Exception("Thunder centres unavailable");
+            done=false;
+            for(int i=0;i<250 && !done;++i){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "!!document.querySelector('#sermonBoard[open][data-computing=false] .sbAdvice')")=="true";
+            }
+            if(!done)throw new Exception("Thunder adjustment unavailable");
+            string bolts=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector('#sermonBoard '+x);" +
+                "if(!q('.sbAdvice').textContent.includes('前 9 次输入')||!q('.sbAdvice').textContent.includes('12 / 12'))return false;" +
+                "q('[data-sact=fBView][data-sv=repair]').click();" +
+                "return q('#sMessage').textContent.includes('清掉首批')})()");
+            if(bolts!="true")throw new Exception("Thunder replay mismatched");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".thunder.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             // A neutral numeric fixture exercises the real image import path
             // and bundled classifiers without requiring a game or saved frame.

@@ -9,6 +9,7 @@
 | 现在遇到的问题 | 打开对应的独立示例 |
 | --- | --- |
 | 战斗中，当前费用和待部署卡费是多少 | [读战斗部署栏，从截图核对](https://qiqiyzhu.github.io/RogueLens/#demo=hand) |
+| 三处落雷圈住主力，晚下人还来得及吗 | [无忧觉 · 阵雷落点与补救](https://qiqiyzhu.github.io/RogueLens/#demo=thunder) |
 | 思维混乱时，缺人、少费或晚开技能怎么办 | [无忧觉 · 藏品与逐手容错](https://qiqiyzhu.github.io/RogueLens/#demo=storm) |
 | 奎隆倒下后左路要不要补人 | [无忧觉 · 改排或补位](https://qiqiyzhu.github.io/RogueLens/#demo=sweep) |
 | 无忧觉费用够不够，哪一秒按技能 | [奎隆 · 部署、伤害与容错](https://qiqiyzhu.github.io/RogueLens/#demo=quilon) |
@@ -19,6 +20,12 @@
 | 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+[练习阵雷预警](https://qiqiyzhu.github.io/RogueLens/#demo=thunder)。在这组 N18 混乱示例中，奎隆现身后第 10.8 秒，D24、E24、D23 三处同时预警。按十字重叠各算一次，维什戴尔会在第 15.8 秒被击倒，最后漏一只铁矛头。点「查补救」，前九次输入保留，把她放到 D24 朝左的时刻由 +11.83 秒推迟到 +17 秒，+17.33 秒再开技能。仍支出 171 费，+43.07 秒清完首批。这个建议只在她还没下场时成立。若重叠只扣一次，原操作就能过。
+
+先暂停游戏再点选中心。「校准时刻」可改成自己的落雷秒数和反应时间。「遍历落点」检查地图边缘、单点与重叠组合。预警点由你指定，推演只算无忧觉的第二条生命和首批增援。[计算范围、伤害假设与复现](METHODS.md#阵雷预警与补救)
+
+![Windows 版阵雷预警，三处中心、九个保留输入和推迟维什戴尔部署的时刻](media/thunder.png)
 
 [试试 N18 思维混乱排阵](https://qiqiyzhu.github.io/RogueLens/#demo=storm)。假设已把主力送过河，伊内丝放 E20 朝上，阿米娅 D18 朝右，维娜 C22 朝左。奎隆现身时开伊内丝二技能，+1.5 秒放 Mon3tr。点「慢按」查哪一步迟按会失败，点「条件」用实战头像费用逐人覆盖估算。
 

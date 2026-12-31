@@ -146,6 +146,77 @@ function book(set,order,income=[]){
 }
 
 
+// A forecast has an impact frame relative to the reappearance of Quilon,
+// and up to three distinct target cells. An empty list samples occupancy
+// without assuming that a random roll is known. Keep the damage clock
+// independent of deployed operators, attack buffs and ore conditions.
+function covers(a,b){
+  return Math.abs((a%64)-(b%64))+Math.abs((a>>6)-(b>>6))<=1;
+}
+function thunder(list,trace=false){
+  const hits=new Map(),records=[];
+  const weather={u:{name:'阵雷'},kills:0,damage:0};
+  const {cnt,value}=D.storm;
+  for(const row of list){
+    const {t,cells}=row;
+    if(!Number.isInteger(t)||t< -fr(3)||t>fr(150)||hits.has(t)||
+        !Array.isArray(cells)||cells.length>cnt||new Set(cells).size!==cells.length||
+        cells.some(k=>!Number.isInteger(k)||k<0||k>=8*64||k%64>=25))
+      throw new RangeError('Invalid lightning event');
+    hits.set(t,{t,cells,merge:!!row.merge});
+  }
+  function tick(t,all,direct,foes,strike){
+    const row=hits.get(t);
+    if(!row)return;
+    const snapshot=[],affected=[];
+    function collect(id,name,key,hp,type,p){
+      if(key==null)return;
+      const n=row.cells.reduce((r,k)=>r+Number(covers(key,k)),0);
+      const v={id,name,key,hp,type,n};
+      if(trace)snapshot.push(v);
+      if(n)affected.push({v,p,count:row.merge?1:n});
+    }
+    // Capture everyone on the same frame. A forced return or a blade
+    // spawned by the impact cannot make a second tile check this frame.
+    for(const p of all)if(present(p)&&!p.isFire&&!p.isDevice&&!p.isolated)
+      collect('p'+p.u.name,p.u.name,cellOf(p),p.hp,'ally',p);
+    const summons=direct?.summons();
+    if(summons?.token){
+      const p=summons.token;
+      collect('core','重构体',p.onTile,p.hp,'token',p);
+    }
+    for(const p of summons?.crowns||[])if(p.up)
+      collect('o'+p.key,'黄金盟誓',p.key,p.hp,'token',p);
+    for(const f of foes)if(f.pos&&f.life>EPS&&f.arrival==null&&!f.isolated)
+      collect('e'+f.index,f.index?f.r.enemy.name:'奎隆',f.pos.key,f.life,f.index?'enemy':'boss',f);
+    for(const {v,p,count} of affected){
+      v.raw=value*count;
+      if(v.type==='boss'||v.type==='enemy'){
+        // A hit counter loses one unit per distinct damaging event.
+        // Bypass operator scaling and still trigger the ordinary death path.
+        for(let i=0;i<count&&p.life>EPS;i++)strike(weather,p,value,t);
+        v.after=p.life;v.down=p.life<=EPS;
+      }else{
+        const form=p.kind==='melt'&&p.using;
+        p.hp-=v.raw;p.lost+=v.raw;
+        if(v.type==='token')direct.hitSummon(p,t,'阵雷');
+        else if(p.special)direct.hitThreshold(p,t,'阵雷');
+        else if(p.hp<=EPS){
+          p.up=false;p.dead=true;p.end=sec(t);p.fallsTo='阵雷';
+          if(p.using&&p.casts.length)p.casts.at(-1).interrupted=true;
+        }
+        v.returned=!!form&&!p.using&&!p.dead;
+        v.after=Math.max(0,p.hp);v.down=p.hp<=EPS||!p.up;
+      }
+      v.lost=v.hp-v.after;
+    }
+    direct?.stop(t);
+    if(trace)records.push({...row,snapshot});
+  }
+  return {records,tick};
+}
+
+
 // First pair of side lanes. Use their configured centre lines and stop
 // their own path clocks while blocked. Aiming wind-up is a scenario
 // parameter, not an extracted animation timestamp.
@@ -225,7 +296,8 @@ function threat(set,opts){
   const who=p=>p.u?.name||(p.isCore?'重构体':'黄金盟誓');
   const lane=f=>f.pos?S.coord(T.cell(f.pos.key)):'';
   const allied=p=>present(p)&&p.u;
-  let create;
+  const bolts=opts.bolts?.length?thunder(opts.bolts,log):null;
+  let create,strike;
   const release=fr(D.phases[2].interval);
   function add(v){
     const f=create(v,aux.length+1);
@@ -235,8 +307,8 @@ function threat(set,opts){
     f.stock=v.blade?D.escort.blades:0;f.drift=0;f.slowFrames=0;f.snared=0;
     aux.push(f);
   }
-  function attach(foe){
-    create=foe;
+  function attach(foe,settle){
+    create=foe;strike=settle;
     if(enabled)for(const v of set.side)add(v);
   }
   function inRange(p,area){
@@ -341,7 +413,9 @@ function threat(set,opts){
     return true;
   }
   function advance(t,foes,all,direct){
-    if(!enabled||!aux.length||t<aux[0].spawn)return;
+    if(!enabled||!aux.length||t<aux[0].spawn){
+      bolts?.tick(t,all,direct,foes,strike);return;
+    }
     foes.length=1;
     const friends=all.filter(allied);
     const agent=friends.find(p=>p.kind==='agent');
@@ -388,6 +462,7 @@ function threat(set,opts){
       }
       foes.push(f);
     }
+    bolts?.tick(t,all,direct,foes,strike);
     for(let i=pending.length-1;i>=0;i--){
       if(pending[i].t<=t)hit(t,pending.splice(i,1)[0],direct);
     }
@@ -402,14 +477,15 @@ function threat(set,opts){
     }
   }
   function report(){
-    return {shocks,events,units:aux.map(f=>({id:f.index,name:f.r.enemy.name,start:S.coord(f.r.start.map(Math.round)),
+    return {shocks,events,bolts:bolts?.records||[],units:aux.map(f=>({id:f.index,name:f.r.enemy.name,start:S.coord(f.r.start.map(Math.round)),
       lifeCost:f.r.enemy.lifeCost,eta:f.path.eta,stock:f.stock,ledger:f.ledger,
       parent:f.path.parent,route:f.path.route,
       at:f.spawn,first:f.firstHit,death:f.death,arrival:f.arrival,remaining:f.life,initial:f.initial,
       blockAt:f.blockAt,shots:f.claim,landed:f.hitsDealt,lag:f.stopped,pauses:f.pauses,
       snared:f.snared,slow:f.slowFrames}))};
   }
-  return {attach,advance,targets,sort,notify,report,inRange,pending:unfinished};
+  return {attach,advance,targets,sort,notify,report,inRange,pending:unfinished,
+    prelude:bolts?(t,all,direct)=>bolts.tick(t,all,direct,[],null):null};
 }
 
 
@@ -946,7 +1022,7 @@ function report(set,opts={},progress=()=>{}){
     initial:set.dp,seconds:sec(set.steps+1),prelude:set.prelude,slots:set.slots,rate:set.rate};
 }
 
-const api={path,prepare,menu,escorts,spearRoute,spearAt,threat,timeline,location,signature,tag,wallet,pay,conflict,book,wards,battle,validPayments,lockPayments,run,geometric,brief,solve,scenario,paired,variations,probes,compactTrial,show,report};
+const api={path,prepare,menu,thunder,covers,escorts,spearRoute,spearAt,threat,timeline,location,signature,tag,wallet,pay,conflict,book,wards,battle,validPayments,lockPayments,run,geometric,brief,solve,scenario,paired,variations,probes,compactTrial,show,report};
 if(node)module.exports=api;
 else root.LensSermonRun=api;
 })(globalThis);

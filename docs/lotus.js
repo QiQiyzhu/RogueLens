@@ -1041,8 +1041,9 @@ function focus(moves,enemy,positions,waves,opts){
       if(direct)direct.stop(t);
     }
   }
-  if(visit||direct)for(let t=-(opts.prelude||0);t<0;t++){
+  if(visit||direct||opts.wave?.prelude)for(let t=-(opts.prelude||0);t<0;t++){
     board(t);
+    opts.wave?.prelude?.(t,all,direct);
     if(direct&&opts.cold){
       h.haste=angel?.up?angel.speed:0;
       direct.act(t,null,punch);
@@ -1051,7 +1052,7 @@ function focus(moves,enemy,positions,waves,opts){
   const f=foe({r:{enemy,eta:opts.wave?(steps+1)/fps:Infinity}},0),foes=[f];
   if(opts.wave){
     h.wave=opts.wave;
-    h.wave.attach(foe);
+    h.wave.attach(foe,(p,f,amount,t)=>settle(p,f,amount,t,h,'true'));
   }
   h.lm=party.find(p=>p.u.name==='蕾缪安');
   h.knight=party.find(p=>p.kind==='liberator');

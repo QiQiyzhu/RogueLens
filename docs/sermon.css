@@ -240,3 +240,43 @@
  #sermonBoard[data-sermon=fight] .sgStep{padding:5px 4px;grid-template-columns:minmax(96px,1.6fr) repeat(3,minmax(0,1fr));font-size:11px}
  #sermonBoard .sgStep i,#sermonBoard .sgStep small,#sermonBoard[data-sermon=fight] .sgStep.sgHeader{font-size:10px}
 }
+
+@media(max-width:900px){
+ #sermonBoard[data-sermon=fight] #sMap.sbBoard{height:min(88vw,470px);min-height:276px}
+}
+/* One observed lightning warning. Dotted edges can be centres too. */
+.sTile.sbOuter rect{fill:#11181b;stroke:#3d4b52;stroke-dasharray:3 4}
+.sTile.sbCross1 rect{fill:#49402c;stroke:#c09c5d}
+.sTile.sbCross2 rect{fill:#754331;stroke:#f4a66e}
+.sTile.sbCross3 rect{fill:#82323e;stroke:#ff997f}
+.sTile.sbMark rect{stroke:#ffdea1;stroke-width:2.7;stroke-dasharray:none}
+.sMap text.sbCount{font:700 11px var(--mono);fill:#ffebb9;paint-order:stroke;stroke:#281707;stroke-width:2}
+.sMap circle.sbHigh{fill:#ff746b;stroke:#211d1b;stroke-width:1}
+.sMap circle.sbLow{fill:#fbc974;stroke:#211d1b;stroke-width:1}
+.sbPick,.sbMarks{font-size:13px;color:#c7d3d8}
+.sbPick small,.sbMarks small{margin-left:auto;color:#a8b7be}
+.sbMarks button{font-variant-numeric:tabular-nums}
+.sbList{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sbVictim,.sbAdvice{background:#192228;border-radius:8px;padding:9px 10px}
+.sbVictim>div,.sbPending,.sbDiff,.sbScore{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.sbVictim span,.sbVictim b{font-size:13px;color:#cde8dd}
+.sbVictim b,.sbScore b{font-family:var(--mono);letter-spacing:-.3px;font-weight:600}
+.sbVictim small,.sbDiff small,.sbPick small,.sbMarks small{font-size:12px;color:#b2c1ca}
+.sbVictim small{margin-top:4px}
+.sbVictim.foe span,.sbVictim.foe b{color:#f2bf98}
+.sbVictim.dead{background:#392625}
+.sbVictim.dead b{color:#ffb096}
+.sbAdvice{background:#162a27;border:1px solid #2e554b;display:grid;gap:8px;padding:12px}
+.sbAdvice>strong,.sbScore b{font-size:16px;color:#9ce6cc}
+.sbAdvice summary,.sbMore summary{font-weight:600;color:#cbd9db;cursor:pointer}
+.sbAdvice details[open] summary,.sbMore[open] summary{margin-bottom:8px}
+.sbPending,.sbScore{font-size:13px;border-radius:6px;padding:8px 10px;background:#151c1f}
+.sbDiff{width:100%;text-align:left;background:#192328;border-color:#354248}
+.sbDiff small{font-size:13px;color:#d0dde0;overflow-wrap:anywhere}
+.sbTable{width:100%;border-collapse:collapse;line-height:1.9;font-size:12px;font-variant-numeric:tabular-nums}
+.sbTable th{font-weight:500;color:#abbac1}
+.sbTable :is(td,th){border-bottom:1px solid #405052;text-align:right;padding:2px 4px;white-space:normal}
+.sbTable :is(td,th):first-child{text-align:left}
+.sbTable tbody td:last-child{color:#bbe3d1}
+@media(max-width:1140px){.sbList{grid-template-columns:1fr}.sbVictim{padding:7px 10px}}
+@media(max-width:430px){.sbTable{font-size:11px}.sbTable :is(td,th){padding-inline:1px}.sbAdvice{padding:8px}}
