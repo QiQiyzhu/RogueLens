@@ -128,8 +128,8 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
-  if(!s&&['sermon','quilon','sweep','storm','thunder'].includes(p.get('demo'))){
-    closeModal();sermonUI.open(p.get('demo')==='thunder'?'thunder':p.get('demo')==='storm'?'storm':p.get('demo')==='sweep'?'sweep':p.get('demo')==='quilon'?'power':true);
+  if(!s&&['sermon','quilon','sweep','storm','thunder','late'].includes(p.get('demo'))){
+    closeModal();sermonUI.open(p.get('demo')==='late'?'late':p.get('demo')==='thunder'?'thunder':p.get('demo')==='storm'?'storm':p.get('demo')==='sweep'?'sweep':p.get('demo')==='quilon'?'power':true);
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }

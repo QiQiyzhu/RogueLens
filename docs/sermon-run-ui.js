@@ -5,7 +5,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   const presets=['“文明的存续”','光环','《第二经济改革法》','骑士戒律·新编','医者-妙手'];
   const toggles=[...presets,'金酒之杯','《大静谧》','“复仇者”','“苦痛的快乐”','统帅肖像','投币玩具','折戟-破釜沉舟','老近卫军之锋','损坏的左轮弹巢'];
   const stamp=t=>(t>0?'+':t<0?'−':'')+ft(Math.abs(t));
-  const pages={moves:'操作',damage:'伤害',test:'容错',tail:'收尾',guide:'排阵',bolt:'阵雷',params:'条件'};
+  const pages={moves:'操作',damage:'伤害',test:'容错',tail:'收尾',guide:'排阵',bolt:'阵雷',rear:'莲座',params:'条件'};
   const Y=window.LensSermonSweep;
   const box=$('sermonBoard');
   const group=(key,items,current)=>`<div class="sSwitch">${items.map(([v,s])=>btn(key,v,s,v===current)).join('')}</div>`;
@@ -13,13 +13,15 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   let tail,branch=0,details='steps',enemyId=0;
   let undoHand=null;
   let guide,planIndex=0,section='do',last='moves';
-  let modelBase=true,demoBolt=false;
+  let modelBase=true,demoBolt=false,demoLate=false;
   const lightning=window.LensSermonThunderUI({$,esc,btn,number,stats,part,note,warn,group,fmt,ft,stamp,num,
     verdict,move,draw,stop,start,busy:()=>working,moves});
+  const rear=window.LensSermonRearUI({esc,btn,stats,part,note,warn,group,stamp,num,
+    move,draw,stop,start,select:i=>{pick=i;},busy:()=>working,moves,change});
   const beam=()=>pane==='bolt'?lightning.map():null;
-  const info=()=>pane==='guide'||pane==='bolt'&&modelBase?guide:report;
+  const info=()=>pane==='rear'?rear.info():pane==='guide'||pane==='bolt'&&modelBase?guide:report;
   const basis=()=>modelBase?guide?.rows[planIndex]:report?.rows[side];
-  const selection=()=>pane==='bolt'?lightning.current()||basis():pane==='guide'?guide?.rows[planIndex]:
+  const selection=()=>pane==='rear'?rear.current():pane==='bolt'?lightning.current()||basis():pane==='guide'?guide?.rows[planIndex]:
     pane==='tail'&&tail?tail.rows[branch]:report?.rows[side];
   const which=()=>selection()?.rows[pick];
   function stop(){
@@ -28,14 +30,14 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     box.dataset.computing='false';
   }
   function clear(){
-    lightning.reset();undoHand=null;
+    lightning.reset();rear.reset();undoHand=null;
     stop();ctx=z=source=report=tail=guide=null;planIndex=0;section='do';failed=false;branch=0;details='steps';enemyId=0;
   }
-  function init(end=false,storm=false,demo=false){
-    clear();modelBase=true;demoBolt=demo;
+  function init(end=false,storm=false,demo=false,late=false){
+    clear();modelBase=true;demoBolt=demo;demoLate=late;
     options={card:{},bankLag:0,withhold:0,wave:true,credit:true,wait:false,tap:.3,spacing:.8,wind:1,skip:[],reserve:0,
       roundUp:false,fresh:false,treatOnly:false,reaction:1,slow:true,bindScale:1,inheritWait:false};
-    pane=demo?'bolt':storm?'guide':end?'tail':'moves';last=pane;side=0;pick=0;
+    pane=late?'rear':demo?'bolt':storm?'guide':end?'tail':'moves';last=pane;side=0;pick=0;
   }
   function bind(scene,record,data,cfg){
     if(z===record)return;
@@ -46,10 +48,10 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     pick=side=0;
   }
   function invalidate(){
-    lightning.reset();stop();report=tail=guide=null;planIndex=0;section='do';failed=false;pick=side=branch=enemyId=0;details='steps';
+    lightning.reset();rear.reset();stop();report=tail=guide=null;planIndex=0;section='do';failed=false;pick=side=branch=enemyId=0;details='steps';
   }
   function start(finish=false){
-    const expert=finish==='guide',bolt=finish?.task?finish:null;
+    const expert=finish==='guide',bolt=finish?.task?finish:null,late=bolt?.task==='rear';
     if(!ctx||working||!bolt&&(expert?guide:finish?tail||!report:report)||failed||!z.final.length)return;
     const sweep=!bolt&&!expert&&finish?report.outline:null;
     const changes=expert?matchups():[];
@@ -58,6 +60,10 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     working=true;box.dataset.computing='true';
     const progress=info=>{
       if(id!==job)return;
+      if(late){
+        if($('srProgress'))$('srProgress').textContent=info.stage+' · '+num(info.visits)+' 次';
+        return;
+      }
       if(bolt){
         if($('sbProgress'))$('sbProgress').textContent=info.stage+' · '+num(info.visits)+' / '+num(info.total);
         return;
@@ -69,6 +75,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     const done=value=>{
       if(id!==job||!box.open)return;
       stop();
+      if(late){rear.complete(value);draw(true);return;}
       if(bolt){lightning.complete(bolt.task,value);draw();return;}
       if(expert)guide=value;
       else if(finish)tail=value;
@@ -90,6 +97,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
           const set=N.prepare(ctx,z,options);
           if(bolt){
             const B=window.LensSermonThunder;
+            if(late){done(window.LensSermonRear.review(set,B.restore(set,bolt.plan),bolt.cfg,progress));return;}
             done(B[bolt.task](set,B.restore(set,bolt.plan),bolt.cfg,progress));return;
           }
           done(expert?window.LensSermonGuide.recommend(set,window.RLSermonGuideData,changes,progress):
@@ -98,7 +106,8 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       },32);
     };
     try{
-      worker=new Worker('sermon-worker.js');
+      const rev=document.querySelector('script[src^="sermon-run-ui.js"]')?.src.match(/\?v=[a-f0-9]{12}$/)?.[0]||'';
+      worker=new Worker('sermon-worker.js'+rev);
       worker.onmessage=e=>{
         if(e.data.info)progress(e.data.info);
         else if(e.data.failed)fallback();
@@ -118,7 +127,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     const done=r.fall!=null&&at>=r.fall;
     const live=r.patients.filter(p=>p.t<=now&&now<p.stop);
     const amount=F.D.fire.resistance**live.length;
-    const next=r.actions.find(o=>o.t>at);
+    const next=r.actions.find(o=>o.t>at&&(!r.rear||o.t<=r.rear.critical));
     const entries=r.actions.filter(q=>!q.manual&&q.t<=now)
       .map(q=>({t:q.t,value:-q.cost})).concat(r.income.filter(q=>q.t<=now&&options.credit!==false&&!r.conservative).map(q=>({t:q.t,value:q.amount})));
     entries.sort((a,b)=>a.t-b.t||b.value-a.value);
@@ -153,6 +162,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     const r=selection();
     if(!r||v.phase!==2)return t;
     const elapsed=t-z.k.debut;
+    if(r.rear&&v.r.enemy.name==='托生莲座')return null;
     if(r.fall!=null&&v.shift>z.k.debut+r.fall)return null;
     const q=r.threat.units.find(p=>!p.parent&&p.name===v.r.enemy.name&&p.start===S.coord(v.r.start)&&p.at===v.at-z.k.debut);
     if(!q)return t;
@@ -161,7 +171,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   }
   function graph(s){
     const r=selection();
-    if(r.sweep&&(pane!=='guide'&&pane!=='bolt'||s.now>=fr(20)&&r.released))return tailGraph(s,r);
+    if(r.sweep&&(!r.rear||r.released)&&(pane!=='guide'&&pane!=='bolt'||s.now>=fr(20)&&r.released))return tailGraph(s,r);
     const x=t=>fmt(400*t/zDuration()),y=n=>fmt(68-64*n/ctx.enemy.health);
     const trend=r.life.map(([t,n])=>`${x(t)},${y(n)}`).join(' ');
     const keyT=Math.max(0,Math.min(zDuration(),s.at));
@@ -180,6 +190,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   function summary(){
     const r=selection();
     if(!r)return '';
+    if(r.rear)return rear.caption(r)+' · 只核算本次决战';
     if(r.sweep)return verdict(r.stats)+' · 只核算奎隆和首批增援';
     return (r.fall==null?'到终点剩 '+num(r.left):ft(r.fall)+' 击倒首领')+
       (r.rest?' · 尚有 '+r.rest+' 个增援':'')+(r.waiting?' · '+r.waiting+' 个待出场':'')+(r.possible?' · '+r.possible+' 个事件未计':'')+' · 只算第二条生命';
@@ -194,6 +205,10 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     const r=selection();
     if(!r?.released)return [];
     const now=Math.min(t-z.k.debut,r.until),out=[];
+    if(r.threat.ride){
+      const pos=window.LensSermonRear.seatPosition(ctx,r,now);
+      if(pos)out.push({r:{id:'lateSeat',ride:true},pos});
+    }
     for(const q of r.threat.units){
       if(!q.parent||!aliveAt(q,now))continue;
       const elapsed=now-q.pauses.reduce((n,[a,b])=>n+Math.max(0,Math.min(b,now+1)-a),0);
@@ -230,23 +245,23 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     const start=Math.max(0,Math.min(fr(20),s.now));
     const end=Math.max(fr(25),r.until);
     const x=t=>fmt(65+310*Math.max(0,Math.min(1,(t-start)/(end-start))));
-    const mark=x(s.now);
+    const mark=x(s.now),height=Math.max(68,rows.length*16+4);
     const bands=rows.map((q,i)=>{
       const t=until(q)??r.until;
-      const color=q.arrival!=null?'#ed897c':q.death!=null?'#7bd3b2':'#e5bb78';
-      const short=q.name.includes('妒')?'妒':q.name.includes('盛怒')?'盛怒':'新硎';
+      const color=q.seat?'#83c5e0':q.arrival!=null?'#ed897c':q.death!=null?'#7bd3b2':'#e5bb78';
+      const short=q.seat?'莲座':q.name.includes('妒')?'妒':q.name.includes('盛怒')?'盛怒':'新硎';
       const y=10+i*16;
-      const hits=aliveAt(q,s.now)?Math.ceil(hpAt(q,s.now)*100/q.initial)+'%':s.now<q.at?'等':q.arrival!=null?'漏':'倒';
+      const hits=aliveAt(q,s.now)?Math.ceil(hpAt(q,s.now)*100/q.initial)+'%':s.now<q.at?'等':q.arrival!=null?(q.seat?'出':'漏'):'倒';
       return `<text x="0" y="${y+3}">${q.start} ${short}</text>
         <path d="M${x(q.at)} ${y}H${x(t)}" stroke="${color}" stroke-opacity=".35" stroke-width="7"/>
         <path d="M${x(q.at)} ${y}H${x(Math.max(q.at,Math.min(t,s.now)))}" stroke="${color}" stroke-width="7"/>
         <circle cx="${x(t)}" cy="${y}" r="3.5" fill="${color}"/>
         <text x="408" y="${y+3}" text-anchor="end">${hits}</text>`;
     });
-    return `<div class="sfHp sfFinish"><div><b>${s.done?'首批在场 '+s.left+' 个':'奎隆剩余 '+num(s.hp)}</b><span>${stamp(s.at)} · ${s.live.length} 团火</span></div>
-      <svg viewBox="0 0 410 68" role="img" aria-label="首批增援的出场、去向与当前剩余生命">${bands.join('')}
-        ${r.fall!=null&&r.fall>=start?`<path d="M${x(r.fall)} 0V68" stroke="#e8ba8f" stroke-width="1" stroke-dasharray="2 3"/>`:''}
-        <path d="M${mark} 0V68" stroke="#ffddb0" stroke-width="1.8"/></svg>
+    return `<div class="sfHp sfFinish"><div><b>${s.done?(r.rear?'增援在场 ':'首批在场 ')+s.left+' 个':'奎隆剩余 '+num(s.hp)}</b><span>${stamp(s.at)} · ${s.live.length} 团火</span></div>
+      <svg viewBox="0 0 410 ${height}" role="img" aria-label="增援的出场、去向与当前剩余生命">${bands.join('')}
+        ${r.fall!=null&&r.fall>=start?`<path d="M${x(r.fall)} 0V${height}" stroke="#e8ba8f" stroke-width="1" stroke-dasharray="2 3"/>`:''}
+        <path d="M${mark} 0V${height}" stroke="#ffddb0" stroke-width="1.8"/></svg>
       <div><small>${stamp(start)}</small><small>${r.stats.transport?'红条为漏怪':'虚线为首领击倒时刻'}</small><small>${stamp(end)}</small></div></div>`;
   }
 
@@ -475,7 +490,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
 
   function moves(){
     const r=selection();
-    const plan=r.actions.map(q=>{
+    const plan=r.actions.filter(q=>!r.rear||q.t<=r.rear.critical).map(q=>{
       const desc=q.manual?esc(q.skill):esc(q.label.split(' / ')[0]);
       const tail=q.manual?(q.t>q.wanted?'让出 '+ft(q.t-q.wanted):'开技能'):
         q.cost+' 费 · 余 '+Math.floor(q.bank+1e-8);
@@ -486,10 +501,10 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     return `${part('从奎隆现身起算',`<small>负数为现身前 · 净回费 ${fmt(info().rate)} / 秒</small>`)}
       <div class="sList sfEvents">${plan||note('当前条件下未找到可执行的操作。请检查费用和可用人员。')}</div>
       ${absent.length?note('未排入这轮输出的乘客有 '+absent.join('、')+'。'):''}
-      ${note(`起手 ${fmt(info().initial)} 费，实际支出 ${r.cost} 费，命中回费 ${r.income.reduce((a,v)=>a+v.amount,0)} 费。`)}
-      ${pane!=='guide'&&pane!=='bolt'&&r.fall!=null&&options.wave?btn('fPanel','tail','接着看增援与收尾',true):''}
+      ${note(`起手 ${fmt(info().initial)} 费，实际支出 ${r.cost} 费，命中回费 ${r.income.filter(q=>!r.rear||q.t<=r.rear.critical).reduce((a,v)=>a+v.amount,0)} 费。`)}
+      ${pane!=='guide'&&pane!=='bolt'&&pane!=='rear'&&r.fall!=null&&options.wave?btn('fPanel','tail','接着看增援与收尾',true):''}
       ${note('点操作行看对应时间与射程。位置数字按下场顺序标记。每次开技需等上一步操作完成。手动间隔 '+options.tap+' 秒。')}
-      ${issue(r)}
+      ${r.rear?note('只列主路结束前的操作。空载莲座后续路线见「莲座」。'):issue(r)}
       ${r.ignored.length?warn('费用或位置不足，已跳过 '+r.ignored.map(esc).join('、')):''}`;
   }
   function damage(){
@@ -570,8 +585,9 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       <div class="sInline">${z.final.map(u=>btn('fWant',u.name,esc(u.name),!options.skip.includes(u.name))).join('')}</div>
       ${part('试算藏品',btn('fPreset','','高配示例')+btn('fStorm','','混乱示例'))}
       <div class="sInline">${toggles.map(n=>btn('fItem',n,esc(n),source.relics.includes(n))).join('')}</div>
+      ${btn('fLate','','练习第 40 秒莲座与补位')}
       ${note('联排会同时考虑费用、开技、射程和首批接敌。默认避开奎隆行进格，不预支未来回费，只购买首个重构体。')}
-      ${note('首领输出以无阻挡抵达时刻为限。击倒后，收尾计算至首批离场或第 95 秒。尼卢火按这次部署动态计算。额外留人、伊内丝对奎隆的控制和首批以后的操船与增援未计。选定排法后可在「阵雷」单独指定落点。')}
+      ${note('首领输出以无阻挡抵达时刻为限。击倒后，收尾计算至首批离场或第 95 秒。尼卢火按这次部署动态计算。额外留人、伊内丝对奎隆的控制和首批以后的操船与增援未计。选定排法后可在「阵雷」指定落点，或在「莲座」单独追踪第 40 秒召唤。')}
       ${note('按钮只影响本次推演。请在队伍页标记未送达者，回到校时页可改净回费。')}`;
   }
   function panel(){
@@ -580,6 +596,15 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     if(!z.final.length)return nav+warn('还没有到达无忧觉的乘客。先在队伍页安排送船，或试用高配示例。')+
       `<div class="sInline">${btn('tab','crew','选乘客')}${btn('fPreset','','高配示例')}</div>`;
     if(pane==='guide')return nav+guidePanel();
+    if(pane==='rear'){
+      if(!options.wave)return nav+warn('复核莲座需要首批增援。请在「条件」中勾选两路增援。');
+      if(demoLate||basis()){
+        rear.enter(ctx,z,options,demoLate?null:basis(),demoLate,source.ore);
+        const origin=demoLate?'':note('按「'+(modelBase?'排阵':esc(report.labels[side]))+'」的首轮站位复算。未叠加阵雷和收尾改排。');
+        return nav+origin+rear.panel();
+      }
+      if(modelBase)return nav+guidePanel();
+    }
     if(pane==='bolt'){
       if(!options.wave)return nav+warn('阵雷推演需要首批增援。请在「条件」中勾选两路增援。');
       if(modelBase&&!guide?.rows.length)return nav+guidePanel();
@@ -608,12 +633,13 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
 
   function action(key,v){
     if(!key.startsWith('f')||key==='face'||key==='fire'||key==='fast')return false;
+    if(pane==='rear'&&rear.action(key,v))return true;
     if(pane==='bolt'&&lightning.action(key,v))return true;
     if(key==='fPanel'){
       const prev=pane;
-      if(v==='bolt'&&prev!=='bolt'){
+      if((v==='bolt'||v==='rear')&&prev!==v){
         if(prev==='guide')modelBase=true;
-        else if(prev!=='params')modelBase=false;
+        else if(!['bolt','rear','params'].includes(prev))modelBase=false;
         else if(!guide&&!report)modelBase=true;
         pick=0;
       }
@@ -623,9 +649,11 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       if(v==='guide'&&guide?.rows.length)focusPlan();
       if(v==='tail'&&tail)focusFinish();
       if(v==='bolt'&&beam())move(z.k.debut+Math.min(beam().t,selection().until));
-      if((prev==='tail'||prev==='guide'||prev==='bolt')&&v!=='tail'&&v!=='guide'&&v!=='bolt'){
+      if(v==='rear'&&prev!==v&&rear.current())rear.focus();
+      const extra=['tail','guide','bolt','rear'];
+      if(extra.includes(prev)&&!extra.includes(v)){
         pick=0;
-        if(report)move(z.k.debut+Math.min(fr(20.5),selection().until));
+        if(report&&selection())move(z.k.debut+Math.min(fr(20.5),selection().until));
       }
       draw(true);return true;
     }
@@ -638,7 +666,8 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       if(q)move(z.k.debut+Math.max(q.at,(until(q)??selection().until)-1));
       draw();return true;
     }
-    if(key==='fRun'){invalidate();pane=last==='bolt'?'bolt':last==='guide'?'guide':'moves';draw(true);return true;}
+    if(key==='fRun'){invalidate();pane=['rear','bolt','guide'].includes(last)?last:'moves';draw(true);return true;}
+    if(key==='fLate'){change('late');return true;}
     if(key==='fStorm'){change('storm');return true;}
     if(key==='fPlan'){
       planIndex=+v;
@@ -679,6 +708,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   }
   function edit(k,v){
     if(!k.startsWith('sf_'))return false;
+    if(pane==='rear'&&rear.edit(k,v))return true;
     if(pane==='bolt'&&lightning.edit(k,v))return true;
     const key=k.slice(3);
     if(key==='ore'){change('ore',v);return true;}

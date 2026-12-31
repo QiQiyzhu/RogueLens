@@ -18,6 +18,7 @@
 | 战斗中，当前费用和待部署卡费是多少 | [读战斗部署栏，从截图核对](https://qiqiyzhu.github.io/RogueLens/#demo=hand) |
 | 三处落雷圈住主力，晚下人还来得及吗 | [无忧觉 · 阵雷落点与补救](https://qiqiyzhu.github.io/RogueLens/#demo=thunder) |
 | 思维混乱时，缺人、少费或晚开技能怎么办 | [无忧觉 · 藏品与逐手容错](https://qiqiyzhu.github.io/RogueLens/#demo=storm) |
+| 接近第 40 秒才打倒奎隆，如何补位或提前开技 | [无忧觉 · 莲座与转场复测](https://qiqiyzhu.github.io/RogueLens/#demo=late) |
 | 奎隆倒下后左路要不要补人 | [无忧觉 · 改排或补位](https://qiqiyzhu.github.io/RogueLens/#demo=sweep) |
 | 无忧觉费用够不够，哪一秒按技能 | [奎隆 · 部署、伤害与容错](https://qiqiyzhu.github.io/RogueLens/#demo=quilon) |
 | 第四结局带谁上船，决战该面向哪里 | [授法 · 送船、清火与决战](https://qiqiyzhu.github.io/RogueLens/#demo=sermon) |
@@ -27,6 +28,16 @@
 | 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+[练习无忧觉第 40 秒的莲座](https://qiqiyzhu.github.io/RogueLens/#demo=late)。示例里有金酒之杯、光环等八件藏品。时间从奎隆在无忧觉现身时算起，负数表示转场时先部署。90 锭方案先摆玛恩纳 E22 朝左、维娜·维多利亚 C22 朝左、Mon3tr E24 朝左并把重构体放在 D22，最后放维什戴尔 D18 朝右。点「这组出手」可逐项核对费用与技能。
+
+- **已经打倒奎隆**　若按原方案在 +43 秒击倒，左路的「盛怒」还会在 +57.17 秒进门。+44 秒把伊内丝放在 E21 朝下，支出 13 费，+50 秒开二技能，预计 +59.5 秒清完会扣生命的敌人。
+- **还没开始打**　这套开局怕少带费或晚开技能。点「调开技」，把 Mon3tr 由 +3.17 秒改到 +9 秒、玛恩纳由 +24 秒改到 +23 秒。按新时间回放时，伊内丝的落地时间也会跟着首领倒下的时刻变。不要把两份时间表混用。
+- **只想看船**　点「莲座」查实际接触、装载和空载经过的时间。已装载后，画面的「舟」会比空载参照走得慢。莲座走进终点不扣生命，但提前带走主力会影响后续火力。
+
+![无忧觉晚补伊内丝，玛恩纳与 Mon3tr 调整前后的开技时刻](media/late.png)
+
+85、90、95 锭示例分别把玛恩纳开技下限设为 16、24、30 秒。要只改一项，可在「提前规划」手填秒数。以上是单关部分阶段的数值推演，未计算整局 N18 胜率。[机制来源、限制与三组独立复测](METHODS.md#无忧觉第二批莲座)。
 
 [练习阵雷预警](https://qiqiyzhu.github.io/RogueLens/#demo=thunder)。在这组 N18 混乱示例中，奎隆现身后第 10.8 秒，D24、E24、D23 三处同时预警。按十字重叠各算一次，维什戴尔会在第 15.8 秒被击倒，最后漏一只铁矛头。点「查补救」，前九次输入保留，把她放到 D24 朝左的时刻由 +11.83 秒推迟到 +17 秒，+17.33 秒再开技能。仍支出 171 费，+43.07 秒清完首批。这个建议只在她还没下场时成立。若重叠只扣一次，原操作就能过。
 
@@ -270,6 +281,7 @@ npm test
 npm run test:ui
 node tools/check_life.cjs
 node tools/check_imprints.cjs --drills
+node tools/policy/sermon-rear-check.cjs
 python -m unittest discover -s tests -p "test*.py"
 ```
 

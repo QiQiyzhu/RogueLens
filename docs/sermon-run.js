@@ -225,12 +225,13 @@ const cellOf=p=>p.onTile??p.m?.key??p.key;
 const spotOf=p=>p.anchor||p.m?.pos||T.cell(p.key);
 const closeTo=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=1);
 const present=p=>p?.up&&!p.dead&&!p.withdrew;
-function escorts(ctx,road){
-  const trigger=ctx.branches[2][0],scene=ctx.sets[trigger];
-  const shift=fr(D.phases[2].interval);
+function escorts(ctx,road,round=1){
+  const trigger=ctx.branches[2][round-1],scene=ctx.sets[trigger];
+  const shift=fr(D.phases[2].interval)*round;
   return scene.routes.flatMap(r=>{
     const id=r.event.unit.id;
-    if(![D.escort.envy,D.escort.anger,D.escort.blade].includes(id))return [];
+    const seat=id==='2090_skzjbc';
+    if(!seat&&![D.escort.envy,D.escort.anger,D.escort.blade].includes(id))return [];
     const at=fr(r.spawn)+shift,eta=fr(r.eta)+shift;
     const mark={r,at,shift,stop:eta,eta};
     const positions=[];
@@ -241,7 +242,7 @@ function escorts(ctx,road){
       const key=T.tileKey(pt.map(v=>Math.floor(v+.5+EPS)));
       positions.push({x,y,key,taken:1});
     }
-    return [{id,r:{...r,eta:sec(eta)},at,eta,positions,mage:id===D.escort.envy,blade:id===D.escort.blade}];
+    return [{id,seat,round,trigger,shift,r:{...r,eta:sec(eta)},at,eta,positions,mage:id===D.escort.envy,blade:id===D.escort.blade}];
   });
 }
 
@@ -299,6 +300,9 @@ function threat(set,opts){
   const bolts=opts.bolts?.length?thunder(opts.bolts,log):null;
   let create,strike;
   const release=fr(D.phases[2].interval);
+  const track=!!opts.rear&&enabled;
+  let launch=null;
+  const riders=[],boarding=new Map();
   function add(v){
     const f=create(v,aux.length+1);
     f.spawn=v.at;f.step=-1;f.period=fr(v.r.enemy.interval);
@@ -312,7 +316,7 @@ function threat(set,opts){
     if(enabled)for(const v of set.side)add(v);
   }
   function inRange(p,area){
-    return aux.some(q=>active(q)&&(q.block===p||area.has(q.pos.key)));
+    return aux.some(q=>active(q)&&(!q.path.seat||p.kind==='chimera')&&(q.block===p||area.has(q.pos.key)));
   }
   function unfinished(t){
     return t>=release&&aux.some(q=>q.life>EPS&&q.arrival==null);
@@ -325,7 +329,7 @@ function threat(set,opts){
     const room=p.using?(p.kind==='melt'?p.kit.ability.block_cnt+p.u.v.block:
       p.kind==='oath'?p.kit.ability.max_target:1):1;
     const list=foe?.pos&&foe.life>EPS&&p.cover.has(foe.pos.key)?[foe]:[];
-    for(const q of aux)if(active(q)&&(q.block===p||p.cover.has(q.pos.key)||
+    for(const q of aux)if(active(q)&&(!q.path.seat||p.kind==='chimera')&&(q.block===p||p.cover.has(q.pos.key)||
         p.kind==='oath'&&p.using&&q.block&&closeTo(spotOf(p),spotOf(q.block))))list.push(q);
     return sort(p,list).slice(0,room);
   }
@@ -412,7 +416,81 @@ function threat(set,opts){
     f.drift-=1;f.slowFrames++;
     return true;
   }
+  // The second branch is released at +40 s, before this frame's damage
+  // resolves. Its spawn animation is later. The seat can claim a real
+  // operator at a moved position, never the medic's token or an oath.
+  function summon(t,boss){
+    if(!track||launch||t!==2*release||boss.life<=EPS)return;
+    const v=escorts(set.ctx,set.road,2).find(v=>v.seat);
+    if(!v)return;
+    add(v);
+    launch=aux.at(-1);
+    launch.mark={...v,stop:v.eta};
+    launch.stays=v.r.waits.map(w=>({a:w.start*FPS+v.shift-v.at,b:w.end*FPS+v.shift-v.at}));
+    launch.motion=[];
+    trace(t,{kind:'触发莲座',id:launch.index,name:v.r.enemy.name,pos:S.coord(v.r.start)});
+  }
+  function board(t,all,direct,foes){
+    const f=launch;
+    if(!f||!active(f)||riders.length>=D.boat.seats)return;
+    for(const p of all){
+      if(!allied(p)||boarding.has(p))continue;
+      const [x,y]=spotOf(p);
+      if((x-f.pos.x)**2+(y-f.pos.y)**2>.09+EPS)continue;
+      const slot={name:who(p),key:cellOf(p),contact:t,when:Math.max(t+fr(.1),fr(p.protectUntil??sec(p.at)+.33))};
+      boarding.set(p,slot);
+      trace(t,{kind:'莲座接触',id:f.index,name:slot.name,pos:S.coord(T.cell(slot.key))});
+    }
+    for(const [p,slot] of boarding){
+      if(riders.length>=D.boat.seats)break;
+      if(t<slot.when&&present(p))continue;
+      boarding.delete(p);
+      riders.push({...slot,t,departed:!present(p)});
+      f.loadedAt??=sec(t);
+      if(present(p)){
+        p.dead=true;p.up=false;p.end=sec(t);p.fallsTo='托生莲座装载';p.carrier=f.index;
+        if(p.using&&p.casts.length)p.casts.at(-1).interrupted=true;
+        if(p.u.name==='蕾缪安')for(const other of foes){other.wanted=false;other.stamp=-1;}
+        direct?.stop(t);
+      }
+      trace(t,{kind:'装载',id:f.index,name:slot.name,pos:S.coord(T.cell(slot.key))});
+    }
+  }
+  // Store the route clock in frames. Split a step at both ends of a
+  // stationary interval: boarding or a shadow affects walking only.
+  function moveSeat(f,t,agent){
+    const prev=f.step,duration=f.path.eta-f.spawn;
+    if(prev<0)f.step=0;
+    else{
+      const shadow=agent&&opts.slow!==false&&agent.cover.has(f.pos.key);
+      const factor=shadow?1+(agent.kit.two.move_speed||0):1;
+      const floor=.1*set.ctx.board.move/f.r.enemy.move;
+      const speed=t<f.bindUntil?0:Math.min(1,Math.max(floor,factor*(f.loadedAt==null?1:.5)));
+      let left=1;
+      while(left>EPS&&f.step<duration-EPS){
+        const wait=f.stays.find(v=>v.b>f.step+EPS);
+        const still=wait&&f.step>=wait.a-EPS;
+        const rate=still?1:speed;
+        if(!rate){f.snared+=left;break;}
+        const bound=still?wait.b:wait?.a??duration;
+        const span=Math.min(left,(bound-f.step)/rate);
+        f.step+=span*rate;left-=span;
+      }
+      if(f.step>=duration-EPS)f.step=duration;
+    }
+    f.stopped=t-f.spawn-f.step;
+    f.slowFrames=Math.max(0,f.stopped-f.snared);
+    if(log){
+      const rate=prev<0?0:f.step-prev;
+      if(!f.motion.length||Math.abs(f.motion.at(-1)[2]-rate)>EPS)f.motion.push([t,f.step,rate]);
+    }
+  }
+  function seatSpot(f){
+    const [x,y]=U.where(f.mark,f.spawn+f.step);
+    return {x,y,key:T.tileKey([Math.floor(x+.5+EPS),Math.floor(y+.5+EPS)]),taken:1};
+  }
   function advance(t,foes,all,direct){
+    summon(t,foes[0]);
     if(!enabled||!aux.length||t<aux[0].spawn){
       bolts?.tick(t,all,direct,foes,strike);return;
     }
@@ -440,7 +518,8 @@ function threat(set,opts){
     }
     for(const f of aux){
       if(t<f.spawn||f.life<=EPS||f.arrival!=null)continue;
-      if(f.block||t<f.bindUntil||drift(f,agent)){
+      if(f.path.seat)moveSeat(f,t,agent);
+      else if(f.block||t<f.bindUntil||drift(f,agent)){
         if(!f.block&&t<f.bindUntil)f.snared++;
         f.stopped++;
         if(log){
@@ -453,21 +532,22 @@ function threat(set,opts){
         trace(t,{kind:'进入终点',id:f.index,name:f.r.enemy.name,pos:'G21'});
         continue;
       }
-      f.pos=f.path.counter?spearAt(f.path,f.step):f.path.positions[f.step];
+      f.pos=f.path.seat?seatSpot(f):f.path.counter?spearAt(f.path,f.step):f.path.positions[f.step];
       if(!f.pos)continue;
       f.lastPos=f.pos;f.lag=sec(f.stopped);
-      if(!f.block&&!f.path.counter){
+      if(!f.block&&!f.path.counter&&!f.path.seat){
         const p=friends.find(a=>cellOf(a)===f.pos.key&&a.held<block(a));
         if(p){p.held++;f.block=p;f.blockAt=t;trace(t,{kind:'阻挡',id:f.index,name:who(p),pos:lane(f)});}
       }
       foes.push(f);
     }
+    if(launch)board(t,all,direct,foes);
     bolts?.tick(t,all,direct,foes,strike);
     for(let i=pending.length-1;i>=0;i--){
       if(pending[i].t<=t)hit(t,pending.splice(i,1)[0],direct);
     }
     for(const f of aux){
-      if(f.path.counter||!active(f)||t<f.aim||t<f.spawn+delay||f.block&&t<f.disarm)continue;
+      if(f.path.seat||f.path.counter||!active(f)||t<f.aim||t<f.spawn+delay||f.block&&t<f.disarm)continue;
       const p=aim(f,friends);
       if(!p)continue;
       pending.push({t:t+wind,p,f,key:cellOf(p)});
@@ -477,7 +557,9 @@ function threat(set,opts){
     }
   }
   function report(){
-    return {shocks,events,bolts:bolts?.records||[],units:aux.map(f=>({id:f.index,name:f.r.enemy.name,start:S.coord(f.r.start.map(Math.round)),
+    const ride=launch?{id:launch.index,trigger:2*release,spawn:launch.spawn,eta:launch.path.eta,
+      motion:launch.motion,loaded:launch.loadedAt,riders,branch:launch.path.trigger,at:launch.step}:null;
+    return {ride,shocks,events,bolts:bolts?.records||[],units:aux.map(f=>({seat:!!f.path.seat,id:f.index,name:f.r.enemy.name,start:S.coord(f.r.start.map(Math.round)),
       lifeCost:f.r.enemy.lifeCost,eta:f.path.eta,stock:f.stock,ledger:f.ledger,
       parent:f.path.parent,route:f.path.route,
       at:f.spawn,first:f.firstHit,death:f.death,arrival:f.arrival,remaining:f.life,initial:f.initial,
@@ -998,7 +1080,7 @@ function show(set,line,raw){
   // later. Count the whole triggered group, including its pending units.
   const sequence=set.ctx.branches[2];
   let possible=0;
-  for(let n=w.threat.units.length?2:1;n*interval<=stopsAt;n++)
+  for(let n=w.threat.ride?3:w.threat.units.length?2:1;n*interval<=stopsAt;n++)
     possible+=set.ctx.sets[sequence[(n-1)%sequence.length]].routes.length;
   const waiting=released?w.threat.units.filter(q=>q.at>until).length:0;
   return {rows,actions,life:w.life.map(v=>[v.t,v.remaining]),cost:w.deploy.cost,

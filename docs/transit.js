@@ -186,10 +186,11 @@ function contacts(r,point,radius=.3){
 }
 function carriers(board,routes,spaces){
   const rides=[],danger=new Map();
-  // In 授法 boarding is intentional. In 轻舟共渡 a seat is both a
-  // carrier and a target that can be destroyed before contact.
-  if(board.karma||board.duel)for(const [index,r] of routes.entries()){
+  // In 授法 only first-board transports are intentional. A seat in
+  // 无忧觉 is a pickup hazard. The two maps use disjoint coordinates.
+  for(const [index,r] of routes.entries()){
     if(r.enemy.name!=='托生莲座'||r.event.friendly||r.event.pen)continue;
+    if(!board.karma&&!board.duel&&!(board.id==='ro4_b_7'&&r.start[0]>=16))continue;
     const intervals=[];
     for(const p of spaces){
       for(const raw of contacts(r,p.pos)){

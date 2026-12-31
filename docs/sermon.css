@@ -280,3 +280,39 @@
 .sbTable tbody td:last-child{color:#bbe3d1}
 @media(max-width:1140px){.sbList{grid-template-columns:1fr}.sbVictim{padding:7px 10px}}
 @media(max-width:430px){.sbTable{font-size:11px}.sbTable :is(td,th){padding-inline:1px}.sbAdvice{padding:8px}}
+
+.sLatePath{fill:none;stroke:#82cffa;stroke-width:2.2;stroke-dasharray:7 4;stroke-linecap:round;pointer-events:none}
+.srPanel{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.srPanel .sSwitch button{flex:1;padding-inline:3px;font-size:13px}
+.srAlert{border:1px solid #735840;background:#302720;border-radius:9px;padding:12px;display:grid;gap:7px}
+.srAlert.good{background:#182d29;border-color:#365d54}
+.srAlert strong{font-size:17px;color:#ffd0a5;line-height:1.35}
+.srAlert.good strong{color:#9ee6ce}
+.srAlert p{font-size:13px;color:#dae1e3;margin:0;line-height:1.55}
+.srMove{display:grid;gap:4px}
+.srMove button.sLine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;background:#0f1c1b;border:1px solid #416859;gap:3px}
+.srMove button.bare{font-size:13px;min-height:26px;padding:3px;text-align:left;color:#a6dccc}
+.srDelays{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.srDelays>div{background:#352721;color:#ffbf98;text-align:center;border-radius:6px;padding:7px 1px}
+.srDelays>div.ok{background:#1d3531;color:#a0decc}
+.srDelays small{display:block;color:#bdc9d0;font:12px/1.4 var(--mono)}
+.srDelays b{font-size:13px;font-weight:600}
+.srInputs{border-block:1px solid #334149;padding-block:11px}
+.srInputs summary{font-weight:600;font-size:13px;cursor:pointer}
+.srInputs[open] summary{margin-bottom:10px}
+.srPanel .sLine span:first-child{overflow-wrap:anywhere}
+.srPanel .sLine span:last-child{flex-shrink:0}
+@media(max-width:460px){
+ .srPanel .sSwitch button{font-size:12px;white-space:normal}
+ #sermonBoard[data-sermon=fight] #sPanel .sSwitch button[data-sact=fPanel]{padding-inline:0;min-width:0}
+ .srAlert{padding:9px}
+ .srPanel .sLine{font-size:12px}
+}
+
+.sShell .srRisk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;border:1px solid #416875;padding:9px 11px;text-align:left;background:#182a31;color:#aeddec;font-size:13px}
+.sShell .srRisk.low{background:#302820;border-color:#74583d;color:#ffd1a5}
+.sShell .srRisk strong{font-weight:650;white-space:nowrap}
+.srInputs .sInline{margin-bottom:10px}
+.srInputs .sbTable th{font-size:12px}
+.srPanel .sStats b{overflow-wrap:anywhere}
+@media(max-width:390px){.sShell .srRisk{padding:7px;font-size:12px}.srPanel .sList .sLine small{font-size:11px}}

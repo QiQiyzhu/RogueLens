@@ -1528,3 +1528,63 @@ scenario('印痕演练 · 整组改路、锁技、双人费用、手动拆刺和
   await box.waitFor({state:'hidden'})
   assert.equal(await saved(),initial)
 })
+
+scenario('无忧觉第二批莲座 · 提前调开技和倒下后补位分开核算，窄窗可回放',async({page,$,text})=>{
+  page.setDefaultTimeout(60000);
+  const state=()=>page.evaluate(()=>JSON.stringify({...localStorage}));
+  const initial=await state();
+  await page.goto(url+'#demo=late');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const click=(k,v)=>b(k,v).click();
+  const ready=()=>$('#sermonBoard[data-computing=false] .srPanel .srAlert').waitFor();
+  await ready();
+  assert.match(await text('.srAlert'),/34,784[\s\S]*伊内丝[\s\S]*E21↓[\s\S]*13 费/);
+  assert.equal(await $('.srDelays .ok').count(),10);
+  assert.match(await text('.srRisk'),/0 \/ 24/);
+  assert.equal(await $('#sMap .mBoat').count(),1);
+  assert.ok(await $('#sMap .sLatePath').count()>=5);
+  await click('fRearChoice',0);
+  assert.match(await text('#sMessage'),/漏 1 个/);
+  await click('fRearTab','seat');
+  assert.equal(await $('#sMap .mBoat').count(),1);
+  assert.equal(await $('.srPanel button').filter({hasText:'F21 '}).count(),2);
+  await click('fTime',2098);
+  assert.match(await text('#sMode'),/69\.93 秒/);
+  assert.match(await text('#sBar'),/仅作轨迹参考/);
+  await click('fRearTab','help');await click('fRearChoice',1);
+  await click('fRearTab','early');await ready();
+  assert.match(await text('.srAlert'),/14 \/ 24/);
+  assert.match(await text('#sMode'),/23 秒/);
+  await click('fRearPreview','before');
+  assert.match(await text('#sMode'),/24 秒/);
+  await click('fRearPreview','after');
+  assert.match(await text('#sMode'),/23 秒/);
+  await $('.srInputs').filter({hasText:'更换要调整'}).locator('summary').click();
+  await click('fRearToggle',0);await click('fRearToggle',2);
+  assert.equal(await b('fRearSearch').isDisabled(),true);
+  await click('fRearToggle',0);await click('fRearToggle',3);
+  assert.equal(await b('fRearSearch').isDisabled(),false);
+  await page.setViewportSize({width:335,height:800});
+  await $('.srInputs').filter({hasText:'逐项对照'}).locator('summary').click();
+  assert.equal(await $('.srPanel tbody tr').count(),24);
+  for(const k of ['#sermonBoard','#sPanel','#sTabs','.sChart','.srPanel'])
+    assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),k);
+  await page.setViewportSize({width:1366,height:900});
+  await click('fRearApply');await ready();
+  assert.match(await text('.srPanel'),/已自调开技/);
+  assert.equal(await $('[data-sparam=sf_rearHold2]').inputValue(),'9');
+  assert.equal(await $('[data-sparam=sf_rearHold0]').inputValue(),'23');
+  await click('fRearTab','ops');
+  assert.match(await text('.sfEvents'),/策略：熔毁[\s\S]*\+9 秒/);
+  await click('fPanel','params');await click('fPanel','rear');
+  assert.equal(await b('fRearTab','ops').getAttribute('aria-pressed'),'true');
+  assert.match(await text('.sfEvents'),/熔毁[\s\S]*\+9 秒/);
+  await click('fRearOre',95);await ready();
+  assert.match(await text('.srAlert'),/不必专门/);
+  assert.equal(await $('.srMove').count(),0);
+  await click('fRearTab','seat');
+  assert.match(await text('.srPanel'),/106\.2 秒 到点/);
+  await click('close');
+  await $('#sermonBoard').waitFor({state:'hidden'});
+  assert.equal(await state(),initial);
+});

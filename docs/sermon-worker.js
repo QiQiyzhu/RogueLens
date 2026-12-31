@@ -2,7 +2,9 @@
 // Only a local scene, derived roster and explicit settings enter this
 // worker. It never sees the source screenshots or a player identifier.
 self.window=self;
-importScripts('schedule.js','operators.js','tempo.js','combat.js','sermon-data.js','ferry.js',
+const revision=/^\?v=[a-f0-9]{12}$/.test(self.location.search)?self.location.search:'';
+const scripts=(...names)=>importScripts(...names.map(name=>name+revision));
+scripts('schedule.js','operators.js','tempo.js','combat.js','sermon-data.js','ferry.js',
   'transit.js','planner.js','pressure.js','lotus-data.js','lotus.js','crown-truth.js',
   'sermon.js','sermon-run.js','sermon-sweep.js');
 self.onmessage=event=>{
@@ -10,14 +12,19 @@ self.onmessage=event=>{
     const {ctx,z,options,sweep,guide,changes,bolt}=event.data;
     const set=LensSermonRun.prepare(ctx,z,options);
     const progress=info=>self.postMessage({info});
+    if(bolt?.task==='rear'){
+      scripts('sermon-thunder.js','sermon-rear.js');
+      const plan=LensSermonThunder.restore(set,bolt.plan);
+      self.postMessage({report:LensSermonRear.review(set,plan,bolt.cfg,progress)});return;
+    }
     if(bolt){
-      if(!self.LensSermonThunder)importScripts('sermon-thunder.js');
+      if(!self.LensSermonThunder)scripts('sermon-thunder.js');
       const B=self.LensSermonThunder;
       const task=bolt.task==='rescue'?B.rescue:B.survey;
       const report=task(set,B.restore(set,bolt.plan),bolt.cfg,progress);
       self.postMessage({report});return;
     }
-    if(guide&&!self.LensSermonGuide)importScripts('sermon-guide-data.js','sermon-guide.js');
+    if(guide&&!self.LensSermonGuide)scripts('sermon-guide-data.js','sermon-guide.js');
     const report=guide?LensSermonGuide.recommend(set,RLSermonGuideData,changes,progress):
       sweep?LensSermonSweep.recommend(set,LensSermonSweep.resolve(set,sweep),{},progress):
       LensSermonRun.report(set,{},progress);

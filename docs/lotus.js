@@ -281,6 +281,7 @@ function acceleration(p,t,h){
 }
 function canReach(p,f,skill){
   if(!alive(f)||!f.pos)return false;
+  if(f.path?.seat&&!(skill?p.m.spec.active:p.m.spec.idle).air)return false;
   if(p.u.name==='蕾缪安'&&f.wanted)return true;
   return (skill?p.m.active:p.m.idle).has(f.pos.key);
 }
