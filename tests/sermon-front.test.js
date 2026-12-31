@@ -1,0 +1,155 @@
+'use strict';
+const assert=require('node:assert/strict'),test=require('node:test');
+const Q=require('../tools/policy/sermon-front-check.cjs');
+const A=require('../tools/policy/sermon-check.cjs');
+const W=require('../docs/sermon-front'),G=require('../docs/sermon-field');
+const U=require('../docs/sermon'),B=require('../docs/sermon-block');
+const S=require('../docs/schedule'),T=require('../docs/transit');
+const set=Q.scene(),{ctx,z,guard}=set;
+const options=W.report(set);
+const primary=options.items[options.bestIndex].order;
+const home=options.regular.order;
+const arm=(stack,over={})=>W.follow(set,stack,{trace:true,...over});
+const old=arm(home),top=arm(primary);
+test('压血 · 转角、传送、阻挡和船的时钟互相排斥，站位避开会带人的格子',()=>{
+  const {road}=set;
+  assert.deepEqual(road.rows.map(x=>x.frames),[510,300,300,300]);
+  assert.deepEqual(road.rows.map(x=>x.hidden),[30,0,0,0]);
+  assert.deepEqual(road.rows.map(x=>x.hold),[0,245,0,0]);
+  assert.deepEqual(road.rows.map(x=>x.target),[427331,427330,427331,427330]);
+  assert.equal(road.rows.reduce((n,o)=>n+o.target,0),1709322);
+  assert.equal(ctx.boss.event.unit.stun,true);
+  for(const w of z.k.trips)for(let t=w.start;t<w.stop;t++)assert.equal(road.active[t],null);
+  const no=W.prepare(ctx,z,null);
+  assert.ok(no.road.leak<z.k.ko);
+  assert.equal(no.road.rows[3].missed,210);
+  assert.ok(no.road.active.slice(no.road.leak).every(p=>p==null));
+  const legal=new Set(set.places.map(q=>S.coord(q.pos)));
+  for(const name of ['F10','E6','D7','C6','C8'])assert.ok(!legal.has(name));
+  const spec=set.specs.find(q=>q.u.name==='逻各斯');
+  assert.deepEqual(W.menu(set,spec).map(m=>m.label).sort(),['E8↑','E8→','E8↓','E8←'].sort());
+});
+test('压血 · 预留清火费用，保留 HUD 上限，重上船之前先结束冷却',()=>{
+  const {result:r}=top;
+  const {rows,exits}=r.build;
+  assert.deepEqual(rows.slice(0,6).map(o=>[o.name,o.at]),[
+    ['夜莺',662],['逻各斯',750],['伊桑',1260],['玛恩纳',1560],['Mon3tr',2720],['重构体',2822]
+  ]);
+  assert.equal(rows[1].bank,0);
+  assert.deepEqual(exits.map(q=>[q.name,q.t,q.fee]),[['玛恩纳',3162,15],['Mon3tr',3186,24]]);
+  assert.ok(exits.every(q=>q.ready<=q.slot));
+  assert.ok(r.build.seen<z.plan.receipt.money);
+  assert.equal(r.build.peak,5);
+  assert.equal(r.build.ok,true);
+  const q=W.relief(set).find(p=>p.spec.u.name==='维什戴尔');
+  assert.equal(q.reason,'赶不上再部署');
+  assert.deepEqual(W.helpers(set,q),[]);
+  assert.ok(!W.book(W.prepare(ctx,z,guard,{reserve:3}),W.restore(set,primary)).ok);
+  assert.equal(z.plan.sent.find(o=>o.u.name==='玛恩纳').price,10);
+  assert.equal(z.plan.sent.find(o=>o.u.name==='Mon3tr').price,16);
+});
+test('压血 · 只留守和提前支援同表对照，提前首船后按新位置重算，其余血线仍缺伤害',()=>{
+  assert.ok(options.calls>50);
+  assert.equal(options.items[options.bestIndex].name,'玛恩纳 + Mon3tr');
+  assert.equal(Math.round(old.result.rows[0].sum),74004);
+  assert.equal(old.result.first,0);
+  assert.equal(Math.round(old.result.rows[0].left),353327);
+  assert.equal(top.stable,true);
+  assert.equal(top.adjust,254);
+  assert.equal(top.set.z.k.first,3138);
+  assert.equal(top.set.guard,null);
+  assert.equal(top.set.z.need.need,0);
+  assert.equal(top.result.rows[0].met,3137);
+  assert.equal(top.result.rows[0].paid,427331);
+  assert.ok(top.result.rows[0].over>27);
+  assert.equal(Math.round(top.result.rows[1].left),427171);
+  assert.equal(top.result.first,1);
+  assert.ok(!top.result.ok);
+  assert.equal(top.set.z.k.trips[0].stop+254,z.k.trips[0].stop);
+  assert.equal(top.result.all.find(p=>p.name==='Mon3tr').phases[0],261250);
+  assert.equal(top.result.all.find(p=>p.name==='玛恩纳').phases[1],0);
+  const v=Q.verify(top);
+  assert.ok(v.count>65);
+  assert.equal(W.actions(top).filter(o=>o.kind==='boat').length,7);
+});
+test('压血 · 先结算熔毁真伤，再结算同帧治疗链清火。火失效后下一击不沿用旧层数',()=>{
+  const {fires,strikes}=top.result;
+  const shot=t=>strikes.find(h=>h.name==='Mon3tr'&&h.t===t);
+  assert.equal(shot(2924).layers,2);assert.equal(shot(2934).layers,1);
+  assert.equal(shot(2944).layers,0);
+  assert.ok([2924,2934,2944].every(t=>shot(t).amount===10450));
+  const flame=fires.patients.find(q=>q.stop===2924);
+  assert.ok(flame.saved&&flame.afterDirect);
+  const hit=strikes.find(q=>q.t>2934&&q.type==='phys');
+  assert.equal(hit.layers,0);
+  assert.equal(set.road.active[2944].layers,2);
+});
+test('压血 · 火超时按蓄力后的攻击选人，减攻 50 个百分点不再叠加到同一人',()=>{
+  const c=top.result.fires.debuffs[0];
+  assert.deepEqual([c.at,c.end,c.name,c.before,c.after],[2252,3752,'玛恩纳',2004,1670]);
+  assert.equal(old.result.fires.debuffs[0].name,'逻各斯');
+  const rows=old.result.fires.debuffs;
+  assert.ok(rows.some((q,i)=>i&&q.at===rows[i-1].at&&q.name!==rows[i-1].name));
+  rows.forEach((q,i)=>assert.ok(!rows.slice(0,i).some(a=>a.name===q.name&&a.end>q.at)));
+});
+test('压血 · 夜莺的常态范围、圣域法抗、信赖与医疗退场后不再计算光环',()=>{
+  const p=G.sanctuary(set);
+  assert.ok(!set.road.file.medic.shape.has(T.tileKey([7,4])));
+  assert.ok(p.wide.has(T.tileKey([7,4])));
+  assert.equal(p.aura,17);
+  const a=old.result.fires;
+  const before=arm(home,{prayer:false}).result.fires;
+  assert.deepEqual([before.death,a.death],[5105,5120]);
+  assert.equal(before.harm.find(h=>h.name==='逻各斯').damage,6268);
+  const hits=a.harm.filter(h=>h.name==='逻各斯');
+  assert.deepEqual(hits.map(h=>[h.t,h.res,h.damage]),[[5105,92.5,588],[5120,20,6268]]);
+  assert.ok(a.cures.every(q=>q.t<a.death));
+});
+test('压血 · 迟开技能、固定原时刻和不同算法按各自时间轴重新计费',()=>{
+  const fixed=arm(primary,{fixed:true});
+  assert.equal(fixed.adjust,0);
+  assert.equal(fixed.result.rows[0].met,3137);
+  assert.equal(fixed.set.guard,guard);
+  assert.equal(fixed.result.build.exits[0].t,z.k.first+24);
+  const lag=W.sensitivity(set,primary);
+  assert.deepEqual(lag.map(q=>q.met),[3137,3158,3165,3225,3270,3332,null,null,null]);
+  const late=arm(primary,{delay:2});
+  assert.equal(late.result.rows[0].met,null);
+  assert.ok(late.result.rows[0].left>10000);
+  assert.equal(late.adjust,0);
+  const c=arm(primary,{delay:.5,roundUp:true,seed:629});
+  assert.notEqual(c.result.rows[0].met,3137);
+  Q.verify(c);
+});
+test('压血 · 不提前派人或排除某位乘客时，不会将其排到前场',()=>{
+  const limited=W.prepare(ctx,z,guard,{helpers:0});
+  const r=W.report(limited);
+  assert.equal(r.items.length,1);
+  assert.deepEqual(r.regular.order,home);
+  const other=W.prepare(ctx,z,guard,{skip:['玛恩纳','逻各斯'],helpers:1});
+  const t=W.report(other);
+  for(const item of t.items){
+    assert.ok(!item.order.some(o=>['玛恩纳','逻各斯'].includes(o.name)));
+    assert.ok(item.order.filter(o=>o.help).length<=1);
+  }
+  assert.equal(W.restore(set,[{name:'未知',label:'D5',help:true}]),null);
+});
+test('压血 · 空队、无部署位与跨线程传输不凭空获得伤害或重复使用乘客',()=>{
+  const ctx=A.context({},{}),z=U.pass(ctx,{wanted:[]});
+  const set=W.prepare(ctx,z),r=W.report(set);
+  assert.equal(r.top.paid,0);
+  assert.equal(W.actions(W.follow(set,[])).length,0);
+  assert.equal(W.follow(set,[]).result.ok,false);
+  const data=structuredClone({ctx:top.set.ctx,z:top.set.z});
+  const other=W.prepare(data.ctx,data.z,null,{reserve:data.ctx.view.cap});
+  const blocked=W.report(other);
+  assert.equal(blocked.top.ok,false);
+  assert.equal(blocked.top.paid,0);
+});
+test('压血 · 按帧独立核对配对试验、实际卡费与有效命中',()=>{
+  const report=Q.validation(4);
+  assert.equal(report.n,4);
+  assert.ok(report.checked>100000&&report.hits>300);
+  assert.ok(report.rows.every(row=>row.reached2===0));
+  assert.equal(report.rows[1].met-report.rows[2].met,report.improved-report.lost);
+});

@@ -15,6 +15,7 @@
 | 在失与得交出哪一件损失小 | [交换前看部署位、费用和个人属性](https://qiqiyzhu.github.io/RogueLens/#demo=exchange) |
 | 怎么让识图按难度选对强化版 | [从本机读藏品和支援道具](https://qiqiyzhu.github.io/RogueLens/#demo=belt) · [看复核结果](VISION.md#藏品识别复核) |
 | 以前的 N18 最常在哪关失利 | [用历史记录找练习重点](https://qiqiyzhu.github.io/RogueLens/#demo=history) |
+| 开场谁先上，何时撤了还能赶上自己的船 | [授法 · 逐段压血、费用和再部署](https://qiqiyzhu.github.io/RogueLens/#demo=front) |
 | 奎隆还差几秒进门，煌什么时候放、能拖多久 | [授法 · 接敌格、逐次受击与迟放测试](https://qiqiyzhu.github.io/RogueLens/#demo=hold) |
 | 首位没放下、卡费变了或等船时要吃伤害 | [授法 · 重新排三趟与避让](https://qiqiyzhu.github.io/RogueLens/#demo=recover) |
 | 战斗中，当前费用和待部署卡费是多少 | [读战斗部署栏，从截图核对](https://qiqiyzhu.github.io/RogueLens/#demo=hand) |
@@ -30,6 +31,12 @@
 | 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+[试一下 75% 血线怎样接船](https://qiqiyzhu.github.io/RogueLens/#demo=front)。夜莺、逻各斯、伊桑留守，开场加上之后要去送船的玛恩纳和 Mon3tr。按「逐手」看每个落点、方向、费用和撤退时刻。示例在奎隆解除无敌后 9.5 秒触发 75%，可把首船提前约 8.47 秒。切到「风险」试着晚开两秒，第一段就差 10,734 点。
+
+![正面压血中四段血线的缺口、提前出场的两位乘客和命中时刻](media/front.png)
+
+**这套开场接不上第二段。** 点 50% 血线看接下来的 10 秒。两人撤退后，余下输出只打了 159 点。去「调整」可排除手上没有的干员，或只让一人提前上场。[计算方法和失败案例](METHODS.md#正面压血)。
 
 [授法正面能挡多久](https://qiqiyzhu.github.io/RogueLens/#demo=hold)。示例在首船漏放后改排，前场还要把奎隆留住 7.03 秒。常规假设下，煌放 F10 朝上能争取 8.17 秒，放 F8 只够 6.73 秒。先到「条件」确认紧急除颤还在。点「受击」看哪一击触发保护。
 

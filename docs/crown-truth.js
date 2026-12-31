@@ -254,7 +254,7 @@ function create(party,all,places,h,plan){
       for(const q of crowns)if(q.up)n++;
       extra+=n*(p.kit.one.atk||0);
     }
-    return p.u.v.atk*(1+extra+(p.using?p.kit.ability.atk:0));
+    return p.u.v.atk*Math.max(0,1+extra+(p.using?p.kit.ability.atk:0)+(p.weaken||0));
   }
   function conclude(p,t,reason){
     const cast=p.casts.at(-1);

@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.28.0.0")]
+[assembly: AssemblyVersion("0.29.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";

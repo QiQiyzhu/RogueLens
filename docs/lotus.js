@@ -208,9 +208,12 @@ function settle(p,f,amount,t,h,type){
   }
   return n;
 }
-function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1){
-  if(!alive(f)||rawAtk<=0)return 0;
+function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1,fixed=false){
+  if(!alive(f)||rawAtk<=0||h.visibleOnly&&!f.pos)return 0;
   const e=f.r.enemy,arts=type==='arts';
+  if(p.weakenUntil>t&&!p.special&&!fixed){
+    rawAtk*=Math.max(0,1+p.weaken*p.u.v.atk/Math.max(1,strength(p,t,h)));
+  }
   if(h.boost&&!p.special&&type!=='element'){
     const boost=h.boost(p);
     if(boost)rawAtk*=1+boost*p.u.v.atk/Math.max(1,strength(p,t,h));
@@ -634,7 +637,7 @@ function measure(trial,ctx){
     land(list,t,h);
     if(h.rain.length)rain(list,t,h);
     for(const f of list)if(alive(f)&&t===f.dot&&t<=f.decayEnd){
-      punch(f.decaySource,f,800,'element',t,h);
+      punch(f.decaySource,f,800,'element',t,h,0,1,true);
       f.dot+=fps;
     }
     if(log)log.take(t);
@@ -1040,7 +1043,7 @@ function protocolCheck(w,opts,roster,context){
 // carriers. Ally losses are applied before same-frame attacks.
 function focus(moves,enemy,positions,waves,opts){
   const fps=30,steps=opts.steps;
-  const h={fps,ground:true,zone:opts.zone,mod:opts.mod,queue:[],rain:[],aim:0,castDelay:0,control:false,
+  const h={fps,ground:true,visibleOnly:!!opts.visibleOnly,zone:opts.zone,mod:opts.mod,queue:[],rain:[],aim:0,castDelay:0,control:false,
     rand:opts.seed==null?null:rng(opts.seed),output:opts.output??1,brand:new Set(),log:opts.log,earn:opts.earn,frameTime:opts.frameTime};
   const party=moves.map((m,i)=>{
     const p=unit(m,i,h);
@@ -1141,7 +1144,7 @@ function focus(moves,enemy,positions,waves,opts){
       last=t;
     }
     h.haste=angel?.up?angel.speed:0;
-    if(direct)direct.act(t,f,punch);
+    if(direct)direct.act(t,opts.visibleOnly&&!f.pos&&!h.wave?null:f,punch);
     opts.wards?.update(t,f);
     for(const p of party)if(p.up&&!p.special){
       if(p.using&&t>=p.off)finish(p,t,h);
@@ -1154,7 +1157,7 @@ function focus(moves,enemy,positions,waves,opts){
     if(h.rain.length)rain(foes,t,h);
     for(const enemy of foes)if(alive(enemy)&&t===enemy.dot&&t<=enemy.decayEnd&&enemy.decaySource){
       if(enemy===f&&t===f.decayEnd-14*fps)bursts++;
-      punch(enemy.decaySource,enemy,800,'element',t,h);
+      punch(enemy.decaySource,enemy,800,'element',t,h,0,1,true);
       enemy.dot+=fps;
     }
     if(life&&(life.at(-1)?.remaining!==f.life||!(t%fps)||t===steps||waves[next-1]?.t===t))
@@ -1166,7 +1169,7 @@ function focus(moves,enemy,positions,waves,opts){
     count:next,life,hits:f.hits};
 }
 
-const api={necrosis,focus,spread,reuse,guard,protocolCheck,TESTS,replayable,solve,utility,compact,expose,air,describe,talents,skillAmmo,trace,prepare,measure,tileOptions,schedule,run,meleePower};
+const api={strength,necrosis,focus,spread,reuse,guard,protocolCheck,TESTS,replayable,solve,utility,compact,expose,air,describe,talents,skillAmmo,trace,prepare,measure,tileOptions,schedule,run,meleePower};
 if(common)module.exports=api;
 else root.LensLotus=api;
 })(globalThis);

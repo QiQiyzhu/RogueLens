@@ -388,3 +388,39 @@
  .bhTop{padding:9px}.bhTop strong{font-size:16px}
  .bhPanel .sLine>span:last-child,.bhTop button{font-size:12px}
 }
+
+/* First-board clock and damage audit */
+.fpBusy{display:grid;text-align:center;justify-items:center;gap:8px;padding:52px 8px}
+.fpBusy progress{max-width:90%;accent-color:#6ce0c1}
+.fpBusy p{color:#b1c0c9;margin:0}
+.fpPanel .fpVersus{margin:12px 0}
+.fpVersus button{flex:1}
+.fpHero{padding:12px;display:grid;gap:11px;background:#1b2c29;border:1px solid #316456;border-radius:10px;margin-top:10px}
+.fpHero.bad{background:#322824;border-color:#77523b}
+.fpHero>div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.fpHero>div>b{min-width:0;overflow-wrap:anywhere}
+.fpHero strong,.fpPass b{color:#78e6c6}
+.fpHero.bad strong,.fpBands button:not(.fpPass) b{color:#ffb07d}
+.fpHero strong{white-space:nowrap}
+.fpHero small{font-size:12.5px;line-height:1.6;color:#c2cdd1}
+.fpHero .fpRail,.fpRail{display:block;width:100%;height:5px;overflow:hidden;border-radius:5px;background:#41494c}
+.fpRail i{display:block;height:100%;background:#79dfc4;border-radius:3px}
+.fpHero.bad .fpRail i,.fpBands button:not(.fpPass) i{background:#ffb07d}
+.fpLate,.fpBands{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.fpLate{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fpPanel .fpBands button,.fpPanel .fpLate button{display:grid;gap:6px;text-align:left;padding:9px 7px;min-height:58px}
+.fpPanel .fpLate button:not(.fpPass) b{color:#ffb07d}
+.fpPanel .fpBands small,.fpPanel .fpLate small{color:#bdc9d0;font-size:12px}
+.fpPanel .fpBands .fpRail{height:4px}
+.fpPanel .fpGate{background:#173732;color:#81e4c9}
+.fpPanel .sLine span small{line-height:1.48}
+.fpPanel .sLine span:first-child{min-width:0;overflow-wrap:anywhere}
+.fpPanel .sLine span:last-child{flex-shrink:0}
+@media(max-width:500px){
+ .fpPanel .fpBands,.fpPanel .fpLate{gap:4px}
+ .fpPanel .fpBands button,.fpPanel .fpLate button{padding:6px 4px}
+ .fpPanel .fpBands small{font-size:11px}
+ .fpHero{padding:9px}
+ .fpHero>div{flex-wrap:wrap}
+ .fpPanel .fpVersus button{padding-inline:3px}
+}

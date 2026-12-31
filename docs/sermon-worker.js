@@ -9,9 +9,15 @@ scripts('schedule.js','operators.js','tempo.js','combat.js','sermon-data.js','fe
   'sermon.js','sermon-run.js','sermon-sweep.js');
 self.onmessage=event=>{
   try{
-    const {ctx,z,options,sweep,guide,changes,bolt}=event.data;
-    const set=LensSermonRun.prepare(ctx,z,options);
+    const {ctx,z,options,sweep,guide,changes,bolt,front}=event.data;
     const progress=info=>self.postMessage({info});
+    if(front){
+      scripts('sermon-block.js','sermon-field.js','sermon-front.js');
+      const W=self.LensSermonFront;
+      self.postMessage({report:W.report(W.prepare(ctx,z,front.hold,front.options),progress)});
+      return;
+    }
+    const set=LensSermonRun.prepare(ctx,z,options);
     if(bolt?.task==='rear'){
       scripts('sermon-thunder.js','sermon-rear.js');
       const plan=LensSermonThunder.restore(set,bolt.plan);

@@ -3,7 +3,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
   const U=window.LensSermon,F=window.LensFerry,T=window.LensTransit;
   const S=window.LensSchedule,P=window.LensPlanner,box=$('sermonBoard');
   const {fr,FPS,D}=F;
-  const tabNames={ride:'送船',block:'阻挡',crew:'队伍',adds:'出怪',fires:'清火',end:'射程',fight:'火力',clock:'校时'};
+  const tabNames={ride:'送船',block:'阻挡',front:'压血',crew:'队伍',adds:'出怪',fires:'清火',end:'射程',fight:'火力',clock:'校时'};
   const filters=['光环','“苦痛的快乐”','滚动先祖','锈刃-久居','阿纳萨羯磨','城墙之子'];
   const fmt=x=>Number(x.toFixed(2)),sec=x=>fmt(x/FPS),ft=x=>sec(x)+' 秒';
   const num=n=>n==null?'—':Math.round(n).toLocaleString('zh-CN');
@@ -45,6 +45,10 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
   const blocker=window.LensSermonBlockUI({esc,btn,number,select,stats,part,warn,note,ft,sec,fmt,group,tags,
     move(t,name){clock=t;focus=name;},
     draw(reset=false,only=false){if(only)seek(clock);else paint(reset);}});
+  const pressure=window.LensSermonFrontUI({$,esc,btn,number,group,stats,part,note,warn,ft,sec,pct,num,
+    move(t,p){clock=t;focus=p;},
+    defender:()=>blocker.current(),
+    paint(reset=false,only=false){if(tab==='front'){if(only)seek(clock);else paint(reset);}}});
   const repair=window.LensFerryRepairUI({esc,btn,number,stats,part,warn,note,ft,sec,fmt,group,tags,hand,
     get:()=>({ctx,cfg,z,clock,trip,open:box.open}),
     replace(value,i,t,site,reset){
@@ -56,13 +60,13 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     draw:reset=>paint(reset)});
 
   function init(){
-    repair.clear();blocker.clear();
+    repair.clear();blocker.clear();pressure.clear();
     lab.init(sample==='sweep',sample==='storm',sample==='thunder',sample==='late');
     const v=make({...source,name:'授法',depth:6,hard:false});
     ctx=U.prepare(T.assemble(v),roster(source,v),{chaos:source.confusion});
-    const wanted=(sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'||sample==='recover'||sample==='hold')?['伊内丝','玛恩纳','维娜·维多利亚','Mon3tr','阿米娅','蕾缪安','维什戴尔']:sample?['Mon3tr','蕾缪安','逻各斯','维什戴尔','伊内丝','玛恩纳','伊桑']:U.formation(ctx);
+    const wanted=(sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'||sample==='recover'||sample==='hold'||sample==='front')?['伊内丝','玛恩纳','维娜·维多利亚','Mon3tr','阿米娅','蕾缪安','维什戴尔']:sample?['Mon3tr','蕾缪安','逻各斯','维什戴尔','伊内丝','玛恩纳','伊桑']:U.formation(ctx);
     cfg={wanted,pins:sample?{Mon3tr:{boat:2,at:'D7'}}:{},prior:{},ready:{},missing:[],
-      first:sample==='recover'||sample==='hold'?18:10,gaps:[10,10,10],extend:0,pause:false,stacks:0,flex:1,funds:40,reserve:0,lead:1.5,spacing:.8,
+      first:sample==='recover'||sample==='hold'||sample==='front'?18:10,gaps:[10,10,10],extend:0,pause:false,stacks:0,flex:1,funds:40,reserve:0,lead:1.5,spacing:.8,
       shadow:[[],[],[]],locked:[[],[],[]],meds:['',''],every:0,uptime:1,chain:true,pure:0,
       mainAt:22,finalAt:0,light:true,active:true,offsets:{},land:{},seconds:65.5,change:3,hold:false};
     tab='ride';clock=0;trip=0;zone=0;edit=wanted[0]||'';row=0;focus='';track=null;mode='look';face='';activeSite='';
@@ -71,12 +75,12 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     sample=standalone;
     source=sample?example():structuredClone(read());
     source.name='授法';source.depth=6;source.hard=false;
-    if((sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'||sample==='recover'||sample==='hold')){source.ore=sample==='late'||sample==='recover'||sample==='hold'?90:95;source.relics.push(...lab.presets);}
+    if((sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'||sample==='recover'||sample==='hold'||sample==='front')){source.ore=sample==='late'||sample==='recover'||sample==='hold'||sample==='front'?90:95;source.relics.push(...lab.presets);}
     if(sample==='storm'||sample==='thunder'){source.confusion=true;source.relics.push('统帅肖像','投币玩具');}
     init();
     if((sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'))tab='fight';
     box.innerHTML=`<div class="sShell">
-      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${sample==='hold'?'N18 正面阻挡示例':sample==='recover'?'N18 送船重排示例':sample==='late'?'N18 莲座收尾示例':sample==='thunder'?'N18 阵雷示例':sample==='storm'?'N18 混乱示例':(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
+      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${sample==='front'?'N18 正面压血示例':sample==='hold'?'N18 正面阻挡示例':sample==='recover'?'N18 送船重排示例':sample==='late'?'N18 莲座收尾示例':sample==='thunder'?'N18 阵雷示例':sample==='storm'?'N18 混乱示例':(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
         <div class="sSpace"></div>${btn('source','',sample?'用本局队伍':'试 N18 示例')}${btn('close','','关闭　×',false,'bare')}</div>
       <div class="sStrip" id="sStrip"></div>
       <div class="sWork">
@@ -98,8 +102,9 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     </div>`;
     if(!box.open)box.showModal();
     refresh(true);
-    if(sample==='recover'||sample==='hold')repair.begin(0);
+    if(sample==='recover'||sample==='hold'||sample==='front')repair.begin(0);
     if(sample==='hold')section('block');
+    if(sample==='front')section('front');
   }
   function refresh(jumpBoat=false){
     const v=make(source);
@@ -110,7 +115,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
   function sync(jumpBoat=false,reset=false){
     deploy=U.deploy(ctx,z,cfg);
     lab.bind(ctx,z,source,cfg);
-    blocker.bind(ctx,z,cfg);
+    blocker.bind(ctx,z,cfg);pressure.bind(ctx,z,cfg);
     if(jumpBoat)clock=tab==='fight'?z.k.debut:target(trip);
     if(tab==='fight'&&clock<z.k.transfer)clock=z.k.debut;
     if(!deploy.list.some(a=>a.u.name===face))face=deploy.list[0]?.u.name||'';
@@ -143,7 +148,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     if(tab!=='fight')$('sMessage').textContent='拟送 '+z.plan.count+' 人 · 决战可用 '+z.final.length+' 人 · '+
       (z.need.need?'正面需留住奎隆至少 '+ft(z.need.need):z.need.hides.length?'部分触发点落在传送中':'按无阻挡路线校时');
     else $('sMessage').textContent=lab.summary()||('转场预估 '+fmt(z.plan.dp)+' 费 · '+(source.ore||0)+' 源石锭 · 只核算决战');
-    p.innerHTML=({ride,block:blocker.panel,crew,adds,fires,end,fight:lab.panel,clock:calibrate})[tab]();
+    p.innerHTML=({ride,block:blocker.panel,front:pressure.panel,crew,adds,fires,end,fight:lab.panel,clock:calibrate})[tab]();
     p.scrollTop=scroll;
     seek(clock);
   }
@@ -160,6 +165,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     const power=final&&tab==='fight'&&lab.selection();
     const formation=power?lab.stage(t):null;
     const guard=tab==='block'&&!final&&blocker.state(t);
+    const teams=tab==='front'&&!final&&pressure.state(t);
     const keyList=power?formation.find(q=>q.pick)?.shape:show?.shape;
     let tiles='',labels='',edges='',marks='';
     const text=(p,s,cl='sGlyph')=>`<text class="${cl}" x="${fmt(x(p[0]))}" y="${fmt(y(p[1]))}">${esc(s)}</text>`;
@@ -185,7 +191,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
         const cl=[tile,front?(guard.r.seat.key===key?'bhHere':'bhOption'):'',water?'rowOn':'',enabled?'seat':'',shade?'shade':'',cross?'cross':'',keyList?.has(key)?'reach':'',
           focus===name?'focus':'',beam&&c==='#'?'sbOuter':'',bolt?.cl||''].join(' ');
         const symbol=stop?'×':available?(high?'▪':'·'):({S:'入',G:'终',A:'船',I:'出',U:'入',O:'始'}[c]||'');
-        const action=front||enabled||beam||(tab==='end'||power)&&available;
+        const action=front||teams&&!!available||enabled||beam||(tab==='end'||power)&&available;
         tiles+=`<g class="sTile ${cl}" data-sact="cell" data-sv="${name}" ${action?'role="button" tabindex="0"':''} aria-label="${name} ${high?'高台':available?'地面':symbol}${bolt?.info||''}" ${bolt?'aria-pressed="'+bolt.center+'"':''}>
           <rect x="${x(j)-18}" y="${y(i)-18}" width="36" height="36" rx="4"><title>${name} ${high?'高台':available?'地面':''}${stop?' 已禁用':''}${cross?' 尼卢火十字范围':''}${bolt?.info||''}</title></rect>
           ${text(pos,symbol,stop?'sStop':'sCell')}</g>`;
@@ -239,6 +245,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
       }
     }
 
+    if(teams)for(const q of teams.marks)marks+=dot(q.pos,q.glyph,q.med?'mMed':q.boat?'mOrder':q.glyph==='核'?'mCore':'mPlace',13);
     if(guard){
       const p=guard.r.seat.pos;
       const kind=guard.live?'mHold':guard.up?'mPlace':'mGhost';
@@ -250,9 +257,10 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
       <g class="sInk">${edges}${labels}${marks}</g></svg>`;
   }
   function seek(t){
-    const {k,need}=z;
+    const attack=tab==='front'&&pressure.active();
+    const {k,need}=attack?attack.set.z:z;
     const tail=tab==='fight'&&lab.selection()?.sweep?lab.selection():null;
-    const cap=tail?k.debut+tail.until:k.end;
+    const cap=attack?k.ko-1:tail?k.debut+tail.until:k.end;
     if(+$('sSeek').max!==cap){
       $('sSeek').max=cap;
       $('sMarkers').innerHTML=k.trips.map((w,i)=>`<i style="left:${pct(w.start/cap)};width:${pct((w.stop-w.start)/cap)}">${tags[i]}</i>`).join('')+
@@ -262,7 +270,8 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     zone=+(t>=k.transfer);
     const fight=tab==='fight'&&zone&&lab.current(t);
     const guard=tab==='block'&&!zone&&blocker.state(t);
-    const file=guard?guard.r.file:z.files[zone],live=fight?fight.live:file.lights.filter(q=>q.t<=t&&q.stop>t);
+    const fp=attack&&pressure.state(t);
+    const file=guard?guard.r.file:z.files[zone],live=fp?fp.live:fight?fight.live:file.lights.filter(q=>q.t<=t&&q.stop>t);
     const cursor=fight?Math.min(t,k.debut+fight.now):t;
     const visible=[];
     for(const r of k.spawns){
@@ -273,14 +282,14 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
       if(pos&&pos[0]>=zone*16&&(zone||pos[0]<14))visible.push({r,pos});
     }
     if(fight)visible.push(...lab.inFlight(cursor));
-    const boss=guard&&cursor>=k.open?guard.position:fight?.done?null:U.position(ctx,k,cursor,cfg.hold?need.need:0);
+    const boss=fp?fp.position:guard&&cursor>=k.open?guard.position:fight?.done?null:U.position(ctx,k,cursor,cfg.hold?need.need:0);
     const boat=k.trips.find(w=>t>=w.start&&t<w.stop);
     const stage=t<k.open?'入定':t<k.ko?boat?'承三身 '+tags[boat.i]:'自在':t<k.transfer?'重生':t<k.debut?'转场':'无忧觉';
     const relative=zone?t-k.debut:boat?t-boat.start:0;
     const upcoming=k.storms.find(p=>p.hit>=t&&p.hit<k.end);
     const arrival=guard?guard.r.leak!=null&&cursor>=guard.r.leak:!cfg.hold&&!zone&&t<k.ko&&U.advance(k,t)>=need.raw||zone&&t>=k.goal&&!fight?.done;
     const bolt=fight&&lab.beam();
-    const note=guard?arrival?'奎隆已到蓝门':guard.live?'阻挡中 · 奎隆停步':guard.form?guard.form+' · 暂停阻挡':guard.up?'在场 · 等待接敌':cursor<guard.r.drop?'描边格可切换站位':'阻挡者已退场':bolt?(relative<bolt.warning?'预警还有 '+ft(bolt.warning-relative):relative<bolt.t?'落雷倒计时 '+ft(bolt.t-relative):
+    const note=fp?fp.leak?'已到蓝门':'点部署格查看干员':guard?arrival?'奎隆已到蓝门':guard.live?'阻挡中 · 奎隆停步':guard.form?guard.form+' · 暂停阻挡':guard.up?'在场 · 等待接敌':cursor<guard.r.drop?'描边格可切换站位':'阻挡者已退场':bolt?(relative<bolt.warning?'预警还有 '+ft(bolt.warning-relative):relative<bolt.t?'落雷倒计时 '+ft(bolt.t-relative):
       relative===bolt.t?'本轮落雷':'落雷后 '+ft(relative-bolt.t)):tail?.rear&&relative>tail.rear.critical?'主路已结束 · 仅作轨迹参考':
       fight&&tail?(fight.done?'已击倒首领 · 继续看增援去向':'点操作或敌人查看时间'):fight?(fight.over?'已停止，停在结算帧':fight.done?'击倒首领 · 尚需清场':'点操作行定位开技与站位'):arrival?'无阻挡时已到终点':upcoming&&upcoming.t<=t?'落雷倒计时 '+ft(upcoming.hit-t):
       tab==='ride'||tab==='crew'?['点击格子查看','点可登船格禁用或恢复','点船道标记减速'][['look','lock','shade'].indexOf(mode)]:
@@ -290,7 +299,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     $('sMode').textContent=stage+(relative>0?' +'+ft(relative):'');
     $('sBar').innerHTML=group('zone',areas,zone)+`<span>${esc(note)}</span>`;
     const msg=tail?.rear?.second?'蓝线为莲座路线 · 进门不扣生命':zone?'C20 → C21 停 15 秒 → G21':'C7 → A7 传送 → D10 → F10 → F7';
-    const bar=guard?'亮框可换格 · 箭头朝来路 · 红点按无阻挡标出':bolt?(bolt.heat?'红点为失守组合　黄点为新增倒下':'亮框为中心　角标为覆盖次数'):fight?'箭头为所选位置　红点为增援':tab==='end'?'数字为席位　箭头为朝向':tab==='ride'||tab==='crew'?'数字为登船顺序　亮框可登船':'红点为敌人　数字为同格数量';
+    const bar=fp?'箭头为朝向 · 红点按无阻挡路线标出':guard?'亮框可换格 · 箭头朝来路 · 红点按无阻挡标出':bolt?(bolt.heat?'红点为失守组合　黄点为新增倒下':'亮框为中心　角标为覆盖次数'):fight?'箭头为所选位置　红点为增援':tab==='end'?'数字为席位　箭头为朝向':tab==='ride'||tab==='crew'?'数字为登船顺序　亮框可登船':'红点为敌人　数字为同格数量';
     $('sMap').classList.toggle('sbBoard',!!bolt);
     $('sMap').innerHTML=draw(zone,cursor,live,visible,boss)+`<div><span>${msg}</span><span>${bar}</span></div>`;
     const cell=focus&&ctx.board.grid[focus.charCodeAt(0)-65]?.[Number(focus.slice(1))-1];
@@ -316,6 +325,12 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
       $('sFast').innerHTML=[[r.drop,'落地'],[r.g.skill<(r.g.death??r.end)?r.g.skill:null,'开技'],[r.first,'接敌'],[head?.t,'受击'],[r.holds[0]?.end,'解除'],[r.g.death,'退场'],[r.end,'末帧']]
         .filter(([n])=>n!=null&&Number.isFinite(n)&&n<=r.end).map(([n,txt])=>btn('bhAt',n,txt)).join('');
       $('sMessage').textContent='正面额外需要 '+ft(need.need)+' · '+(r.bill.failure|| (!r.settled?'待核对火区':r.leak!=null?'到达蓝门，还差 '+ft(r.left):r.concealed.length?'血线与传送冲突':'本档阻挡时间够用'))+' · 未核实压血输出';
+    }
+    if(fp){
+      const a=pressure.legend(t,focus);
+      $('sRead').innerHTML=a.html;
+      $('sFast').innerHTML=a.fast;
+      $('sMessage').textContent=pressure.summary();
     }
     const started=tab==='fight'&&zone&&lab.selection();
     if(started){
@@ -521,6 +536,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     tab=id;track=null;focus='';mode='look';activeSite='';
     if(id==='ride'||id==='crew')clock=target(trip);
     if(id==='block')clock=blocker.time();
+    if(id==='front')clock=pressure.enter();
     if(id==='end')clock=z.k.debut+fr(12);
     if(id==='fight')clock=z.k.debut+fr(20.5);
     if(id==='adds'){
@@ -540,6 +556,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
   function cell(name){
     focus=name;
     if(tab==='block'&&!zone&&blocker.tile(name))return;
+    if(tab==='front'&&pressure.active()){pressure.tile(name,clock);return;}
     if(tab==='ride'||tab==='crew'){
       if(name[0]===String.fromCharCode(65+ctx.boats[trip].y)){
         if(mode==='lock'&&cargo(trip).some(p=>p.name===name)){
@@ -570,7 +587,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     if(!button||!ctx)return;
     const {sact:k,sv:v}=button.dataset;
     if(k==='close'){box.close();return;}
-    if(blocker.action(k,v))return;
+    if(blocker.action(k,v)||pressure.action(k,v))return;
     if(repair.action(k,v))return;
     if(lab.action(k,v))return;
     if(k==='source'){open(!sample);return;}
@@ -579,6 +596,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     if(k==='zone'){
       zone=+v;focus='';
       clock=zone?z.k.debut+fr(12):tab==='fires'?z.files[0].lights[3]?.t??z.k.open:target(trip);
+      if(zone===1&&tab==='front'){section('fight');return;}
       if(zone===1&&(tab==='ride'||tab==='crew')){section('end');return;}
       if(zone===0&&(tab==='end'||tab==='fight')){section('ride');return;}
       paint(true);return;
@@ -636,7 +654,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
       const n=limit(+v,+target.min,+target.max);
       v=+target.step===1?Math.round(n):fmt(n);
     }
-    if(blocker.edit(k,v))return;
+    if(blocker.edit(k,v)||pressure.edit(k,v))return;
     if(repair.edit(k,v))return;
     if(lab.edit(k,v))return;
     if(k==='edit'){edit=v;paint();return;}
@@ -652,7 +670,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     refresh(tab==='ride'||tab==='crew');
   });
   box.addEventListener('close',()=>{
-    if(!box.open){repair.clear();blocker.clear();lab.clear();box.replaceChildren();source=cfg=ctx=z=deploy=null;}
+    if(!box.open){repair.clear();blocker.clear();pressure.clear();lab.clear();box.replaceChildren();source=cfg=ctx=z=deploy=null;}
   });
   return {open};
 };

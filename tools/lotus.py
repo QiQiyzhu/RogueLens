@@ -9,6 +9,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPECS = {
+    "夜莺": {
+        0: "magic_resistance heal_scale",
+        "gear": "attack@max_target skill@max_target",
+    },
+    "伊桑": {
+        0: "prob frozen_duration",
+        "gear": "move_speed",
+    },
     # Defensive talents used for the timed first-board hold test.
     "煌": {
         0: "hp_ratio huang_t_1[heal].hp_ratio huang_t_1[lock].min_hp_ratio huang_t_1[lock].duration",
@@ -78,6 +86,8 @@ SPECS = {
     },
 }
 SKILLS = {
+    "夜莺3": "atk magic_resistance prob",
+    "伊桑2": "atk talent_scale",
     "蕾缪安3": "attack@trigger_time attack@aim_interval attack@emit_offset attack@proj_atk_scale_1 "
              "attack@proj_atk_scale_2 attack@dist_1 attack@dist_2",
     "提丰3": "base_attack_time attack@s3_atk_scale attack@s3_trigger_time attack@s3_max_hit_num",

@@ -418,7 +418,7 @@ function run(model,data,seat,opts,scenario,file,record){
   const left=Math.max(0,z.need.need-total);
   const bill=ledger(model,data,drop,g.death??k.ko,opts);
   const ok=leak==null&&!concealed.length&&bill.ok;
-  return {seat,data,scenario,drop,slots,first,holds,strikes,fallen,leak,log,thunder,g,peak,flashes,shielded,
+  return {seat,data,scenario,inputs:{...opts},drop,slots,first,holds,strikes,fallen,leak,log,thunder,g,peak,flashes,shielded,
     misses,total,left,bill,ok,concealed,end,walked,file};
 }
 

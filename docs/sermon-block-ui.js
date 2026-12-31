@@ -113,6 +113,7 @@ window.LensSermonBlockUI=function({esc,btn,number,select,stats,part,warn,note,ft
     return `${before()}
       ${part('留守干员 · 可多挡多久',trials)}
       <div class="sList bhCandidates">${lines}</div>
+      <div class="sInline">${btn('tab','front','核对正面四段伤害')}</div>
       ${note('先比较三档出手节奏下够时的次数，再比较最差表现。箭头指向来路，未计算朝向带来的输出。')}`;
   }
   function playback(){
@@ -259,6 +260,6 @@ window.LensSermonBlockUI=function({esc,btn,number,select,stats,part,warn,note,ft
     const live=r.holds.find(h=>t>=h.t&&t<h.end);
     return {r,up,live,form:up?B.formAt(r.g,t):'',position:p&&!p.hidden?p.pos:null,arrow:direction(picked),seats:model.seats};
   }
-  return {clear,bind,action,edit,panel,time,tile,state};
+  return {clear,bind,action,edit,panel,time,tile,state,current:()=>refresh()||null};
 
 };
