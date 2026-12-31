@@ -37,9 +37,41 @@ def board(level, defaults):
         elif token['inst']['characterKey'] == SAGE:
             sage = xy
     assert sage and blink == [sage[0] + 1, sage[1]]
-    return dict(sage=sage, blink=blink, ghosts=ghosts,
+    marked = [e['id'].removeprefix('enemy_') for e in level['enemyDbRefs']
+              if bb((e.get('overwrittenData') or {}).get('talentBlackboard') or []).get('parasitic') == 'true']
+    assert marked
+    return dict(sage=sage, blink=blink, ghosts=ghosts, marked=marked,
                 waveLimit=level['waves'][0]['maxTimeWaitingForNextWave'],
                 adds={n: summon(level, n) for n in ['normal', 'final', 'final_hard']})
+
+
+def add_rules(db):
+    # The helper called by a marked unit is not a wave entry. Its own
+    # enemy table determines its initial strike, not its host's attack.
+    def foe(short):
+        return next(v['Value'][0]['enemyData'] for v in db if v['Key'] == 'enemy_' + short)
+
+    def buffs(short):
+        return bb(foe(short)['talentBlackboard'])
+
+    def ability(short, name):
+        return bb(next(s['blackboard'] for s in foe(short)['skills'] if s['prefabKey'] == name))
+
+    vessel = buffs('1430_lrrook_2')
+    maw = buffs('1271_nhkodo_2')
+    touch = buffs('1220_dzoms_2')
+    death = buffs('1419_mmcike')
+    blink = ability('1419_mmcike', 'Blink')
+    dread = foe('2065_skzjs')
+    mark = bb(dread['talentBlackboard'])
+    return dict(radius=vessel['takeDmg.range_radius'], through=vessel['takeDmg.damage_scale'],
+                dodge=death['Evade.prob'], blink=blink['dist'], threshold=blink['max_hp_ratio'],
+                armor=maw['Stronger.def'], change=maw['Stronger.move_speed'],
+                touch=touch['dmg_res.damage_resistance'], cap=touch['buff_to_blocker.max_valid_stack_cnt'],
+                dread=dict(attack=dread['attributes']['atk']['m_value'],
+                           sarkaz='sarkaz' in dread['enemyTags']['m_value'],
+                           scale=mark['1.damage_scale'], duration=mark['1.exist_duration'],
+                           elemental=buffs('2086_skzdwx')['Apoptosis.element_damage']))
 
 
 def compile_data(cache):
@@ -79,7 +111,7 @@ def compile_data(cache):
                     data[key] = levels[0][key]
             pull[name] = data
     assert len(pull) == 10
-    return dict(boards=maps, skills=pull, weight=enemy['attributes']['massLevel']['m_value'],
+    return dict(boards=maps, cleanup=add_rules(db), skills=pull, weight=enemy['attributes']['massLevel']['m_value'],
                 rebirth=rules['Reborn.duration'], limit=rules['TimeUp.duration'], penalty=rules['TimeUp.value'],
                 sword=dict(ready=hack['initCooldown'], cooldown=hack['cooldown'], charge=sword['duration'],
                            scale=sword['atk_scale'], shadow=base(image), shadowScale=b['atk_scale'],

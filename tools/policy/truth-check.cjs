@@ -23,7 +23,7 @@ function cases(){
   }
   return rows;
 }
-function context({name,growth,tier,kit},original=false){
+function context({name,growth,tier,kit},original=false,karma=true){
   const selected=original?[...opening,...seats,...common]:[...direct,...opening,...common];
   const details=Object.fromEntries(selected.map(([name,skill,module])=>[name,{
     phase:2,trust:100,level:tier===0?60:90,skill,potential:tier===2?6:1,
@@ -31,11 +31,11 @@ function context({name,growth,tier,kit},original=false){
   }]));
   const state={squad:selected.map(r=>r[0]),details,d:18,depth:5,roles:{},tech:true,ore:40,
     field:{band:'spear20',growth:{atk:growth,hp:growth,def:growth}},
-    relics:['阿纳萨羯磨',...kits[kit]]};
+    relics:[...(karma?['阿纳萨羯磨']:[]),...kits[kit]]};
   const stage=window.FACTS.stages.find(s=>s.name===name);
   const view=E.advise(stage,null,state,window.FACTS,[]);
   const ctx=Q.prepare(T.assemble(view),F.roster(M,window.RLProfiles,window.RLEffects,state,view));
-  assert.ok(ctx.board.karma&&ctx.crew.length===7);
+  assert.ok(!!ctx.board.karma===karma&&ctx.crew.length===7);
   return ctx;
 }
 

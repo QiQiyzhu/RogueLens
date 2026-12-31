@@ -1,0 +1,104 @@
+/* Reinforcement timelines share the Crown dialog and route coordinates. */
+#crownBoard .cVisual[hidden]{display:none!important}
+#crownBoard .cNav button{padding:7px 6px;white-space:nowrap}
+#crownBoard button.eOpen{border-color:#558775;background:#1e3a32;color:var(--mint);width:100%;margin-top:14px}
+#eVisual{gap:12px}
+.eHead,.eLine,.eCalc,.eOrder,.eTabs,.eCompare{display:flex;align-items:center;gap:9px;font-size:13px}
+.eHead{justify-content:space-between;flex-wrap:wrap}
+.eHead>span{font-size:12px;color:var(--mint)}
+.eHead label,.eSelect,.eCalc label,.eCheck{display:flex;align-items:center;gap:9px;color:#bdc9d4;font-size:13px}
+#crownBoard [data-scope]:not([type=checkbox]){padding:8px 9px;min-width:0;min-height:36px;background:#11161b;color:#e3edf3;
+  border:1px solid #37434e;border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums}
+#e_key{width:200px}
+.eSelect select{flex:1;width:0}
+.eLine{justify-content:space-between;color:#e1ecf2;font-variant-numeric:tabular-nums;margin-top:10px}
+.eAdvice{color:#bac8d1;font-size:13px;line-height:1.65;margin:8px 0}
+.eBlast{color:#ffc591;font-size:12px;line-height:1.65;margin:7px 0}
+.eCheck{gap:7px;padding:4px 0;cursor:pointer}
+#crownBoard .eCheck input{min-height:0;width:15px;height:15px;accent-color:var(--mint)}
+.eTabs{background:#14191e;padding:4px;border-radius:9px;margin:13px 0}
+#crownBoard .eTabs button{flex:1;background:transparent;color:#b8c6d1;border:1px solid transparent}
+#crownBoard .eTabs [aria-pressed=true]{background:#30443f;color:#aff6df;border-color:#45695e}
+.eMatch{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(114px,1fr);gap:10px}
+.eMatch label{display:flex;flex-direction:column;gap:6px;color:#a8bac8;font-size:12px}
+.eMatch input,.eMatch select{width:100%}
+.eCompare{border:1px solid #344942;border-radius:10px;background:#1c2b28;margin:13px 0;padding:12px;align-items:stretch}
+.eCompare>div{flex:1;display:grid;gap:4px;padding-left:3px}
+.eCompare span{font-size:12px;color:#bad0c8}
+.eCompare b{font:600 17px var(--mono);color:var(--mint)}
+.eCalc{justify-content:space-between;flex-wrap:wrap}
+.eCalc label input{width:110px}
+.eCalc strong{font:600 15px var(--mono);color:var(--accent)}
+.ePick,.eRoster{display:grid;gap:4px;margin:12px 0}
+#crownBoard .ePick button,.ePick>div,#crownBoard .eRoster button,.eRoster>div{
+  display:grid;grid-template-columns:.78fr 1.1fr 1fr;align-items:center;text-align:right;gap:5px;width:100%;min-width:0;
+  font-size:12px;font-variant-numeric:tabular-nums;padding:7px 10px}
+.ePick>div,.eRoster>div{color:#a6b7c5}
+.ePick span:first-child,.eRoster span:first-child,.eRoster span:nth-child(2){text-align:left}
+#crownBoard .ePick button,#crownBoard .eRoster button{background:#1c2329;border:1px solid #303b44;color:#d6e1eb}
+#crownBoard .ePick button:hover,#crownBoard .eRoster button:hover{border-color:#477964}
+#crownBoard .ePick [aria-pressed=true],#crownBoard .eRoster [aria-pressed=true]{color:#a9f3db;background:#243c36;border-color:#53937e}
+#crownBoard .eRoster button,.eRoster>div{grid-template-columns:minmax(55px,.75fr) minmax(0,2.5fr) minmax(64px,.98fr)}
+.eRoster i{color:#ff996a;padding-left:5px;font-style:normal}
+.eOrder{flex-wrap:wrap;gap:6px}
+#crownBoard .eOrder [aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+#eMap{position:absolute;inset:0;display:flex;flex-direction:column;background:#111518;
+  border:1px solid #303b40;border-radius:12px;padding:10px;gap:6px}
+#eMap svg{min-height:0;flex:1;width:100%}
+#eMap text{font:600 .34px var(--mono);text-anchor:middle;dominant-baseline:central;
+  fill:#9caeb9;pointer-events:none}
+#eMap .minor{font-size:.31px;fill:#8496a1}
+#eMap rect{stroke-width:.017;stroke:#343e46;fill:#2a3238}
+#eMap .high{fill:#454d56}
+#eMap .off{fill:#21282e}
+#eMap .exit{fill:#264b67}
+#eMap .enter{fill:#573135}
+#eMap .reach{stroke:#57a48b;stroke-width:.025;fill:#254b41}
+#eMap .flash{stroke:#ff9c6d;stroke-width:.045;fill:#633f33}
+#eMap .eHalo{fill:#bd98f2;fill-opacity:.14;stroke:#c4a0ff;stroke-width:.049;stroke-dasharray:.16 .09}
+#eMap .ePath{stroke:#ffe1a5;stroke-width:.056;stroke-dasharray:.12 .09;opacity:.84}
+#eMap .eDot{cursor:pointer}
+#eMap .eDot circle{stroke:#17181d;stroke-width:.048;fill:#ffae73}
+#eMap .eDot text{fill:#1d1e20;font-size:.31px}
+#eMap .eDot.wisp circle{fill:#94b4ce}
+#eMap .eDot.seat circle{fill:#81dcd4}
+#eMap .eDot.safe circle{fill:#d2adff}
+#eMap .eDot.cup circle{fill:#ffd665}
+#eMap .eDot.picked circle{stroke:#fff5dd;stroke-width:.037}
+#eMap .eDot.picked text{font-size:.36px}
+#eMap .eDot.picked circle.eRing{fill:transparent;stroke:#ffc36b;stroke-width:.05}
+#eMap .eDot text.eN{fill:#fff;stroke:#111;stroke-width:.064;paint-order:stroke}
+#eMap .eTower rect{fill:#98efd1;stroke:#e2fff7;stroke-width:.044}
+#eSeek{appearance:auto;width:100%;min-height:0;height:16px;accent-color:#ffae73;
+  border:0;border-radius:0;padding:0;margin:0;cursor:ew-resize}
+#eMarks{position:absolute;left:7px;right:7px;bottom:-4px;height:6px;pointer-events:none}
+#eMarks i{position:absolute;width:2px;height:5px;background:#c79eff}
+#eOffset{min-height:19px;line-height:1.5;font-size:13px}
+#eVisual .cMapBox{min-height:285px}
+#eVisual .cJump{gap:5px}
+#eVisual .cJump button{padding:6px 7px;font-size:11px}
+@media(max-width:550px){
+  #crownBoard .cNav{gap:2px;padding-inline:7px}
+  #crownBoard .cNav button{font-size:12px;padding:6px 4px;min-width:0}
+  .eHead{gap:7px}
+  .eHead label,.eCalc label,.eCheck,.eSelect{font-size:12px;gap:6px}
+  .eCompare{gap:3px;padding:9px 7px}
+  .eCompare span,.eLine{font-size:11px}
+  .eCompare b{font-size:14px}
+  .eMatch{grid-template-columns:minmax(0,1fr) 96px;gap:6px}
+  #eMap{padding:4px}
+  #eVisual .cMapBox{min-height:249px}
+  #eReading{gap:4px;font-size:11px}
+  #eReading b{font-size:14px}
+  #eOffset{font-size:12px}
+  #eMap .cCaption{font-size:11px}
+  #eMap .cCaption b{font-size:12px}
+  #crownBoard .eRoster button,.eRoster>div{font-size:11px;padding:7px 6px}
+}
+
+#eVisual{border:0;border-radius:0;background:transparent}
+#eMap .eAir{stroke:#75c0ec;stroke-width:.025;fill:#264565}
+#eMap .air{font-size:.31px;fill:#c3e3fc}
+.eLedger{color:#b7dbc9;font-size:12px;line-height:1.75;margin:10px 0 5px}
+#eVisual .cJump{min-height:32px}
+#eSeek:focus-visible{outline:1px solid var(--accent)}

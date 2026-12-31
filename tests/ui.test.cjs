@@ -756,7 +756,7 @@ scenario('双王转场独立示例能换地图、校时、传入本局且不污�
   assert.match(await text('#cPage'),/托生莲座/);
   await cmd('tab','moves');
   await page.setViewportSize({width:350,height:640});
-  for(const k of ['#crownBoard','.cBody','.cVisual','#cPage','#cReading']){
+  for(const k of ['#crownBoard','.cBody','#cVisual','#cPage','#cReading']){
     assert.equal(await $(k).evaluate(n=>n.scrollWidth<=n.clientWidth+2),true,k);
   }
   await cmd('source');await ready();
@@ -834,7 +834,7 @@ scenario('真伤页定位重构体、回台与备用技能时刻，换人风险�
   assert.equal(await $('#cMap .pin.home').count(),0);
   assert.match(await text('.cCaption'),/治疗范围/);
   await page.setViewportSize({width:350,height:640});
-  for(const k of ['#crownBoard','.cBody','#cPage','.cVisual']){
+  for(const k of ['#crownBoard','.cBody','#cPage','#cVisual']){
     assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),k);
   }
   await cmd('tab','opts');
@@ -844,5 +844,51 @@ scenario('真伤页定位重构体、回台与备用技能时刻，换人风险�
   assert.ok(!await $('[data-param=evade]').isChecked());
   await cmd('tab','truth');
   assert.doesNotMatch(await text('#cPage'),/延后熔毁/);
+  await $('#crownBoard [data-cmd=close]').click();
+});
+
+scenario('收尾示例包含 38 项、限时布防、拾取顺序和混乱时的反隐门槛',async({page,$,text})=>{
+  page.setDefaultTimeout(40000);
+  await page.goto(url+'#demo=finish');
+  const ready=()=>$('#crownBoard[open][data-busy=false] #eSeek').waitFor();
+  const action=(k,v)=>$('[data-end="'+k+'"]'+(v==null?'':'[data-ev="'+v+'"]')).first().click();
+  const field=(key,id)=>$('#e_'+key).selectOption(String(id));
+  const tab=id=>$('#cNav [data-value="'+id+'"]').click();
+  await ready();
+  assert.match(await text('.eHead'),/预计开场 230.5 秒/);
+  assert.match(await text('#eReading'),/受保护 11/);
+  assert.match(await text('.eCompare'),/7,240/);
+  assert.match(await text('.eCompare'),/G6↑/);
+  assert.equal(await $('#eMap .eHalo').count(),1);
+  await field('form','逻各斯/skill');
+  assert.match(await text('.eLedger'),/冷却 57.7 秒.*72.7s/);
+  await field('form','阿米娅/skill');
+  assert.match(await text('.cNote.amber'),/目标已离场/);
+  await $('[data-scope=manual]').check();
+  assert.match(await text('.eCompare'),/30 秒/);
+  await $('#e_rate').fill('20000');await $('#e_rate').press('Tab');
+  assert.match(await text('.eCalc'),/8,109/);
+  await action('page','facts');await action('sample');
+  assert.match(await text('#eStats'),/31.2 – 31.33/);
+  await action('order','reverse');await action('page','table');
+  assert.equal(await $('.eRoster button').count(),38);
+  await $('.eRoster button').first().click();assert.match(await text('#eOffset'),/开场/);
+  await field('key','fixed');await action('page','table');
+  assert.equal(await $('.eRoster button').count(),72);
+  assert.equal(await $('.eRoster i').count(),48);
+  await page.setViewportSize({width:350,height:664});
+  for(const k of ['#crownBoard','.cBody','#eVisual','#cPage','.eRoster']){
+    assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),k);
+  }
+  await page.setViewportSize({width:1240,height:820});
+  await tab('opts');await $('[data-param=confusion]').check();
+  await $('#crownBoard[data-busy=false] [data-param=confusion]').waitFor();
+  await tab('finish');await ready();
+  assert.match(await text('.eAdvice'),/闪避 40%/);
+  assert.match(await text('.cNote.amber'),/反隐/);
+  await $('[data-scope=reveal]').check();
+  assert.equal(await $('.eCompare').count(),1);
+  await tab('moves');
+  assert.match(await text('#cCompare'),/优先试/);
   await $('#crownBoard [data-cmd=close]').click();
 });

@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.11.0.0")]
+[assembly: AssemblyVersion("0.12.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -203,6 +203,18 @@ sealed class Lens : Form {
                 "document.querySelector('#cPage .cFacts:nth-last-of-type(2)').scrollIntoView({block:'center'})");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".truth.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            string finish=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector('#crownBoard '+x);" +
+                "q('#cNav [data-value=finish]').click();" +
+                "if(!q('#eMap .eHalo')||!q('#eReading').textContent.includes('受保护 11'))return false;" +
+                "q('[data-end=page][data-ev=table]').click();" +
+                "if(document.querySelectorAll('.eRoster button').length!==38)return false;" +
+                "q('[data-end=page][data-ev=defend]').click();" +
+                "return q('.eCompare').textContent.includes('G6')&&q('.eCompare').textContent.includes('7,240')})()");
+            if(finish!="true")throw new Exception("Crown reinforcement forecast mismatch");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".finish.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

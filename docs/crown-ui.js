@@ -15,6 +15,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   const field=(key,caption,values,label=x=>x)=>`<label>${caption}<select data-param="${key}">${opts(values,settings[key],label)}</select></label>`;
   const maps=['朝谒','魂灵朝谒'];
   let source,demo,name,settings,ctx,plan,side,view,job=0,worker=null,timer,tab,frame,watch=0;
+  const finishUI=window.LensCrownEndUI({$,esc,box,num,sec,fmt,place,clamp});
   let pick=null;
   const selected=()=>plan[side].variants?.[pick]?.row||plan[side];
   function reset(data){
@@ -28,17 +29,19 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   }
   function clear(){
     stop();
-    source=ctx=plan=view=settings=null;
+    source=ctx=plan=view=settings=null;finishUI.drop();
     box.replaceChildren();
   }
   function open(sample=false){
+    const end=sample==='finish';
+    if(end)sample='truth';
     const state=read();
     name=maps.includes(state.name)&&!sample?state.name:maps[sample==='truth'?1:0];
     demo=sample;
     source=sample?example(sample):structuredClone(state);
     settings=reset(source);
     if(demo)settings.clear=6;
-    plan=null;side='base';tab='moves';watch=0;
+    plan=null;side='base';tab=end?'finish':'moves';watch=0;
     shell();
     if(!box.open)box.showModal();
     run(true);
@@ -53,7 +56,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       </div>
       <div id="cBands" class="cBands"></div>
       <div class="cBody">
-        <div class="cVisual">
+        <div class="cVisual" id="cVisual">
           <div class="cCompare" id="cCompare"></div>
           <div class="cMapBox"><div id="cMap"></div></div>
           <div class="cReading" id="cReading"></div>
@@ -62,13 +65,14 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
             <div id="cMarks"></div></div>
           <div class="cJump" id="cJump"></div>
         </div>
+        <section class="cVisual" id="eVisual" hidden aria-label="增援路线"></section>
         <div class="cSide">
           <div class="cNav" id="cNav"></div>
           <div id="cPage"></div>
         </div>
       </div>
       <div class="cFooter"><span id="cStatus" role="status"></span>
-        <span>只算第二条血。假设对准尊主，未计小怪分火和伤害。</span></div>
+        <span id="cLimit">只算第二条血。假设对准尊主，未计小怪分火和伤害。</span></div>
     </div>`;
     $('cSeek').oninput=e=>{frame=+e.target.value;paint();};
   }
@@ -76,11 +80,18 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
     const changed=tab!==next;
     tab=next;
     $('cNav').innerHTML=[['moves','部署'],...(ctx.crew.some(window.LensCrownTruth.who)?[['truth','真伤']]:[]),
-      ['shift','拉位'],['waves','震荡'],['opts','条件']]
+      ['shift','拉位'],['waves','震荡'],['finish','清场'],['opts','条件']]
       .map(([k,t])=>btn('tab',k,t,k===tab)).join('');
     const scroll=$('cPage');
     const top=changed||rebuild?0:scroll.scrollTop;
-    scroll.innerHTML=({moves:deployment,truth:truthPage,shift:shiftPage,waves:pulses,opts:controls})[tab]();
+    $('cVisual').hidden=tab==='finish';
+    $('eVisual').hidden=tab!=='finish';
+    $('cLimit').textContent=tab==='finish'?'仅算所选一波。假设未阻挡、未提前击杀，技能范围单独比较。':
+      '只算第二条血。假设对准尊主，未计小怪分火和伤害。';
+    scroll.innerHTML=tab==='finish'?finishUI.read(ctx,selected(),rebuild):
+      ({moves:deployment,truth:truthPage,shift:shiftPage,waves:pulses,opts:controls})[tab]();
+    if(tab==='finish')finishUI.paint();
+    if(changed&&window.innerWidth<=860)$('eVisual').parentElement.scrollTop=0;
     scroll.scrollTop=top;
   }
   function run(first=false){
@@ -491,6 +502,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       ${note('按当前推演有 '+active.length+' 次震荡和 '+total+' 个条件增援，另有固定波次。'+(settings.clear?'假设震荡增援均在出场 '+settings.clear+' 秒后退场。':'未加入增援退场回技。'))}
       <div class="cFacts">${active.map(p=>`<div><button data-cmd="jump" data-value="${p.t}">${ft(p.t)}</button><span>${num(p.damage)} 法伤</span><b>+${ctx.normal.count} 敌人</b></div>`).join('')}</div>
       <h3>每次震荡后 · ${ctx.normal.count} 个敌人</h3>${list(ctx.normal.groups)}
+      <button class="eOpen" type="button" data-cmd="tab" data-value="finish">查看收尾各路出场与建议站位</button>
       <h3>击破后 · ${ctx.chaos?'混乱':'通常'}增援 ${ctx.end.count} 个</h3>${list(ctx.end.groups)}
       ${final.length?`<p class="cHint">终场 5,000 法伤，按仍然在场的干员剩余生命和法抗估算。未计护盾、闪避和锁血。</p>
         <div class="cFacts">${final.map(z=>`<div><span>${esc(z.name)}</span><span>承受 ${num(z.hit)}</span><b>${z.returns?'触发回台保护':z.live?'可承受':'需保护'}</b></div>`).join('')}</div>`:''}
@@ -533,6 +545,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       ${note('治疗量按每人在场时每秒实际收到的数值计算。预留位仅扣格数，队友消耗的费用请先扣除。默认不计额外治疗。')}`;
   }
   function action(e){
+    if(tab==='finish'&&box.dataset.busy==='false'&&finishUI.act(e))return;
     const marker=e.target.closest('[data-person]');
     if(marker&&box.dataset.busy==='false'){
       watch=+marker.dataset.person;selectTab('moves');paint();return;
@@ -567,6 +580,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   }
   box.addEventListener('click',action);
   box.addEventListener('change',e=>{
+    if(tab==='finish'&&box.dataset.busy==='false'&&e.target.dataset.scope){finishUI.edit(e);return;}
     const el=e.target,key=el.dataset.param;
     if(!key||!Object.hasOwn(settings,key))return;
     const n=el.type==='checkbox'?el.checked:el.type==='number'?
