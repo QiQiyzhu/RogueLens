@@ -12,7 +12,9 @@ def unpack(bundle, dest):
     for key, name in (("RLWeights", "v3.rlv"), ("RLRelics", "relic48.rlv"),
                       ("RLNoisy", "noise32.rlv"), ("RLPartial", "left.bin"),
                       ("RLPortrait", "portrait32.rlv"), ("RLBooks", "book48.rlv"),
-                      ("RLDeploy", "deploy32.rlv")):
+                      ("RLDeploy", "deploy32.rlv"), ("RLAnchor", "anchor48.rlv"),
+                      ("RLSupport", "support32.rlv"), ("RLContour", "contour.bin"),
+                      ("RLCorner", "corner32.rlv")):
         target = dest / name
         if target.exists():
             raise FileExistsError(f"choose a new --out directory: {target}")
@@ -23,6 +25,9 @@ def unpack(bundle, dest):
         if key=="RLPartial":
             if len(data)!=64*290:
                 raise ValueError("bad partial signature length")
+        elif key=="RLContour":
+            if len(data)!=124*296:
+                raise ValueError("bad contour signature length")
         elif not data.startswith(b"RLV1"):
             raise ValueError(f"bad header: {key}")
         jobs.append((target, data))

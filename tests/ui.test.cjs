@@ -432,6 +432,9 @@ scenario('收藏品增删、强化版互斥、源石锭加成', async ({$, click
   await $('#qrel').fill('人偶之家');
   await click('toggleRelic', '人偶之家');
   await $('#qrel').fill('精选兽肉罐头');
+  assert.equal(await $('#relicPick [data-action="toggleRelic"]').count(),1);
+  await $('#allTiers').check();
+  assert.equal(await $('#relicPick [data-action="toggleRelic"]').count(),4);
   await click('toggleRelic', '精选兽肉罐头-α');
   await click('toggleRelic', '精选兽肉罐头-β');
   await $('#qrel').fill('金酒之杯');
@@ -1251,3 +1254,73 @@ scenario('历史对照 · 本地 JSON 和多账户 SQLite 分离，不覆盖实�
   assert.match(await text('#historyDesk'),/rogue_data.db/);
   await click('close');
 });
+
+scenario('普通 N18 推荐 γ。强制选其他档位后，难度切换只提示，确认才替换',async({page,$,click,text})=>{
+  await $('#difficulty').selectOption('18')
+  await click('relics')
+  await $('#qrel').fill('凉拌海草')
+  assert.equal(await $('#relicPick button').count(),1)
+  assert.match(await text('#relicPick'),/凉拌海草-γ.*N18/)
+  await $('#allTiers').check()
+  assert.equal(await $('#relicPick button').count(),4)
+  await click('toggleRelic','凉拌海草-β')
+  await $('#doneRel').click()
+  const bag=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('rl2:state')).relics)
+  assert.deepEqual(await bag(),['凉拌海草-β'])
+  assert.match(await text('#relics'),/改用 凉拌海草-γ/)
+  await click('fixTier','凉拌海草-β')
+  assert.deepEqual(await bag(),['凉拌海草-γ'])
+  assert.match(await text('#relics'),/攻速\+7/)
+  await $('#difficulty').selectOption('2')
+  assert.deepEqual(await bag(),['凉拌海草-γ'])
+  assert.match(await text('#relics'),/N2 · 1 件档位不同/)
+  await click('fixTier','凉拌海草-γ')
+  assert.deepEqual(await bag(),['凉拌海草'])
+  assert.equal(await $('.tierNotice').count(),0)
+  await click('relics')
+  await $('#qrel').fill('凉拌海草-α')
+  assert.equal(await $('#relicPick button').count(),1)
+  assert.match(await text('#relicPick'),/凉拌海草-α/)
+})
+
+scenario('支援道具按单独一个位置替换，刷新后不叠加、保留档位和背包',async({page,$,click,text})=>{
+  await click('relics')
+  await $('#qrel').fill('支援道具')
+  assert.equal(await $('#relicPick button').count(),6)
+  await click('toggleRelic','支援起重机')
+  await click('toggleRelic','支援地雷组')
+  await $('#doneRel').click()
+  assert.match(await text('#relics'),/3个干扰地雷/)
+  assert.doesNotMatch(await text('#relics'),/起重机/)
+  await page.reload()
+  await $('body[data-ready="yes"]').waitFor()
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('rl2:state')).relics),['支援地雷组'])
+  await click('removeRelic','支援地雷组')
+  assert.doesNotMatch(await text('#relics'),/干扰地雷/)
+})
+
+scenario('藏品截图核对可撤销，切换难度后不回滚其他设置',async({page,$,click,text})=>{
+  const shot=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=48;canvas.height=48
+    return canvas.toDataURL()
+  })
+  async function manual(name){
+    await page.goto(url+'#demo=belt')
+    await $('#reader[open]').waitFor()
+    await $('#readLayout').selectOption('loot')
+    await $('#pictureFile').setInputFiles({name:'empty.png',mimeType:'image/png',buffer:Buffer.from(shot.split(',')[1],'base64')})
+    await $('[data-manual="0"]').fill(name)
+    assert.match(await text('#mergeDetails'),/新增 1 件/)
+    await $('#applyImage').click()
+  }
+  await manual('支援补给站')
+  assert.match(await text('#relics'),/支援补给站/)
+  await click('undoRelics')
+  assert.doesNotMatch(await text('#relics'),/支援补给站/)
+  await manual('地形图')
+  assert.match(await text('#relics'),/地形图/)
+  await $('#difficulty').selectOption('18')
+  assert.equal(await $('[data-action=undoRelics]').count(),0)
+  assert.match(await text('#relics'),/地形图/)
+})

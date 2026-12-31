@@ -20,20 +20,20 @@ ROOT = Path(__file__).resolve().parents[2]
 NODE = """
 const fs=require('node:fs');
 const V=require(process.argv[1]);
-const {encoded, pixels, count}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {encoded, pixels, count, cosine}=JSON.parse(fs.readFileSync(0,'utf8'));
 const model=V.load(Buffer.from(encoded,'base64'));
 const bytes=Buffer.from(pixels,'base64');
 const each=model.side**2*3,rows=[];
 for(let i=0;i<count;i++){
   const input=new Float32Array(bytes.buffer,bytes.byteOffset+i*each*4,each);
-  const out=model.infer(input);
+  const out=model.infer(input,cosine);
   rows.push(Buffer.from(out.buffer,out.byteOffset,out.byteLength));
 }
 process.stdout.write(Buffer.concat(rows));
 """
 
 
-def torch_forward(raw, meta, offset, pixels):
+def torch_forward(raw, meta, offset, pixels, cosine):
     x = torch.from_numpy(pixels).permute(0, 3, 1, 2)
     for i, layer in enumerate(meta["layers"]):
         dims = layer["dims"]
@@ -51,13 +51,15 @@ def torch_forward(raw, meta, offset, pixels):
         elif i == 4:
             x = F.relu(F.linear(x.permute(0, 2, 3, 1).flatten(1), w, b))
         else:
+            if cosine:
+                x = F.normalize(x, dim=1)
             x = F.linear(x, w, b)
     if offset != len(raw):
         raise ValueError("unexpected trailing data")
     return x.numpy()
 
 
-def check(encoded, runtime):
+def check(encoded, runtime, cosine=False):
     raw = base64.b64decode(encoded, validate=True)
     if raw[:4] != b"RLV1":
         raise ValueError("invalid header")
@@ -72,8 +74,8 @@ def check(encoded, runtime):
     batch[3, 0, 0, 1] = 1
     batch[3, -1, -1, 2] = -1
     with torch.no_grad():
-        expected = torch_forward(raw, meta, offset, batch)
-    request = dict(encoded=encoded, pixels=base64.b64encode(batch.tobytes()).decode(), count=len(batch))
+        expected = torch_forward(raw, meta, offset, batch, cosine)
+    request = dict(encoded=encoded, pixels=base64.b64encode(batch.tobytes()).decode(), count=len(batch), cosine=cosine)
     out = subprocess.check_output(["node", "-e", NODE, str(runtime)],
                                   input=json.dumps(request).encode("ascii"))
     actual = np.frombuffer(out, "<f4").reshape(expected.shape)
@@ -89,9 +91,9 @@ if __name__ == "__main__":
     p.add_argument("--runtime", type=Path, default=ROOT / "docs" / "vision.js")
     opts = p.parse_args()
     torch.set_num_threads(2)
-    weights = re.findall(r'window\.RL(?:Weights|Relics|Noisy|Portrait|Books|Deploy)="([a-zA-Z0-9+/=]+)";',
+    weights = re.findall(r'window\.RL(Weights|Relics|Noisy|Portrait|Books|Deploy|Anchor|Support|Corner)="([a-zA-Z0-9+/=]+)";',
                          opts.bundle.read_text("ascii"))
-    if len(weights) != 6:
+    if len(weights) != 9 or len(dict(weights)) != 9:
         raise ValueError("missing embedded weights")
-    for item in weights:
-        check(item, opts.runtime)
+    for key, item in weights:
+        check(item, opts.runtime, key == 'Anchor')

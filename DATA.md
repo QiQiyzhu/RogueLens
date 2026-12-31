@@ -17,7 +17,7 @@
 - [无忧觉火力](METHODS.md#无忧觉火力)沿用同版配置。`python tools/lotus.py <cache>` 补充伊内丝、玛恩纳、维娜与 Mon3tr 技能和天赋参数、召唤物的阻挡与防御。`python tools/sermon.py <cache>` 提取首批增援标识与「妒」射程。增援的攻击前摇保留为可变假设。
 - [授法](METHODS.md#授法)用同版 `ro4_b_7.json`、敌人、装置、干员、收藏品和范围表。准备好与 atlas 相同的缓存后运行 `python tools/sermon.py <cache>` 重建 `docs/sermon-data.js`。首段位移、接触延迟和跳船窗口由社区算例单列在 [ferry.js](docs/ferry.js)，不视为配置值。
 - 双王转场另按[真伤规则](METHODS.md#真伤队与熔毁时机)模拟三名干员的三技能。[生成器](tools/lotus.py)额外读取重构体与黄金盟誓的属性、治疗链规则、对应技能和模组的数值。该特例不用于通用面板或其他关卡。
-- [干员修正生成器](tools/unit_effects.py)读取 roguelike_topic_table.json 中主题 rogue_4 的结构化效果。143 件藏品有 174 条干员规则。加上敌人和关卡修正后，合计 174 件藏品含计算项。一个计算项不代表全部效果已实现。参见 [想象实体图鉴](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴)。
+- [干员修正生成器](tools/unit_effects.py)读取 roguelike_topic_table.json 中主题 rogue_4 的结构化效果。143 件藏品有 174 条干员规则。加上敌人、关卡和条件修正后，合计 175 件藏品含计算项。6 种支援道具另计，仅记录每场可用数量。一个计算项不代表全部效果已实现。参见 [想象实体图鉴](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴)。
 - [模组](https://prts.wiki/w/干员模组一览)由 uniequip_table.json 的干员归属表和 battle_equip_table.json 的单级数据连接。精英阶段、等级、潜能与信赖按拥有者核对，favor_table.json 提供信赖换算。选择高等级时只用该等级的整行，未选择则不增加数值。特限效果与可量化的常驻面板分开，双莲座仅实现[所列天赋](METHODS.md#双莲座多轮推演)。
 - 历史重构来自主题资料 customizeData 下的 commonDevelopment。每项由 1%、1%、四个 2%、四个 5% 的节点组成，合计 30%。[生成器](tools/unit_effects.py)会核对三项总量、矛头分队加成与魂灵护送 II 的灵感条件。强化矛头须 N9 以上含 N9 且已点亮对应节点。所有条件由玩家核对，初次使用不假设点满。
 - 按[游戏数据基础的藏品符文](https://prts.wiki/w/游戏数据基础#特殊：藏品符文)先给局外面板加固定数值，再乘以 1 加同类百分比之和，最后应用对应的后置修正。战中技能再使用该结果。已实现的属性使用整数面板近似，可能与实际小数有差异。

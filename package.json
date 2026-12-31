@@ -1,6 +1,6 @@
 {
   "name": "roguelens",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": true,
   "scripts": {
     "test": "node --test tests/engine.test.js tests/opening.test.js tests/operators.test.js tests/schedule.test.js tests/planner.test.js tests/voyage.test.js tests/policy.test.js tests/lotus.test.js tests/crown.test.js tests/crown-end.test.js tests/crown-guard.test.js tests/sermon.test.js tests/sermon-run.test.js tests/sermon-sweep.test.js tests/sermon-guide.test.js tests/truth.test.js tests/observations.test.js tests/hud.test.js",

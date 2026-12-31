@@ -1,0 +1,32 @@
+[
+ [
+  "支援补给站",
+  "icons/rogue_4_active_tool_1.png",
+  "afeeb7e09d8fbb86d2d4ebffdb7e2d377b035ca8f13672718d94cc5c0a4ceab4"
+ ],
+ [
+  "支援地雷组",
+  "icons/rogue_4_active_tool_2.png",
+  "1dec46a2c3c213cd5ac5431d85e175a713791ad68b12a635f38d147f6fc6bb34"
+ ],
+ [
+  "支援轰隆隆",
+  "icons/rogue_4_active_tool_3.png",
+  "e76fdd40c55662679798bb04db0286d40b5ef11fe727d9be9022f443011e98f7"
+ ],
+ [
+  "支援起重机",
+  "icons/rogue_4_active_tool_4.png",
+  "a2717d95bdf819f9b36833e2848d3272ed190f60af0ed301db749d2f80f0fac8"
+ ],
+ [
+  "支援防暴桩",
+  "icons/rogue_4_active_tool_5.png",
+  "6eacb6985874d11990171cc417cae0c4e7653c4d2823364c6de9888a42fa5847"
+ ],
+ [
+  "支援雾机",
+  "icons/rogue_4_active_tool_6.png",
+  "34af8ec7698749a9fb01d2f20d36dc17cce6573a65adfe4cbbdd8aaafd6ba948"
+ ]
+]

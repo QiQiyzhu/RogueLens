@@ -1,5 +1,7 @@
 'use strict';
-const D=window.FACTS, E=window.Engine, $=id=>document.getElementById(id);
+const RT=window.RLRelicTiers;
+const D={...window.FACTS,relics:window.FACTS.relics.concat(RT.devices)};
+const E=window.Engine, $=id=>document.getElementById(id);
 const Book=window.RLProfiles,Ops=window.LensOps,FX=window.LensField,EffectData=window.RLEffects;
 const repo='https://github.com/QiQiyzhu/RogueLens';
 const bridge=location.hostname==='roguelens.local'&&window.chrome?.webview;
@@ -106,8 +108,8 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
-  if(!s&&p.get('demo')==='hand'){
-    closeModal();reader.show('hud');
+  if(!s&&['hand','belt'].includes(p.get('demo'))){
+    closeModal();reader.show(p.get('demo')==='belt'?'belt':'hud');
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
@@ -465,32 +467,70 @@ const relicNotes={
   '奎萨图什塔允诺':'仅提醒 · 招募或进阶五星及以上干员多用 1 希望。'
 };
 const relicInfo=x=>{
+  if(RT.support.has(x.name))return '支援道具 · '+x.usage+'。单独部署，未计入自动试排';
   const note=relicNotes[x.name]||E.modLabel(x.m);
   const fx=(EffectData[x.name]||[]).filter(rule=>!(x.m.cost&&rule.dp)&&!(x.m.speed&&rule.stack==='gold')).map(r=>'我方 '+FX.label(r));
   return [note,...fx].filter(Boolean).join(' · ')||('仅记录 · '+(x.t.join(' / ')||'特殊效果'));
 };
 const wikiRelic=x=>link('https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴#'+encodeURIComponent(x.name.replace(/-[αβγ]$/,'')),'图鉴');
+const Tiers=window.RLRelicTiers.create(RELIC.keys());
+let lastImage=null;
+function inventoryKey(){
+  return JSON.stringify([state.name,state.d,state.relics,state.field]);
+}
+function undoPrompt(){
+  if(!lastImage)return '';
+  if(lastImage.key!==inventoryKey()){lastImage=null;return '';}
+  return `<div class="imageUndo"><span>${esc(lastImage.note)}</span>${b('undoRelics','撤销上次识图','bare')}</div>`;
+}
+function restoreBag(){
+  if(!lastImage||lastImage.key!==inventoryKey()){
+    lastImage=null;toast('本局条件已更改，请手动移除或替换收藏品');return;
+  }
+  state.relics=lastImage.bag;state.field=lastImage.field;lastImage=null;
+  main();toast('已还原识图前的收藏品与触发条件');
+}
+function tierCheck(){
+  const diff=Tiers.check(state.relics,state.d);
+  if(!diff.length)return '';
+  return `<div class="tierNotice" role="status"><strong>普通探索 N${state.d} · ${diff.length} 件档位不同</strong>
+    ${diff.map(x=>`<div><span>${esc(x.from)}</span>${b('fixTier','改用 '+esc(x.to),'',x.from)}</div>`).join('')}
+    <small>仍按已选版本试排。特殊模式请核对实际效果。</small></div>`;
+}
 function relicView(a){
   $('relics').innerHTML=`<div class="between"><h2>收藏品 <span class="tiny">${a.relics.length}</span></h2><div class="row">${b('picture','识图','','belt')}${b('relics','＋ 添加','selected')}</div></div>
+    ${undoPrompt()}${tierCheck()}
     ${lineup.inputs()?b('relicCondition','确认藏品触发条件 ›','bare'):''}
     ${!a.relics.length?'<p class="tiny hint">试试「人偶之家」，查看起手费用变化。</p>':''}
     ${a.relics.map(x=>`<div class="item"><div class="between"><b>${esc(x.name)}</b>${b('removeRelic','移除','bare',x.name)}</div><small>${esc(relicInfo(x))}　${wikiRelic(x)}</small></div>`).join('')}
     ${a.relics.some(x=>x.m.speed)?`<label class="pair">源石锭<input type="number" id="ore" min="0" max="999" value="${state.ore}"></label>`:''}
-    <p class="tiny">${D.relics.length} 件可搜 · ${D.relics.filter(x=>Object.keys(x.m).length||EffectData[x.name]||x.name==='惧傲之谜').length} 件含计算项</p>`;
+    <p class="tiny">${window.FACTS.relics.length} 件收藏品与 ${RT.devices.length} 种支援 · ${D.relics.filter(x=>Object.keys(x.m).length||EffectData[x.name]||x.name==='惧傲之谜').length} 件含计算项</p>`;
 }
 function relicOptions(){
   const q=E.normalize($('qrel').value);
-  const list=D.relics.filter(x=>!q||E.normalize(x.name+' '+x.t.join(' ')+relicInfo(x)).includes(q));
-  list.sort((a,b)=>(Number(state.relics.includes(b.name))-Number(state.relics.includes(a.name)))||Number(!!Object.keys(b.m).length)-Number(!!Object.keys(a.m).length));
-  $('relicPick').innerHTML=list.map(x=>b('toggleRelic',(state.relics.includes(x.name)?'✓　':'＋　')+esc(x.name)+'<small>'+esc(relicInfo(x))+'</small>',state.relics.includes(x.name)?'yes':'',x.name)).join('')||'<div class="empty">没有匹配的收藏品</div>';
+  const all=$('allTiers').checked||/[αβγ]/u.test(q);
+  const selected=n=>state.relics.includes(n);
+  const match=n=>Tiers.expected(n,state.d);
+  const list=D.relics.filter(x=>(all||!match(x.name)||match(x.name)===x.name||selected(x.name))&&
+    (!q||E.normalize(x.name+' '+x.t.join(' ')+relicInfo(x)).includes(q)));
+  const label=x=>(selected(x.name)?'✓　':'＋　')+esc(x.name)+(match(x.name)===x.name?
+    '<span class="tierChip">N'+state.d+'</span>':'')+'<small>'+esc(relicInfo(x))+'</small>';
+  list.sort((a,b)=>Number(selected(b.name))-Number(selected(a.name))||
+    Number(!!Object.keys(b.m).length)-Number(!!Object.keys(a.m).length));
+  $('relicPick').innerHTML=list.map(x=>b('toggleRelic',label(x),selected(x.name)?'yes':'',x.name)).join('')||'<div class="empty">没有匹配的收藏品</div>';
   $('doneRel').textContent='完成 · 已选 '+state.relics.length+' 件';
 }
 function relicPicker(){
-  dialog('添加收藏品',`<input type="search" class="wide" id="qrel" placeholder="输入名称或效果，如 部署、生命" aria-label="搜索收藏品"><p class="tiny">只计算标明数值的效果，同一件的强化版自动替换。其余仅记录。</p><div class="scrollList" id="relicPick"></div><button class="primary wide" data-action="close" id="doneRel"></button>`,'qrel');relicOptions();
+  dialog('添加收藏品',`<input type="search" class="wide" id="qrel" placeholder="输入名称或效果，如 部署、生命" aria-label="搜索收藏品">
+    <label class="tierPick"><input type="checkbox" id="allTiers"> 显示其他难度版本</label>
+    <p class="tiny">普通探索 N${state.d} · 多元奇物在 N3、N6、N9 强化。按当前档显示，同系列只保留一件。6 种支援道具只可持有一种。</p>
+    <div class="scrollList" id="relicPick"></div><button class="primary wide" data-action="close" id="doneRel"></button>`,'qrel');
+  $('allTiers').onchange=relicOptions;
+  relicOptions();
 }
 function toggleRelic(name){
   if(!RELIC.has(name))return;
-  const family=t=>t.replace(/-[αβγ]$/,'');
+  const family=RT.slot;
   const rm=state.relics.includes(name);
   state.relics=state.relics.filter(x=>family(x)!==family(name));if(!rm)state.relics.push(name);
   main();
@@ -556,7 +596,7 @@ function saveRun(win){
 }
 function main(){
   const s=STAGE.get(state.name);
-  state.relics=Array.isArray(state.relics)?[...new Set(state.relics.filter(n=>RELIC.has(n)))]:[];
+  state.relics=Array.isArray(state.relics)?RT.unique(state.relics.filter(n=>RELIC.has(n))):[];
   state.field=FX.battle(state.field,EffectData,state.relics);
   view=E.advise(s,CARD.get(s.name),state,D,records);
   list();hero(view);compare(view);atlasUI.preview(view);tactics(view);wave(view);intel(view);team(view);relicView(view);recordPanel(view);voyage.banner();
@@ -591,7 +631,7 @@ function fileSave(csv){
 function sanitize(x){
   if(!x||!STAGE.has(x.name)||typeof x.win!=='boolean'||typeof x.hard!=='boolean'||!Number.isSafeInteger(x.when)||x.when<0||x.when>8640000000000000||!Number.isInteger(x.d)||x.d<0||x.d>18||!Array.isArray(x.relics)||!x.relics.every(n=>RELIC.has(n)))throw Error('invalid');
   const s=STAGE.get(x.name);
-  return {...fxLoad(x),name:x.name,...Ops.clean(Book,x.squad,x.details),inferred:Array.isArray(x.inferred)?E.ROLES.filter(y=>x.inferred.includes(y)):[],when:x.when,win:x.win,hard:!!(s.hasEmergency&&x.hard),d:x.d,depth:Math.trunc(E.clamp(x.depth,0,7)),relics:[...new Set(x.relics)],block:Math.trunc(E.clamp(x.block,0,4)),cost:Math.trunc(E.clamp(x.cost,0,99)),ore:Math.trunc(E.clamp(x.ore,0,999)),note:String(x.note||'').slice(0,220),reason:x.win?'':REASONS.includes(x.reason)?x.reason:'其他',roles:Object.fromEntries(E.ROLES.map(t=>[t,[-1,0,1].includes(x.roles?.[t])?x.roles[t]:0]))};
+  return {...fxLoad(x),name:x.name,...Ops.clean(Book,x.squad,x.details),inferred:Array.isArray(x.inferred)?E.ROLES.filter(y=>x.inferred.includes(y)):[],when:x.when,win:x.win,hard:!!(s.hasEmergency&&x.hard),d:x.d,depth:Math.trunc(E.clamp(x.depth,0,7)),relics:RT.unique(x.relics),block:Math.trunc(E.clamp(x.block,0,4)),cost:Math.trunc(E.clamp(x.cost,0,99)),ore:Math.trunc(E.clamp(x.ore,0,999)),note:String(x.note||'').slice(0,220),reason:x.win?'':REASONS.includes(x.reason)?x.reason:'其他',roles:Object.fromEntries(E.ROLES.map(t=>[t,[-1,0,1].includes(x.roles?.[t])?x.roles[t]:0]))};
 }
 $('importer').onchange=async ev=>{
   const file=ev.target.files[0];ev.target.value='';if(!file)return;
@@ -624,7 +664,7 @@ function about(){
   <p>N5–18 的每层增幅依次为 1、2、3、5、6、7、8、10、13、16、20、21、22、22%。从第 1 层计，诡谲断章不增加层数。N4 起精英和领袖生命增 20%，N7 起攻击增 10%，N10 起物法减伤 10% 且我方少一个部署位。N14 起印痕内物法减伤 50% 仅在试算中按选项启用。</p>
   <p>同条件战斗满 10 次才显示个人历史比例及 Wilson 95% 区间。记录由你手动选择，不控制队伍、操作、藏品和重复样本的差异。没有训练出覆盖全部玩家的胜率模型。</p></section>
   <section><h2>本地数据与来源</h2>
-  <p>图像匹配分数用于排列候选，不能当成识别正确的概率。横卡会尝试识别干员、精英阶段、等级、技能槽、技能等级 1–7 和专三。请核对缺失的角标、专精、信赖、潜能和模组。桌面版可在编队横卡或底栏藏品页开启「连续收集」，每页停到两帧一致再翻页。识图关闭时清空暂存。强化图标相似时要手动选版本。${link(repo+'/blob/main/VISION.md','图像模型与检验')}</p>
+  <p>图像匹配分数用于排列候选，不能当成识别正确的概率。横卡会尝试识别干员、精英阶段、等级、技能槽、技能等级 1–7 和专三。请核对缺失的角标、专精、信赖、潜能和模组。桌面版可在编队横卡或底栏藏品页开启「连续收集」，每页停到两帧一致再翻页。识图关闭时清空暂存。多元奇物按当前普通探索难度推定强化档。识图时可手选，切换难度后会提醒差异。${link(repo+'/blob/main/VISION.md','图像模型与检验')}</p>
   <p>配置和记录保存在当前浏览器或应用的本地存储里，清缓存会丢失。用 JSON 迁移，CSV 用于分析。程序不接管游戏，不读取内存，截图只在本机内存中识别。外部链接按点击在浏览器打开。</p>
   <p>${link('https://prts.wiki/w/萨卡兹的无终奇语','PRTS Wiki')}　${link('https://tomimi.dev/zh/sarkaz','Tomimi')}　${link('https://github.com/Kengxxiao/ArknightsGameData','游戏数据表')}　${link('https://github.com/SusieGlitter/arknights-timeline','Arknights Timeline')}　${link(repo+'/blob/main/DATA.md','计算细节')}</p></section>`;
 }
@@ -645,11 +685,15 @@ function pictureCommit(kind,list){
     crew.open(state,add,tentative);
     return;
   }
-  const family=n=>n.replace(/-[αβγ]$/,'');
   const valid=list.map(v=>v.name).filter(n=>RELIC.has(n));
-  const chosen=new Set(valid.map(family));
-  state.relics=[...state.relics.filter(n=>!chosen.has(family(n))),...valid];
-  main();toast('已核对 '+valid.length+' 件收藏品');
+  const {next,added,changes}=RT.plan(state.relics,valid);
+  if(!added.length&&!changes.length){toast('背包里已有这些物品');return;}
+  const bag=[...state.relics],field=structuredClone(state.field);
+  state.relics=next;
+  state.field=FX.battle(state.field,EffectData,next);
+  const note='识图新增 '+added.length+' 件'+(changes.length?' · 替换 '+changes.length+' 件':'');
+  lastImage={key:inventoryKey(),bag,field,note};
+  main();toast(note);
 }
 const reader=window.LensReader({book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target?(native.selection||1)+'|'+native.target:'',
   send:m=>bridge&&bridge.postMessage(m),apply:pictureCommit,stateOf:()=>state,esc,opts,$,
@@ -680,7 +724,7 @@ function scan(data){
   native.hint=time+' · '+(switchable?'匹配「'+name+'」· 请核对模式':hit.stages.length?'请手动选关':'未匹配关名，保留上次显示');
   $('scanHint').textContent=native.hint;
   seenRoster=hit.operators;
-  currentScan=hit.relics.filter(x=>!state.relics.includes(x));
+  currentScan=Tiers.text(hit.relics,state.d).filter(x=>!state.relics.includes(x));
   const choices=switchable?[]:hit.stages;
   let txt=(choices.length?'可能是 '+choices.map(n=>b(hit.hard&&!hit.normal?'scanHard':'scanStage',esc(n)+(hit.hard&&STAGE.get(n).hasEmergency&&!hit.normal?' · 紧急':''),'selected',n)).join(''):'')+
    (currentScan.length?'　发现收藏品 '+currentScan.slice(0,15).map(n=>b('scanRelic','＋ '+esc(n),'',n)).join(''):'');
@@ -786,6 +830,14 @@ document.addEventListener('click',ev=>{
     case 'reset':dialog('开始新一局？','<p>清空本局队伍、收藏品和对比项。保留已选难度、关卡、历史重构属性和部署位，以及全部战绩。</p>'+b('confirmReset','开始新一局','primary wide'));return;
     case 'confirmReset':state={...freshRun(),d:state.d,name:state.name};closeModal();break;
     case 'relics':relicPicker();return;
+    case 'undoRelics':restoreBag();return;
+    case 'fixTier':{
+      const to=Tiers.expected(v,state.d);
+      if(to&&to!==v&&state.relics.includes(v)&&!state.relics.includes(to)){
+        toggleRelic(to);toast('已按 N'+state.d+' 改用 '+to);
+      }
+      return;
+    }
     case 'toggleRelic':toggleRelic(v);relicOptions();return;
     case 'removeRelic':toggleRelic(v);return;
     case 'outcome':outcome(v==='pass');return;

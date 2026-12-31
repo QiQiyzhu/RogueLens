@@ -193,13 +193,15 @@ check('连续收集按请求匹配，只在两帧后暂存，断开和同名窗�
   await emit({type:'preview',id:1,jpg});await count(1);
   assert.equal(await $('#stagedNames button').count(),0);
   await request(2);await emit({type:'preview',id:2,jpg});await count(2);
-  assert.equal(await $('#stagedNames button').count(),2);
+  assert.equal(await $('#stagedNames button').count(),3);
+  assert.equal(await $('#stagedNames [data-remove="地形图-γ"]').count(),1);
   assert.ok(await $('#applyImage').isDisabled());
   assert.deepEqual((await get()).relics,[]);
   await click('[data-remove="原始痕迹"]');
-  assert.match(await txt('#walkCount'),/已暂存 1/);
+  assert.match(await txt('#walkCount'),/已暂存 2/);
   await request(3);await emit({type:'preview',id:3,jpg});await count(3);
-  assert.equal(await $('#stagedNames button').count(),1);
+  assert.equal(await $('#stagedNames button').count(),2);
+  assert.equal(await $('#stagedNames [data-remove="原始痕迹"]').count(),0);
   await emit({type:'state',target:'游戏',selection:2});
   assert.equal(await $('#stagedNames button').count(),0);
   assert.equal(await $('#walkToggle').getAttribute('aria-pressed'),'false');

@@ -122,3 +122,8 @@
  #reader[data-hand=yes] #frameView{max-height:27vh}
 }
 @media(max-width:390px){.handStatus label{padding:6px}.handStatus small{font-size:11px}}
+
+#mergeDetails,.imageUndo{padding:8px 10px;border-radius:8px;color:#a1ead7;background:#192c2a;border:1px solid #31514b;line-height:1.6;font-size:13px;overflow-wrap:anywhere}
+#mergeDetails{max-height:104px;overflow-y:auto;margin:2px 0}
+.imageUndo{display:flex;flex-wrap:wrap;gap:5px;justify-content:space-between;align-items:center;margin:10px 0}
+.imageUndo button{padding:4px 6px}

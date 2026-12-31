@@ -2,6 +2,7 @@
 (function (root) {
 'use strict';
 
+const Contour=typeof module==='object'&&module.exports?require('./relic-shape'):root.LensContour;
 const SIZE=32;
 const shapes=[[16,3,3,3],[32,3,3,16],[64,3,3,32],[96,3,3,64],[192,384]];
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
@@ -29,7 +30,7 @@ function load(bytes) {
   if(at!==bytes.length)throw new Error('视觉模型数据不完整');
   const buffers=layers.map(({out},i)=>new Float32Array(out*(i<4?(inputSide>>(i+1))**2:1)));
   const patch=new Float32Array(3*3*64);
-  function infer(input) {
+  function infer(input,cosine=false) {
     if(input.length!==inputSide*inputSide*3)throw new Error('模型需要相应尺寸的 RGB 裁剪');
     let x=input,side=inputSide,channels=3;
     for(let k=0;k<4;k++){
@@ -59,6 +60,11 @@ function load(bytes) {
       }
       x=y;
     }
+    if(cosine){
+      const norm=Math.sqrt(buffers[4].reduce((s,z)=>s+z*z,0));
+      if(!norm)return new Float32Array(x.length);
+      return x.map(z=>z/norm);
+    }
     return x.slice();
   }
   return {names:meta.names,infer,side:inputSide};
@@ -72,19 +78,21 @@ function grid(rect,rows,cols,gap=0){
   return Array.from({length:rows*cols},(_,i)=>[x+dx*(i%cols+gap/2),y+dy*(Math.floor(i/cols)+gap/2),dx*(1-gap),dy*(1-gap)]);
 }
 
-function sample(image,rect,zoom=1,shiftX=0,shiftY=0,side=SIZE){
+function sample(image,rect,zoom=1,shiftX=0,shiftY=0,side=SIZE,bounded=false){
   if(![32,48].includes(side))throw new Error('未知采样尺寸');
   const {width,height,data}=image,[x,y,w,h]=rect;
   const out=new Float32Array(side*side*3);
   const scale=clamp(Math.floor(Math.max(w,h)/side),1,4);
   const k=1/(scale*scale*127.5);
+  const xmin=bounded?clamp(Math.floor(x),0,width-1):0,xmax=bounded?clamp(Math.ceil(x+w)-1,xmin,width-1):width-1;
+  const ymin=bounded?clamp(Math.floor(y),0,height-1):0,ymax=bounded?clamp(Math.ceil(y+h)-1,ymin,height-1):height-1;
   let sum=0,sq=0;
   for(let j=0;j<side;j++)for(let i=0;i<side;i++){
     let rr=0,gg=0,bb=0;
     for(let sy=0;sy<scale;sy++)for(let sx=0;sx<scale;sx++){
       const u=x+w*(.5+shiftX+((i+(sx+.5)/scale)/side-.5)*zoom);
       const v=y+h*(.5+shiftY+((j+(sy+.5)/scale)/side-.5)*zoom);
-      const o=(clamp(Math.floor(v),0,height-1)*width+clamp(Math.floor(u),0,width-1))*4;
+      const o=(clamp(Math.floor(v),ymin,ymax)*width+clamp(Math.floor(u),xmin,xmax))*4;
       const a=data[o+3]/255,back=(1-a)*52;
       rr+=data[o]*a+back;gg+=data[o+1]*a+back;bb+=data[o+2]*a+back;
     }
@@ -199,7 +207,7 @@ function readBooks(general,books,img,rect){
   if(!books||!first||!books.names.some(([k,n])=>n===first.name))return general;
   return bookCheck(general,identify(books,img,rect,'relic'),Math.min(rect[2],rect[3])>=48);
 }
-function identifyRelic(model,expert,img,rect,noisy,books){
+function relicVote(model,expert,img,rect,noisy,books){
   const first=identify(model,img,rect,'relic');
   if(!expert||Math.min(rect[2],rect[3])<14||first.reason==='空白或对比度过低')return first;
   const second=identify(expert,img,rect,'relic');
@@ -222,7 +230,156 @@ function identifyRelic(model,expert,img,rect,noisy,books){
   const accepted=agreed&&items[0].score>=.9&&first.items[0].score>=.60&&second.items[0].score>=.86;
   return {items,accepted,reason:accepted?'两次核对一致':agreed?'图像偏弱，待核对':'两个模型判断不同'};
 }
-const api={load,sample,grid,rank,identify,combineRelic,bookCheck,identifyRelic,identifyPortrait};
+// Match 192-dimensional features to normalized collectible class centers.
+// Different crop scales are sensitivity checks, not independent observations.
+function evidence(anchor,img,rect){
+  const mean=new Float32Array(anchor.names.length);
+  const wins=[];
+  for(const z of [1,.845,1.14]){
+    const h=anchor.infer(sample(img,rect,z,0,0,anchor.side).input,true);
+    wins.push(h.indexOf(Math.max(...h)));
+    for(let j=1;j<h.length;j++)mean[j]+=h[j]/3;
+  }
+  const best=mean.indexOf(Math.max(...mean));
+  let next=0;
+  for(let j=1;j<mean.length;j++)if(j!==best&&mean[j]>next)next=mean[j];
+  return {name:anchor.names[best][1],similarity:mean[best],margin:mean[best]-next,
+    votes:wins.filter(k=>k===best).length};
+}
+
+function verifyRelic(general,check,books,pixels=Infinity){
+  const a=general.items[0];
+  if(!a||general.obscured)return general;
+  const {name,similarity:s,margin:d,votes}=check;
+  const agree=a.name===name;
+  const special=n=>books?.names.some(pair=>pair[1]===n)||n.includes('-')||n.startsWith('论断：');
+  if(general.accepted){
+    const sufficient=s>=.60&&d>=.15;
+    const strong=a.score>=.95&&s>=.50&&d>=.05;
+    if(agree&&votes>=2&&(sufficient||strong))return general;
+    return {...general,accepted:false,reason:'图形特征不足，请核对'};
+  }
+  // Related covers need the specialist vote. A change of winner on a small
+  // shift or a mismatch with the original reader always needs human review.
+  if(pixels<48&&agree&&!special(name)&&a.score>.60&&s>.65&&d>.20&&votes===3&&
+     general.reason!=='小图位置敏感，待核对'){
+    return {...general,accepted:true,reason:'三种裁剪与原候选一致'};
+  }
+  if(!agree&&votes>=2&&s>.575&&d>.12&&a.score<.50&&!special(name)&&!special(a.name)){
+    const item=general.items.find(t=>t.name===name);
+    if(item){
+      const front={...item,score:Math.max(a.score,(s+item.score)/2)};
+      return {...general,items:[front,...general.items.filter(t=>t.name!==name)],
+        accepted:false,reason:'裁剪复核存在分歧，请手选'};
+    }
+  }
+  if(agree&&a.score>=.055&&a.score<.15&&s>.55&&d>.10&&votes>=2)
+    return {...general,items:[{...a,score:(s+a.score)/2},...general.items.slice(1)],
+      accepted:false,reason:'分类偏弱，请核对图形'};
+  return general;
+}
+
+// The profession mark lives in the upper right of the cover. Inspect
+// only that area at three scales, independently of the lower pictogram.
+function readCorner(net,img,rect){
+  const crop=new Float32Array(32*32*3);
+  const outputs=[];
+  for(const zoom of [1,.89,1.13]){
+    const src=sample(img,rect,zoom,0,0,32).input;
+    for(let y=0,k=0;y<32;y++)for(let x=0;x<32;x++){
+      const u=11+Math.floor((x+.5)*21/32),v=Math.floor((y+.5)*18/32);
+      const at=(v*32+u)*3;
+      crop[k++]=src[at];crop[k++]=src[at+1];crop[k++]=src[at+2];
+    }
+    outputs.push(net.infer(crop));
+  }
+  const mean=outputs[0].map((a,i)=>(a+outputs[1][i]+outputs[2][i])/3);
+  const pick=rank(net,mean,'role',1)[0];
+  if(!pick)return null;
+  const votes=outputs.filter(q=>q[pick.index]===Math.max(...q)).length;
+  return {role:pick.name,score:pick.score,votes};
+}
+function checkCorner(current,mark){
+  if(!mark||current.obscured||!current.items.length)return current;
+  const a=current.items[0];
+  const [role,subtitle]=a.name.split('-');
+  if(!subtitle)return current;
+  const agree=role===mark.role;
+  if(agree&&mark.votes>=2&&mark.score>=.55)return current;
+  const alternative=current.items.find(it=>it.name===mark.role+'-'+subtitle);
+  const needs=!agree&&mark.votes===3&&mark.score>=.97&&a.score<.80&&alternative?.score>.03;
+  const items=needs?[{...alternative,score:Math.max(a.score,(alternative.score+mark.score)/2)},
+    ...current.items.filter(it=>it!==alternative)]:current.items;
+  return {...current,items,accepted:false,
+    reason:!agree&&mark.votes>=2?'职业标志与封面不一致，请手选':'职业标志不清，请看右上角'};
+}
+function inspectCover(net,current,img,rect){
+  const first=current.items[0]?.name;
+  if(!net||!first?.includes('-')||!net.names.some(r=>r[1]&&first.startsWith(r[1]+'-')))return current;
+  return checkCorner(current,readCorner(net,img,rect));
+}
+// If the item is cut by a large selection box, check a wider view without
+// reading outside the selected rectangle. Out-of-bounds points clamp to its
+// own edge so a neighboring item cannot corroborate this one.
+function recheckLarge(anchor,img,rect,original,review,check,books){
+  const first=original.items[0];
+  if(review.accepted||Math.min(rect[2],rect[3])<48||!first||first.score<.80||
+     check.name!==first.name||check.votes<2||check.similarity<.46||check.margin<.045||
+     original.reason==='小图位置敏感，待核对'||original.obscured)return review;
+  if(!original.accepted){
+    const special=books?.names.some(pair=>pair[1]===first.name)||first.name.includes('-')||first.name.startsWith('论断：');
+    if(special||check.votes!==3||check.similarity<.55||check.margin<.15||first.score<.85)return review;
+  }
+  const at=anchor.names.findIndex(q=>q[1]===first.name);
+  if(at<=0)return review;
+  let high=0;
+  const needed=original.accepted?2:3;
+  for(const [x,y] of [[0,0],[0,.105],[0,-.105],[-.105,0],[.105,0]]){
+    const logits=anchor.infer(sample(img,rect,1.27,x,y,anchor.side,true).input,true);
+    const hit=logits[at];
+    logits[at]=0;
+    if(hit>.57&&hit-Math.max(...logits)>.12)high++;
+    if(high>=needed)return {...original,accepted:true,reason:'扩大取样后图形一致'};
+  }
+  return review;
+}
+function identifyDevice(net,img,rect){
+  if(!net||Math.min(rect[2],rect[3])<14)return null;
+  const start=sample(img,rect,1,0,0,net.side);
+  if(start.contrast<.032)return null;
+  const first=net.infer(start.input);
+  if((rank(net,first,'relic',1)[0]?.score||0)<.045)return null;
+  const values=[first,...[.855,1.12].map(z=>net.infer(sample(img,rect,z,0,0,net.side).input))];
+  const joint=first.map((x,i)=>(x+values[1][i]+values[2][i])/3);
+  const items=rank(net,joint,'relic');
+  const pick=items[0];
+  if(!pick||pick.score<.22)return null;
+  const votes=values.filter(q=>q[pick.index]===Math.max(...q)).length;
+  const accepted=pick.score>.94&&votes===3&&Math.min(rect[2],rect[3])>=28;
+  return {items,accepted,reason:accepted?'支援道具图案一致':'核对支援道具上方图案'};
+}
+function identifyRelic(model,expert,img,rect,noisy,books,anchor,checks){
+  const proof=(r,extra=false)=>{
+    if(!checks?.map||!r.accepted||r.obscured)return r;
+    return Contour.review(r,Contour.compare(checks.map,r.items[0].name,img,rect),
+      Math.min(rect[2],rect[3]),extra);
+  };
+  const device=identifyDevice(checks?.support,img,rect);
+  if(device?.accepted){
+    const verified=proof(device);
+    if(verified.accepted)return verified;
+  }
+  const general=relicVote(model,expert,img,rect,noisy,books);
+  if(device&&(!general.items.length||device.items[0].score>general.items[0].score)){
+    return {...device,accepted:false,reason:'需手选支援道具类型'};
+  }
+  if(!expert||!noisy||!anchor||!general.items.length||Math.min(rect[2],rect[3])<14)return general;
+  const stats=evidence(anchor,img,rect);
+  const checked=verifyRelic(general,stats,books,Math.min(rect[2],rect[3]));
+  const current=recheckLarge(anchor,img,rect,general,checked,stats,books);
+  return proof(inspectCover(checks?.corner,current,img,rect),!general.accepted&&Math.min(rect[2],rect[3])<48);
+}
+const api={load,sample,grid,rank,identify,combineRelic,bookCheck,identifyRelic,verifyRelic,evidence,identifyDevice,checkCorner,recheckLarge,readCorner,identifyPortrait};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensVision=api;
 })(globalThis);

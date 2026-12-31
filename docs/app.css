@@ -26,3 +26,10 @@ input[type=range]{accent-color:var(--accent);height:17px;cursor:pointer}.spark{h
 #clockBins button.past{opacity:.58}
 @media(max-width:450px){#clockTime{font-size:26px}#clockBins{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.tierNotice{padding:10px;background:#30291f;border:1px solid #715431;border-radius:9px;margin:10px 0;color:#ffd8ad;font-size:13px}
+.tierNotice>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:7px 0}
+.tierNotice button{padding:6px 8px;border-color:#715431;background:#3f3425;color:#ffdaae}
+.tierNotice small{font-size:12px;color:#c8baa8}
+.tierPick{display:flex;align-items:center;gap:6px;margin:12px 0 0;font-size:14px}
+.tierChip{font-size:11px;border-radius:5px;margin-left:8px;border:1px solid #416d65;color:#9edec8;display:inline-block;padding:2px 5px;vertical-align:middle}

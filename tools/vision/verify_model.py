@@ -111,6 +111,10 @@ if __name__=='__main__':
     p.add_argument('--noisy',default='')
     p.add_argument('--portrait',default='')
     p.add_argument('--books',default='')
+    p.add_argument('--anchor',default='')
+    p.add_argument('--support',default='')
+    p.add_argument('--contour',default='')
+    p.add_argument('--corner',default='')
     p.add_argument('--kind',choices=['operator','relic'])
     p.add_argument('--runtime',default=Path(__file__).resolve().parents[2]/'docs'/'vision.js')
     p.add_argument('--limit',type=int,default=0)
@@ -121,7 +125,7 @@ if __name__=='__main__':
     p.add_argument('--exclude')
     p.add_argument('--log',default='measure.ndjson')
     opts=p.parse_args()
-    with subprocess.Popen(['node',str(Path(__file__).with_name('measure.cjs')),str(Path(opts.runtime).resolve()),opts.model,opts.log,opts.expert,opts.noisy,opts.portrait,opts.books],stdin=subprocess.PIPE) as proc:
+    with subprocess.Popen(['node',str(Path(__file__).with_name('measure.cjs')),str(Path(opts.runtime).resolve()),opts.model,opts.log,opts.expert,opts.noisy,opts.portrait,opts.books,opts.anchor,opts.support,opts.contour,opts.corner],stdin=subprocess.PIPE) as proc:
         for mode,kind,name,px in generate(opts):
             if opts.kind and opts.kind!=kind:continue
             header=json.dumps([mode,kind,name,px.shape[1],px.shape[0]],separators=(',',':')).encode('utf8')

@@ -5,8 +5,8 @@
 1. **Windows 连续收集**。绑定游戏窗口，在「识图」里选择「编队横卡」或「底栏藏品」，再点「连续收集」。自己翻页，每页停到两次读数一致。可以限制为仅收已选干员。如果没找到完整横卡，请把界面停在编队页，确保窗口未最小化。
 2. **单帧或跨图**。网页和桌面版都可以选择文件、拖入或在识图内按 `Ctrl+V`，桌面版还可获取已选窗口的一帧。手动修正识别错误，勾选需要的项目，点「暂存勾选，继续下一页」。点暂存中的名称即可移除。
 3. **干员**。横卡尝试读取干员、精英阶段、等级、技能槽和角标。只支持技能等级 1–7 和专三。专一、专二请自己核对。每个名字只计入一次，同页重复时请用单帧选择要保留的卡。没有完整横卡时用「头像网格」框等大头像，设置行列和间隙。请在练度页核对缺失项、潜能、模组及信赖，未确认的干员可能含有预设值。复扫不会覆盖已经核对过的练度。
-4. **藏品**。底栏前三格可连续收集。第四格被渐变遮挡，单帧识别只列候选，必须手选。点开更多藏品后可切到「藏品网格」重框选区，保留完整图标，去掉格间文字。「中央奖励」适合奖励页。20 组藏品的 60 个强化版需要手选，切换版本会替换同系列。
-5. **核对后合并**。连续收集先点「停止并核对」。连续模式只暂存高分、无冲突、两帧一致的项目，跳过识别到的招募页、重复名、遮挡格和强化版。识图中的连续收集与关名文字识别分开操作。两帧一致能减少翻页时的误读，同一错误也可能连续出现。
+4. **藏品**。底栏前三格可连续收集。第四格被渐变遮挡，单帧识别只列候选，必须手选。点开更多藏品后可切到「藏品网格」重框选区，保留完整图标，去掉格间文字。「中央奖励」适合奖励页。20 组藏品按当前普通探索难度建议版本，有冲突时请手选。支援道具只保留一种。确认合并前请看新增、已有和替换清单，误录可立即撤销合并。
+5. **核对后合并**。连续收集先点「停止并核对」。连续模式只暂存高分、无冲突、两帧一致的项目，跳过识别到的招募页、重复名、遮挡格和有冲突的版本。识图中的连续收集与关名文字识别分开操作。两帧一致能减少翻页时的误读，同一错误也可能连续出现。
 
 暂停、失去可见性、超时或窗口异常时停止连续收集。关闭识图或切换目标窗口会丢弃预览和暂存。暂存只保留名称与候选练度。选区比例、行列可记忆。游戏截图不进入本地战绩、配置文件、分享链接或网络请求。
 
@@ -58,9 +58,53 @@ python tools/vision/verify_hand.py ./local-images --require-all --fit-jobs
 
 - **头像**。32×32 通用分类器覆盖 451 位干员的 1,394 张图和 290 个藏品本体。增加一个针对小图、偏移、压缩和遮挡训练的 32×32 头像分类器，两个首选一致且分数过线才有机会预选。
 - **横卡**。按等级圆环和职业标志底板定位。检测选中技能的亮下划线，比较厚度与对比度，利用下划线到圆环的距离修正缩放误差。数字使用本地字体训练的分类器，三角排列的三点标志单独判读。招募判断还检查希望价格条的宽度和高度，金色技能不会单独触发。
-- **藏品**。通用分类器与 48×48 藏品分类器、32×32 压缩图分类器加权。三路首选必须一致才可能预选。对相似封面、协议和论断再用 48×48 专用网络复核。小图还会检查裁剪位置略变后名称是否稳定。低于 0.15 的最终候选不展示名称。分数用于排序，不能解释成正确概率。详见 [vision.js](docs/vision.js)。
+- **藏品**。通用分类器与 48×48 藏品分类器、32×32 压缩图分类器加权。再用 48×48 特征网络，比较三种取景的图案相似度和近邻分差。小图允许三次特征复核一致的强候选补选。大图可对截边处作最多五次额外复核，额外取样限在本格内。对相似封面、协议和论断另有 48×48 专用网络，职业书封再看右上角。支援道具单独分类。最后检查相似图标清单、色相和轮廓指纹。小图还会检查裁剪位置略变后名称是否稳定。低于 0.15 的最终候选不展示名称。分数用于排序，不能解释成正确概率。详见 [vision.js](docs/vision.js)。
 - **遮挡格**。先找底栏位置并补偿暗色遮罩，末格只用左侧可见区域的 512 位指纹，比较 99 种位置偏移。最高分达到 0.82 才列出候选，前两名分差达到 0.065 才突出首选。两种情况都不勾选。详见 [belt.js](docs/belt.js)。
-- 六个图标网络按输出通道做有符号 8 位权重量化，本机解码后用浮点数推理。每个网络用 12 组固定合成输入和 PyTorch 比较，72 组首选一致，最大绝对误差小于 0.000026。这项检查只验证两个运行时算出的结果相符。
+- 九个图标网络按输出通道做有符号 8 位权重量化，本机解码后用浮点数推理。每个网络用 12 组固定合成输入和 PyTorch 比较，108 组首选一致，最大绝对误差小于 0.000026。这项检查只验证两个运行时算出的结果相符。
+
+## 藏品识别复核
+
+[打开底栏识图](https://qiqiyzhu.github.io/RogueLens/#demo=belt) · [公开问题编号、原图指纹与参考名](tools/vision/shelf_cases.json) · [复测工具](tools/vision/verify_shelf.py)
+
+普通「直面魂灵」中有 20 组藏品按难度换版本。识别先给出本体，再按 N3、N6、N9 三档推到 α、β、γ。**N18 会建议 γ，版本来自难度推断。** 其他模式、难度有误或已有不同版本时请手选。用[国服主题表](https://github.com/Kengxxiao/ArknightsGameData/blob/947d8064edd40d0b0174d6cb87525d5153944d84/zh_CN/gamedata/excel/roguelike_topic_table.json)的 `difficultyUpgradeRelicGroups` 核对 20 组 × 4 个输入版本 × 19 个难度，1,520 种组合一致。支援道具按[图鉴](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴#支援补给站)单列，识图覆盖 6 种。
+
+### v0.21 公开原图
+
+从 MAA 的 32 个公开问题选出 49 张有底栏的画面，含后文历史对照中的原图。用颜色、边缘和位置模板另作参考名，疑难处目视核对，仍有两格不能确定。所有画面均定位到底栏。下表按格子计，首选看本体。高分还要通过同名、版本和模式检查才会预选。连续收集另需两帧一致。
+
+| 格子 | 数量 | 首选符合参考 | 通过高分复核 |
+| --- | ---: | ---: | ---: |
+| 完整藏品 | 100 | 100 | 96 |
+| 支援道具 | 15 | 15 | 14 |
+| 遮挡格 | 29 | 28 | 0 |
+| 空格 | 50 | 50 格均无候选 | 0 |
+| 参考名不确定 | 2 | 不计 | 0 |
+
+15 个支援图标里有 13 个补给站，另两个是起重机和防暴桩。地雷组、轰隆隆、雾机在这组原图中没有样本。样本用于开发，重复场景与同一图标较多，未覆盖所有屏幕。**不能用 115 格全对推算任意实机截图的识别率。**
+
+### v0.21 裁片与误选
+
+种子 199736 与 v0.8 使用相同裁片，已用于开发对照。分类器训练用同一批本体图标，未用玩家的截图训练。为减少跨主题误选，遇到[外观极近的图标](tools/vision/lookalikes.json)时保留候选并要求手选。代价是部分清晰图标也无法直接预选。
+
+| 藏品条件 | 数量 | 首选符合 | 可见正确 | v0.8 高分 | v0.21 高分 | v0.21 高分出错 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 居中 | 290 | 290 | 290 | 288 | 275 | 0 |
+| 小图 | 290 | 278 | 278 | 211 | 208 | 0 |
+| 强扰动 | 290 | 245 | 229 | 18 | 54 | 0 |
+| 截边 | 290 | 290 | 289 | 189 | 169 | 0 |
+| 跨主题 | 216 | — | — | 2 | 0 | 0 |
+
+四种正例共 1,160 张，两版同为 706 张通过高分复核。强扰动多选对 36 张，其他三组减少 36 张。旧版两次把跨主题「疗养礼品卡」高分误认作「疗养体验卡」，本版均转手选。完整回放 8,876 张，包含下文的干员、互换和噪声样本，4,258 张高分，未观察到高分错误。
+
+另用 179 个其他主题图标、97 个本主题思绪和券各做两种裁剪，每个种子共 552 张，三组都没有高分误选。其中包括用于找相似图标的参考图。支援道具按 6 种 × 4 种条件 × 15 次重复，每组 360 张。
+
+| 种子 | 支援首选符合 | 支援高分 | 其中错误 | 其他图标高分 |
+| --- | ---: | ---: | ---: | ---: |
+| 7430271 | 354 | 305 | 0 | 0 / 552 |
+| 5815903 | 349 | 294 | 0 | 0 / 552 |
+| 76399991 | 354 | 296 | 0 | 0 / 552 |
+
+前两组参与调试，第三组另换随机变换，图标身份仍相同。高分阈值降低误选风险，无法保证从未见过的图标或游戏更新后也能正确拒绝。
 
 ## 公开游戏画面抽查
 
@@ -70,11 +114,11 @@ python tools/vision/verify_hand.py ./local-images --require-all --fit-jobs
 
 画面来源为 MAA 公开问题 [10386](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/10386)、[10412](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/10412)、[10949](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/10949)、[14124](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/14124)、[17276](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/17276)、[17404](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/17404) 及 [15563](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/15563) 的录像第 15、20、25、30、40、70 秒。
 
-**底栏**。18 张图的 72 个格子先用独立的颜色与位置模板比对记录参考名，1 格无法可靠标注，未计入命中率。参考名可能出错。原图和 JPEG 上，30 个完整图标首选与参考名均相符，旧版各为 17 个。7 个遮挡格从旧版 0 个相符提高到 7 个，JPEG 中有 2 个分差偏小。34 个空格均无候选。未标注的那格得分偏低，未预选。
+**底栏历史对照（v0.8）**。18 张图的 72 个格子先用独立的颜色与位置模板比对记录参考名，1 格无法可靠标注，未计入命中率。参考名可能出错。原图和 JPEG 上，30 个完整图标首选与参考名均相符，旧版各为 17 个。7 个遮挡格从旧版 0 个相符提高到 7 个，JPEG 中有 2 个分差偏小。34 个空格均无候选。未标注的那格得分偏低，未预选。
 
 底栏抽查来自 [11972](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/11972)、[11982](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/11982)、[11992](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/11992)、[12255](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12255)、[12617](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12617)、[12762](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12762)、[12873](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12873)、[13166](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13166)、[13169](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13169)、[13199](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13199)、[13397](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13397)、[13526](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13526)、[15661](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/15661)、[17211](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/17211)。另用 [13822](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13822) 等定位底栏。
 
-## 固定种子的裁片测试
+## v0.8 固定种子的裁片测试
 
 种子 199736 在冻结图像模型后用于新旧对照。相同图鉴的同一个图标生成四种输入，训练与测试的图标身份有交集，增强样本由不同的程序生成。总共 8,876 个裁片，包括 6,736 个本主题图标、1,684 个类别互换、240 个空白或噪声、216 个跨主题。首选按分数排序，在界面隐藏弱候选之前统计。「可见正确」要求首选正确且分数至少 0.15。「高分」还需通过多路复核，实际预选另受页面、版本、重复名和练度约束。
 
@@ -112,9 +156,9 @@ python tools/vision/verify_hand.py ./local-images --require-all --fit-jobs
 python tools/vision/check_runtime.py
 ```
 
-训练资料来自 [PRTS](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴) 图标目录 `roguelike_topic_itempic` 和 [ArknightsGameResource 的 avatar 目录](https://github.com/yuanyan3060/ArknightsGameResource/tree/main/avatar)。资源权利归相应权利人。本仓库只含权重、代码、名称和指纹。自行准备有权使用的本地参考图后，按 [inputs.json](tools/vision/inputs.json) 将 PNG 文件分别放入 `cache/faces`、`cache/icons` 和 `cache/rejects`。不要把私人游戏画面放进该目录。脚本不联网下载图片。
+训练资料来自 [PRTS](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴) 图标目录 `roguelike_topic_itempic` 和 [ArknightsGameResource 的 avatar 目录](https://github.com/yuanyan3060/ArknightsGameResource/tree/main/avatar)。资源权利归相应权利人。本仓库只含权重、代码、名称和指纹。自行准备有权使用的本地参考图后，按 [inputs.json](tools/vision/inputs.json) 将 PNG 文件分别放入 `cache/faces`、`cache/icons` 和 `cache/rejects`。不要把私人游戏画面放进该目录。其他输入按 [支援道具](tools/vision/support_inputs.json)、[其他主题](tools/vision/other_icons.json)、[思绪与券](tools/vision/other_ui.json) 的相对路径和 SHA-256 放在 `cache` 下，保留原始字节。脚本不联网下载图片。
 
-以下命令从 `tools/vision` 运行。本地先执行 `python prepare.py`。只重测随附权重时，在空目录中用 `python unpack_models.py --out .` 提取六个 RLV 文件和 left.bin，跳过训练。提取脚本拒绝覆盖已有的同名文件。再训练时使用以下命令。不同硬件、库版本和本机字体会带来差异。
+以下命令从 `tools/vision` 运行。本地先执行 `python prepare.py`。只重测随附权重时，在空目录中用 `python unpack_models.py --out .` 提取九个 RLV 文件以及 `left.bin` 和 `contour.bin`，跳过训练。提取脚本拒绝覆盖已有的同名文件。再训练时使用以下命令。不同硬件、库版本和本机字体会带来差异。
 
 ```sh
 python fit_model.py --out v3 --steps 21000 --batch 320 --seed 711 --interval 1000
@@ -124,12 +168,26 @@ python train_noisy.py --portraits --out portrait32 --seed 18413 --batch 320 --st
 python train_noisy.py --books --out book48 --seed 317752 --batch 224 --steps 15500 --rest .46
 python train_deploy.py --out deploy32
 python fit_signatures.py
+python train_anchor.py
+python train_support.py
+python train_corner.py
+python find_lookalikes.py
+python fit_contours.py
 python package_models.py v3.rlv relic48.rlv --out local-models.js
 python check_runtime.py --bundle local-models.js
 python train_digits.py --out local-digits.js
 ```
 
-使用相同输入运行对照和遮挡格评估。将最后一条的种子和日志名换成上表其余三组即可汇总。不要额外传入 `--ui`，该选项会改变负例采样。每行日志只含类别、候选和计时等数值，不含图像。
+复核 v0.21。第二条可改用种子 5815903、76399991 并更换日志名。第三条要求原图文件字节和清单相符，去掉 `--require-all` 可只测手头有的部分。最后一条读取国服数据目录中的 `roguelike_topic_table.json`。
+
+```sh
+python verify_model.py --model v3.rlv --expert relic48.rlv --noisy noise32.rlv --portrait portrait32.rlv --books book48.rlv --anchor anchor48.rlv --support support32.rlv --contour contour.bin --corner corner32.rlv --seed 199736 --negatives --exclude cache/excluded.json --log latest.ndjson
+python verify_other.py --seed 7430271 --log other-icons.ndjson
+python verify_shelf.py cache/eval --require-all
+python check_tiers.py cache
+```
+
+使用相同输入运行历史对照和遮挡格评估。将最后一条的种子和日志名换成上表其余三组即可汇总。不要额外传入 `--ui`，该选项会改变负例采样。每行日志只含类别、候选和计时等数值，不含图像。
 
 ```sh
 python verify_model.py --model v3.rlv --expert relic48.rlv --seed 199736 --negatives --exclude cache/excluded.json --log old.ndjson

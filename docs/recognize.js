@@ -16,8 +16,9 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     if(!families.has(key))families.set(key,[]);
     families.get(key).push(n);
   }
+  const RT=window.RLRelicTiers,tiers=RT.create(items.keys());
   const B=window.LensBelt;
-  let data=null,rect=[],boxes=[],found=[],kind='operator',model,expert,noisy,partial,portrait,books;
+  let data=null,rect=[],boxes=[],found=[],kind='operator',model,expert,noisy,partial,portrait,books,anchor,checks;
   let shelf=null,manualBelt=false;
   let pointer=null,rev=0,serial=0,request=0,fromTarget='',job=0;
   const tell=(s,level='')=>{message.textContent=s;message.dataset.state=level;};
@@ -25,7 +26,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   const isGrid=()=>['items','grid'].includes(layout.value);
 
   function classify(type,crop){
-    return type==='relic'?V.identifyRelic(model,expert,crop.image,crop.rect,noisy,books)
+    return type==='relic'?V.identifyRelic(model,expert,crop.image,crop.rect,noisy,books,anchor,checks)
       :V.identifyPortrait(model,portrait,crop.image,crop.rect);
   }
   function describe(h,result,type,recruiting){
@@ -35,7 +36,10 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     const candidate=type==='operator'&&!!(h.recruit||recruiting);
     const inconsistent=type==='operator'&&h.phase!==undefined&&!!first&&
       (!book.units[first]?.phases[h.phase]||h.level>book.units[first].phases[h.phase][0]);
-    return {h,result,first,multi,candidate,inconsistent};
+    const tier=multi?tiers.recommendation(first,stateOf(),result):null;
+    if(type==='relic'&&RT.conflict(first,stateOf().relics))
+      result={...result,accepted:false,reason:'已有其他支援，手选后将替换'};
+    return {h,result,first,multi:multi&&!tier?.allow,tier,candidate,inconsistent};
   }
 
 
@@ -67,7 +71,8 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   function tray(){
     const live=staged.values();
     $('staged').hidden=!live.length;
-    $('stagedCount').textContent='已暂存 '+live.length+(kind==='operator'?' 位':' 件');
+    $('stagedCount').textContent='已暂存 '+live.length+(kind==='operator'?' 位':' 件')+
+      (kind==='relic'&&live.some(v=>tiers.expected(v.name,stateOf().d))?' · 请核对 N'+stateOf().d+' 强化档':'');
     namesBox.replaceChildren();
     for(const {name,hit} of live){
       const b=document.createElement('button');
@@ -155,7 +160,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     active={hand:isHand(),bound:attached,frames:0,id:0,timer:null,only:$('onlySelected').checked};
     controls();
     $('walkCount').textContent='等候第一帧';
-    $('walkNames').textContent=kind==='relic'?'请露出收藏品底栏。遮挡格与强化版本需单独手选。':'请打开编队页。不会收集招募页。';
+    $('walkNames').textContent=kind==='relic'?'请露出收藏品底栏。强化按 N'+stateOf().d+' 推定，遮挡格需手选。':'请打开编队页。不会收集招募页。';
     tell('仅读取所选游戏窗口，已暂停连续文字识别。画面不存盘。');
     nextFrame(active);
   };
@@ -251,6 +256,14 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     if(isItem&&!noisy&&window.RLNoisy)noisy=V.load(Uint8Array.from(atob(window.RLNoisy),c=>c.charCodeAt(0)));
     if(isItem&&!books&&window.RLBooks)books=V.load(Uint8Array.from(atob(window.RLBooks),c=>c.charCodeAt(0)));
     if(!isItem&&!portrait&&window.RLPortrait)portrait=V.load(Uint8Array.from(atob(window.RLPortrait),c=>c.charCodeAt(0)));
+    if(isItem&&!anchor&&window.RLAnchor)anchor=V.load(Uint8Array.from(atob(window.RLAnchor),c=>c.charCodeAt(0)));
+    if(isItem&&!checks&&window.RLContour&&window.RLSupport){
+      const support=V.load(Uint8Array.from(atob(window.RLSupport),c=>c.charCodeAt(0)));
+      const names=[...expert.names.slice(1),...support.names.slice(1)].map(x=>x[1]);
+      const map=window.LensContour.decode(Uint8Array.from(atob(window.RLContour),c=>c.charCodeAt(0)),names);
+      const corner=window.RLCorner?V.load(Uint8Array.from(atob(window.RLCorner),c=>c.charCodeAt(0))):null;
+      checks={support,map,corner};
+    }
     if(isItem&&!partial&&window.RLPartial)partial=B.decode(Uint8Array.from(atob(window.RLPartial),c=>c.charCodeAt(0)),expert.names.slice(1).map(x=>x[1]));
   }
 
@@ -390,6 +403,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
       belt:'自动定位底栏与校正亮度。只看到半个图标时，请展开收藏品或手选候选。',
       loot:'适合「若有所悟」中央奖励。其他位置可直接重画选框。'
     })[layout.value];
+    if(kind==='relic')$('areaHint').textContent+=' 多元奇物按普通探索 N'+stateOf().d+' 推定，可改。';
     if(!data){tell('不上传截图，关闭后释放预览。');return;}
     rect=standard();
     let remembered=false;
@@ -516,8 +530,9 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
           }
         }else result=classify(readKind,crop);
         const row=describe(h,result,readKind,recruiting);
-        row.chosen=result.accepted&&!row.multi&&!row.candidate&&!row.inconsistent&&!seen.has(row.first);
-        if(row.chosen)seen.add(row.first);
+        const id=readKind==='relic'?RT.slot(row.first):row.first;
+        row.chosen=row.result.accepted&&!row.multi&&!row.candidate&&!row.inconsistent&&!seen.has(id);
+        if(row.chosen)seen.add(id);
         found.push(row);
         if((i+1)%4===0){tell('在本机识别 '+(i+1)+' / '+hits.length+' 格…');await new Promise(resolve=>setTimeout(resolve,0));}
       }
@@ -535,15 +550,18 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     const repeated=kind==='operator'&&new Set(acceptedNames).size<acceptedNames.length;
     const option=(x,text)=>`<option value="${esc(x)}">${esc(text)}</option>`;
     const row=(r,i)=>{
-      const {h,result,first,multi,candidate,chosen,inconsistent}=r;
-      const hints=[!first&&result.items.length?'匹配分过低，请重框或手填':null,candidate?'招募候选':null,multi?'强化版本需手选':null,inconsistent?'等级超限':null,
+      const {h,result,first,multi,tier,candidate,chosen,inconsistent}=r;
+      const tip=tier?'N'+tier.d+' 推定「'+tier.name+'」'+(tier.clash?' · 与已选版本不同，请手选':tier.allow?'':' · 请核对'):(multi?'强化版本需手选':null);
+      const hints=[RT.support.has(first)?items.get(first).usage+' · 仅可持有一种支援':null,!first&&result.items.length?'匹配分过低，请重框或手填':null,candidate?'招募候选':null,tip,inconsistent?'等级超限':null,
         !result.accepted&&(!result.items.length||first)?result.reason:null,
-        kind==='operator'&&session.squad.includes(first)?'已在队伍':kind==='relic'&&session.relics.includes(first)?'已有':null];
+        kind==='operator'&&session.squad.includes(first)?'已在队伍':kind==='relic'&&session.relics.includes(tier?.name||first)?'已有':null];
       const options=[];
       const manualChoice=result.obscured||(!result.accepted&&kind==='relic');
       for(const item of result.items){
-        const list=kind==='operator'?[item.name]:families.get(item.name)||[];
-        for(const n of list)options.push(option(n,n+' · '+Math.round(item.score*100)+' 分'));
+        const list=kind==='operator'?[item.name]:[...(families.get(item.name)||[])];
+        const best=kind==='relic'?tiers.expected(item.name,session.d):null;
+        if(best)list.sort((a,b)=>Number(b===best)-Number(a===best));
+        for(const n of list)options.push(option(n,n+(best===n?' · N'+session.d:'')+' · '+Math.round(item.score*100)+' 分'));
       }
       const meta=h.phase!==undefined?`<small>精 ${h.phase}　${h.level?'Lv.'+h.level+(h.certain?'':' 待核对'):'等级待填'}${h.skill?'　S'+h.skill+' · '+grade(h.rank)+' 候选':''}</small>`:'';
       return `<div class="recognitionRow" data-row="${i}"><label><input type="checkbox" data-check="${i}" ${chosen?'checked':''} ${!first?'disabled':''}><span>${String(i+1).padStart(2,'0')}</span></label>
@@ -577,11 +595,19 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     });
   }
   function summary(){
+    const detail=$('mergeDetails');detail.hidden=true;detail.textContent='';
     if(isHand()){hand.summary();return;}
-    const selected=chosen(),keys=selected.map(x=>family(x.name));
+    const selected=chosen(),keys=selected.map(x=>kind==='relic'?RT.slot(x.name):x.name);
     const conflict=new Set(keys).size<keys.length;
     const missing=selected.some(x=>!x.name);
-    const count=staged.merge(kind,selected).length;
+    const entries=staged.merge(kind,selected);
+    const count=entries.length;
+    if(kind==='relic'&&count&&!missing&&!conflict&&!active){
+      const plan=RT.plan(stateOf().relics,entries.map(q=>q.name));
+      const swaps=plan.changes.map(x=>x.from+' → '+x.to).join('、');
+      detail.textContent='新增 '+plan.added.length+' 件 · 已有 '+plan.kept.length+' 件'+(swaps?' · 将替换 '+swaps:'');
+      detail.hidden=false;
+    }
     keep.hidden=!found.length||!!active;
     keep.disabled=!selected.length||missing||conflict;
     submit.disabled=!!active||!count||missing||conflict;

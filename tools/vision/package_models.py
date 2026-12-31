@@ -23,6 +23,10 @@ if __name__=='__main__':
     p.add_argument('--portrait',default='portrait32.rlv')
     p.add_argument('--deploy',default='deploy32.rlv')
     p.add_argument('--books',default='book48.rlv')
+    p.add_argument('--anchor',default='anchor48.rlv')
+    p.add_argument('--support',default='support32.rlv')
+    p.add_argument('--corner',default='corner32.rlv')
+    p.add_argument('--contour',type=Path,default=Path('contour.bin'))
     p.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'docs'/'models.js')
     args=p.parse_args()
     content='window.RLWeights="'+encode(args.main,32)+'";\nwindow.RLRelics="'+encode(args.expert,48)+'";\n'
@@ -36,4 +40,18 @@ if __name__=='__main__':
     content+='window.RLPortrait="'+encode(args.portrait,32)+'";\n'
     content+='window.RLBooks="'+encode(args.books,48)+'";\n'
     content+='window.RLDeploy="'+encode(args.deploy,32)+'";\n'
+    raw=Path(args.anchor).read_bytes()
+    if json.loads(raw[8:8+int.from_bytes(raw[4:8],'little')])['names']!=labels:
+        raise ValueError('cosine verifier and relic labels differ')
+    content+='window.RLAnchor="'+encode(args.anchor,48)+'";\n'
+    tool=Path(args.support).read_bytes()
+    extra=json.loads(Path(__file__).with_name('support_inputs.json').read_bytes())
+    if json.loads(tool[8:8+int.from_bytes(tool[4:8],'little')])['names'][1:]!=[['relic',n] for n, _, _ in extra]:
+        raise ValueError('support labels changed')
+    contour=args.contour.read_bytes()
+    if len(contour)!=(len(labels)-1+len(extra))*124:
+        raise ValueError('invalid contour file')
+    content+='window.RLSupport="'+encode(args.support,32)+'";\n'
+    content+='window.RLContour="'+base64.b64encode(contour).decode('ascii')+'";\n'
+    content+='window.RLCorner="'+encode(args.corner,32)+'";\n'
     args.out.write_bytes(content.encode('ascii'))

@@ -3,7 +3,8 @@
 (function(root){
 'use strict';
 const family=n=>n.replace(/-[αβγ]$/,'');
-const key=(kind,n)=>kind==='relic'?family(n):n;
+const R=typeof module==='object'&&module.exports?require('./relic-tiers'):root.RLRelicTiers;
+const key=(kind,n)=>kind==='relic'?R.slot(n):n;
 function compact(kind,{name,hit={}}){
   const h={};
   if(kind==='operator'&&hit.first===name&&!hit.inconsistent&&[0,1,2].includes(hit.h?.phase)){
@@ -63,14 +64,15 @@ function create(){
       const id=key(type,row.first);
       if(omit.has(id)||manual.has(id))continue;
       if(current.has(id))duplicate.add(id);
-      current.set(id,compact(type,{name:row.first,hit:row}));
+      const name=type==='relic'&&row.tier?.allow&&family(row.tier.name)===id?row.tier.name:row.first;
+      current.set(id,compact(type,{name,hit:row}));
     }
     // Conflicting crops can occur mid-scroll. Neither is independent evidence.
     for(const k of duplicate)current.delete(k);
     let added=0;
     for(const [id,entry] of current){
       const prev=pending.get(id);
-      if(!prev||stored.has(id))continue;
+      if(!prev||prev.name!==entry.name||stored.has(id))continue;
       const a=prev.hit.h,b=entry.hit.h;
       if(a.phase!==b.phase||a.level!==b.level||a.skill!==b.skill||a.rank!==b.rank)continue;
       stored.set(id,entry);added++;
