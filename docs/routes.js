@@ -43,7 +43,7 @@ function preview(view){
   const note=r?S.coord(r.start)+' → '+S.coord(r.end)+'　'+(r.goal?'约 '+S.title(r.eta)+' 到达':'特殊目标'):'选敌后查看进攻方向';
   const link=btn('open',chart(s,r,{mini:true}),'laneLaunch');
   node.innerHTML=`<div class="between"><h2>路线与站位</h2><span class="tiny">${duel?'狭路相逢':s.clock.waves.length+' 波'}　·　${s.board.extra.length} 段触发分支</span></div>
-    ${T.twin(s.board)?'<div class="cLink"><button class="primary" data-action="crownLab">推演双王转场</button><button data-action="crownLab" data-v="demo">试 N18 示例</button></div>':''}
+    ${T.twin(s.board)?'<div class="cLink"><button class="primary" data-action="crownLab">推演双王转场</button><button data-action="crownLab" data-v="demo">试 N18 示例</button><button data-action="crownLab" data-v="truth">试真伤阵容</button></div>':''}
     <div class="lanePreview">${link}<div class="laneLead">
     <span class="laneSmall">${duel?'选择目标':r?.goal?'开局先看这一路':'首批出场'}</span>
     <b>${name}</b><small>${esc(note)}</small>

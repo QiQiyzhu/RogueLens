@@ -12,6 +12,7 @@
 ## 干员与本局效果
 
 - [干员表生成器](tools/profiles.py)读取国服 [excel](https://github.com/Kengxxiao/ArknightsGameData/tree/master/zh_CN/gamedata/excel) 下的 character_table.json、skill_table.json、range_table.json。数值来自各精英阶段的等级端点和信赖加成，按等级线性插值、信赖至 100% 封顶，再加可解读的固定潜能及所选模组的单级固定属性。手填面板覆盖这些基础值，之后才套用本局条件。不要重复填入已经计算过的藏品效果。技能范围为通用表的格点，位移、召唤物、变形与部分模组效果未覆盖。
+- 双王转场另按[真伤规则](METHODS.md#真伤队与熔毁时机)模拟三名干员的三技能。[生成器](tools/lotus.py)额外读取重构体与黄金盟誓的属性、治疗链规则、对应技能和模组的数值。该特例不用于通用面板或其他关卡。
 - [干员修正生成器](tools/unit_effects.py)读取 roguelike_topic_table.json 中主题 rogue_4 的结构化效果。143 件藏品有 174 条干员规则。加上敌人和关卡修正后，合计 174 件藏品含计算项。一个计算项不代表全部效果已实现。参见 [想象实体图鉴](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴)。
 - [模组](https://prts.wiki/w/干员模组一览)由 uniequip_table.json 的干员归属表和 battle_equip_table.json 的单级数据连接。精英阶段、等级、潜能与信赖按拥有者核对，favor_table.json 提供信赖换算。选择高等级时只用该等级的整行，未选择则不增加数值。特限效果与可量化的常驻面板分开，双莲座仅实现[所列天赋](METHODS.md#双莲座多轮推演)。
 - 历史重构来自主题资料 customizeData 下的 commonDevelopment。每项由 1%、1%、四个 2%、四个 5% 的节点组成，合计 30%。[生成器](tools/unit_effects.py)会核对三项总量、矛头分队加成与魂灵护送 II 的灵感条件。强化矛头须 N9 以上含 N9 且已点亮对应节点。所有条件由玩家核对，初次使用不假设点满。

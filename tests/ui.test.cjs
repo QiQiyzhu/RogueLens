@@ -792,3 +792,57 @@ scenario('二转四链接独立试算保人代价和撤退时钟，关闭后回�
   assert.doesNotMatch(await text('#cBands'),/阿纳萨羯磨/);
   await $('#crownBoard [data-cmd=close]').click();
 });
+
+scenario('真伤页定位重构体、回台与备用技能时刻，换人风险可以展开对照',async({page,$,text})=>{
+  page.setDefaultTimeout(40000);
+  await page.goto(url+'#demo=truth');
+  const ready=()=>$('#crownBoard[open][data-busy=false] #cReading').waitFor();
+  const cmd=(k,v)=>$('#crownBoard [data-cmd="'+k+'"][data-value="'+v+'"]').click();
+  const jump=t=>$('#cPage [data-cmd=moment]').filter({hasText:t+' 秒'}).first().click();
+  await ready();
+  assert.match(await text('#cBands'),/阿纳萨羯磨/);
+  assert.match(await text('#cCompare'),/H8↑/);
+  assert.match(await text('#cCompare'),/139.53 秒/);
+  const times=await $('#cJump button').evaluateAll(bs=>bs.map(b=>Number(b.dataset.value)));
+  assert.deepEqual(times,times.slice().sort((a,b)=>a-b));
+  assert.match(await text('.cReason summary'),/首钩落空.+259,902/);
+  await $('.cReason summary').click();
+  assert.match(await text('.cReason p'),/六成/);
+  assert.equal(await $('#cMap .cBossLabel').count(),1);
+  await cmd('policy','1');
+  assert.match(await text('.cReason summary'),/300,842/);
+  await cmd('policy','0');
+  const tokens=$('.cToken');
+  assert.equal(await tokens.count(),3);
+  assert.match(await tokens.first().innerText(),/40s.*?F7/s);
+  await tokens.first().click();
+  assert.match(await text('.cCaption'),/Mon3tr.*G9←/);
+  assert.match(await text('#cOffset'),/\+40s/);
+  assert.equal(await $('#cMap .pin.core').count(),1);
+  await cmd('tab','truth');
+  assert.match(await text('#cPage'),/32 击 · 4 次治疗回技/);
+  assert.match(await text('#cPage'),/56.55 秒/);
+  await jump('53.87');
+  assert.match(await text('#cOffset'),/\+64.83s/);
+  assert.match(await text('.cCaption'),/Mon3tr.*F7/);
+  assert.equal(await $('#cMap .pin.core').count(),0);
+  assert.equal(await $('#cMap .pin.home').count(),1);
+  await jump('68.87');
+  assert.equal(await $('#cMap .pin.core').count(),1);
+  assert.match(await $('#cMap .pin.core title').textContent(),/G8/);
+  await jump('78.87');
+  assert.equal(await $('#cMap .pin.home').count(),0);
+  assert.match(await text('.cCaption'),/治疗范围/);
+  await page.setViewportSize({width:350,height:640});
+  for(const k of ['#crownBoard','.cBody','#cPage','.cVisual']){
+    assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),k);
+  }
+  await cmd('tab','opts');
+  assert.ok(await $('[data-param=evade]').isChecked());
+  await $('[data-param=evade]').uncheck();
+  await ready();
+  assert.ok(!await $('[data-param=evade]').isChecked());
+  await cmd('tab','truth');
+  assert.doesNotMatch(await text('#cPage'),/延后熔毁/);
+  await $('#crownBoard [data-cmd=close]').click();
+});

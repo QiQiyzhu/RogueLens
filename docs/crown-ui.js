@@ -19,7 +19,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   const selected=()=>plan[side].variants?.[pick]?.row||plan[side];
   function reset(data){
     return {dp:40,reserve:1,tactics:true,protect:demo==='relay'?6:2,allowExit:true,charged:false,hit:1,angel:true,until:160,previous:0,sp:0,clear:0,
-      recover:0,count:12,carriers:true,karma:demo==='relay'||data.relics.includes('阿纳萨羯磨'),pull:'',tile:'',wait:0,killed:80,
+      recover:0,count:12,carriers:true,evade:demo==='truth',second:true,karma:demo==='relay'||demo==='truth'||data.relics.includes('阿纳萨羯磨'),pull:'',tile:'',wait:0,killed:80,
       growth:data.field?.growth?.atk||0,ore:data.ore||0,confusion:!!data.confusion};
   }
   function stop(){
@@ -33,9 +33,9 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   }
   function open(sample=false){
     const state=read();
-    name=maps.includes(state.name)&&!sample?state.name:maps[0];
+    name=maps.includes(state.name)&&!sample?state.name:maps[sample==='truth'?1:0];
     demo=sample;
-    source=sample?example():structuredClone(state);
+    source=sample?example(sample):structuredClone(state);
     settings=reset(source);
     if(demo)settings.clear=6;
     plan=null;side='base';tab='moves';watch=0;
@@ -75,11 +75,12 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   function selectTab(next,rebuild=false){
     const changed=tab!==next;
     tab=next;
-    $('cNav').innerHTML=[['moves','部署'],['shift','拉位'],['waves','震荡'],['opts','条件']]
+    $('cNav').innerHTML=[['moves','部署'],...(ctx.crew.some(window.LensCrownTruth.who)?[['truth','真伤']]:[]),
+      ['shift','拉位'],['waves','震荡'],['opts','条件']]
       .map(([k,t])=>btn('tab',k,t,k===tab)).join('');
     const scroll=$('cPage');
     const top=changed||rebuild?0:scroll.scrollTop;
-    scroll.innerHTML=({moves:deployment,shift:shiftPage,waves:pulses,opts:controls})[tab]();
+    scroll.innerHTML=({moves:deployment,truth:truthPage,shift:shiftPage,waves:pulses,opts:controls})[tab]();
     scroll.scrollTop=top;
   }
   function run(first=false){
@@ -119,7 +120,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       worker=new Worker('crown-worker.js');
       worker.onerror=e=>{e.preventDefault();fallback();};
       worker.onmessage=e=>e.data.error?fallback():finish(e.data);
-      timer=setTimeout(fallback,30000);
+      timer=setTimeout(fallback,50000);
       worker.postMessage({ctx,options:command});
     }catch{fallback();}
   }
@@ -160,19 +161,36 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
     const line=r.set.line;
     const at=path.hooks[0]?.t||0,settle=Math.min(path.path.length-1,at+2*Q.FPS);
     frame=clamp(Math.max(5*Q.FPS,settle,Math.round((r.shot.first||0)*30)+30),0,line.until);
+    const medic=r.shot.party.find(p=>p.kind==='melt');
+    if(medic?.casts.length){
+      watch=r.shot.deploy.list.findIndex(p=>p.u.name===medic.u.name);
+      frame=clamp(Math.round((medic.casts[0].at+2)*30),0,line.until);
+    }
     const seek=$('cSeek');seek.max=line.until;
     $('cMarks').innerHTML=line.pulses.filter(v=>r.shot.fall==null||v.t<=r.shot.fall*30+.01).map(p=>
       `<i style="left:${p.t/line.until*100}%" title="${ft(p.t)} 震荡"></i>`).join('');
     const events=[[0,'可选中'],...(path.hooks.length?[[path.hooks[0].t,'首钩'],[path.path.length-1,'落点']]:[])];
+    if(medic?.casts.length)events.push([Math.round(medic.casts[0].at*30),'熔毁']);
     if(r.shot.count)events.push([line.pulses[0].t,'震荡']);
     events.push([r.shot.fall==null?line.until:Math.round(30*r.shot.fall),r.shot.fall==null?'终点':'击破']);
-    $('cJump').innerHTML=events.map(([t,n])=>btn('jump',t,n+' '+fmt(t/30)+'s')).join('');
+    $('cJump').innerHTML=events.sort((p,q)=>p[0]-q[0]).map(([t,n])=>btn('jump',t,n+' '+fmt(t/30)+'s')).join('');
     selectTab(tab,first);paint();
+  }
+
+  const timed=(e,t)=>e.at*30<=t+.01&&(e.end==null||t<e.end*30-.01);
+  const skillAt=(p,t)=>p?.p?.kind==='melt'?p.p.casts.find(c=>timed(c,t)):null;
+  function lens(p,t){
+    if(!p)return {};
+    if(p.p?.kind!=='melt')return {shape:p.m?.active||p.m?.shape,loc:place(p.m)};
+    const away=skillAt(p,t),anchor=away?T.cell(away.key):p.m.pos;
+    if(!away)return {shape:p.m.idle,loc:place(p.m),caption:'浅绿为治疗范围'};
+    return {shape:P.keys(ctx.board,p.u.active,anchor,0),loc:S.coord(anchor),
+      caption:'熔毁 · 返回 '+place(p.m)};
   }
   function paint(){
     const row=selected(),{line,path}=row.set;
     const t=frame,pos=Q.reportAt(line,t),[x,y]=pos.pos;
-    const crew=people(row),fit=crew[watch]||crew[0],shape=fit?.m?.active||fit?.m?.shape;
+    const crew=people(row),fit=crew[watch]||crew[0],detail=lens(fit,t),shape=detail.shape;
     const life=row.shot.life.findLast(p=>p.t<=frame);
     const cleared=row.shot.fall!=null&&row.shot.fall<=t/30+.001;
     const isEnd=cleared||t===line.until;
@@ -195,11 +213,25 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
         cells+=at(i,j,`<rect x="-.465" y="-.465" width=".93" height=".93" rx=".1" class="square ${cl}${cover}"/>${tx(txt,'minor')}`);
       }
     }
+    const pins=[];
     for(const p of crew){
       if(!p.m)continue;
-      const [cx,cy]=p.m.pos;
+      const active=skillAt(p,t);
+      const [cx,cy]=active?T.cell(active.key):p.m.pos;
+      pins.push([cx,cy]);
+      if(active){
+        const [a,b]=p.m.pos;pins.push([a,b]);
+        marks+=at(a,b,`<g class="pin home" data-person="${p.i}"><title>高台 · ${place(p.m)}</title>
+          <circle r=".29"/>${tx('回')}</g>`);
+      }
+      const core=p.p?.tokens?.find(q=>timed(q,t));
+      if(core){
+        const [a,b]=T.cell(core.key);pins.push([a,b]);
+        marks+=at(a,b,`<g class="pin core" data-person="${p.i}"><title>重构体 · ${S.coord([a,b])}</title>
+          <circle r=".31"/>${tx('构')}</g>`);
+      }
       const hint=`${place(p.m)} ${esc(p.name)} ${p.at<=0?'已下':sec(p.at)+' 入场'}`;
-      const facing=p.m.dir==null?'':`<path transform="rotate(${90*p.m.dir})" d="M.347 -.117 L.473 0 .347 .117Z" fill="#d6ffee"/>`;
+      const facing=active||p.m.dir==null?'':`<path transform="rotate(${90*p.m.dir})" d="M.347 -.117 L.473 0 .347 .117Z" fill="#d6ffee"/>`;
       const cl=(p.life?.dead||p.life?.withdrew)&&t>=p.life.end*30-.01?'gone':t<p.at*30?'waiting':p.isPull?'hook':'';
       marks+=at(cx,cy,`<g class="pin ${cl}${p.i===watch?' focus':''}" data-person="${p.i}">
         <title>${hint}</title><circle r=".32"/>${tx(p.i+1)}${facing}</g>`);
@@ -207,14 +239,34 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
     const trail=path.hooks.flatMap(q=>[q.start,...q.path]).map(p=>p.join(',')).join(' ');
     const dot=`<path d="M0 -.4L.4 0 0 .4 -.4 0Z" fill="#e0bdff"/>${tx('圣','bossText')}`;
     const boss=`<circle r=".34" fill="#ff9a65" stroke="#412312" stroke-width=".04"/>${tx(cleared?'✓':'尊','bossText')}`;
+
+    // Keep the coordinate anchored in the map even when an operator
+    // and the boss share one cell. Only displace the label, not the dot.
+    function leader(){
+      const space=(cx,cy)=>Math.min(...pins.map(([i,j])=>Math.hypot(cx-i,cy-j)),
+        Math.hypot(cx-a,cy-b),cx+.5,cy+.5,grid[0].length-.5-cx,grid.length-.5-cy);
+      if(space(x,y)>=.71)return at(x,y,boss);
+      let best=-Infinity,point;
+      for(let r of [.52,.68,.85,1.08])for(let i=0;i<16;i++){
+        const theta=i*Math.PI/8;
+        const cx=x+r*Math.cos(theta),cy=y+r*Math.sin(theta);
+        const value=Math.min(.82,space(cx,cy))-r*.19;
+        if(value>best){best=value;point=[cx,cy];}
+      }
+      const [cx,cy]=point;
+      return `<g class="cBossLabel" pointer-events="none"><title>圆点为尊主实际位置，标签已错开</title>
+        <line x1="${x}" y1="${y}" x2="${cx}" y2="${cy}" stroke="#ff9a65" stroke-width=".05"/>
+        <circle cx="${x}" cy="${y}" r=".069" fill="#ff9a65" stroke="#412312" stroke-width=".023"/>
+        ${at(cx,cy,boss)}</g>`;
+    }
     const svg=`<svg viewBox="-1.5 -1.42 ${grid[0].length+1.18} ${grid.length+.12}" role="img" aria-label="黑冠圣贤 ${S.coord(ctx.map.sage)}，尊主 ${S.coord(T.center(pos.pos))}，相距 ${fmt(pos.span.d)} 格">
-      ${axis}${cells}${marks}
+      ${axis}${cells}
       ${trail?`<polyline points="${trail}" fill="none" stroke="#fbbe82" stroke-width=".071" stroke-dasharray=".12 .11"/>`:''}
       <line x1="${a}" y1="${b}" x2="${x}" y2="${y}" stroke="#ffb28b" stroke-width=".05" stroke-dasharray=".1 .08"/>
       <circle cx="${mx}" cy="${my}" r=".39" fill="none" stroke="#efa27f" stroke-width=".035"/>
-      ${at(a,b,dot)}${at(x,y,boss)}</svg>`;
-    $('cMap').innerHTML=svg+`<div class="cCaption">${fit?`<b>${fit.i+1}　${esc(fit.name)}　${place(fit.m)}</b>
-      <span>${fit.life?.withdrew&&t>=fit.life.end*30-.01?'已撤回':fit.life?.dead&&t>=fit.life.end*30-.01?esc(fit.life.fallsTo):shape?'浅绿为技能范围':'减重覆盖全场'}</span>`:'<span>紫色为圣贤，橙色为尊主</span>'}</div>`;
+      ${marks}${at(a,b,dot)}${leader()}</svg>`;
+    $('cMap').innerHTML=svg+`<div class="cCaption">${fit?`<b>${fit.i+1}　${esc(fit.name)}　${detail.loc}</b>
+      <span>${fit.life?.withdrew&&t>=fit.life.end*30-.01?(fit.life?.forced?'技能结束退场':'已撤回'):fit.life?.dead&&t>=fit.life.end*30-.01?esc(fit.life.fallsTo):detail.caption||(shape?'浅绿为技能范围':'减重覆盖全场')}</span>`:'<span>紫色为圣贤，橙色为尊主</span>'}</div>`;
     const span=Q.bucket(pos.pos,ctx.map.sage);
     $('cReading').innerHTML=`<b>${ft(t)}</b><span>${fmt(span.d)} 格</span>
       <span>物法承伤 ${pct(span.taken)}</span><span>${row.moves.length?'余 '+num(life.remaining):'回技 '+span.rate+'/秒'}</span>`;
@@ -237,7 +289,17 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       return btn('policy',i,`<span>${esc(name)}${active?' · 优先':''}</span><b>${value}</b>`,
         pick==null?active:i===pick);
     });
-    return `<div class="cChoices" role="group" aria-label="换人对比">${options.join('')}</div>`;
+
+    const sample=selected().samples.slice(1);
+    let extra='';
+    if(sample.length){
+      const worst=sample.reduce((w,q)=>J.merit(w.shot,selected().set)<=J.merit(q.shot,selected().set)?w:q);
+      const shot=worst.shot;
+      const left=shot.cut?'会中断':shot.fall==null?'余 '+num(shot.remaining)+' 生命':sec(shot.fall)+' 击破';
+      extra=`<details class="cReason"><summary>最不利情况　${esc(worst.name)} · ${left}</summary>
+        <p>先看当前条件能否击破。再按当前表现六成、最差表现四成综合排序。伤害相同则越快越好。先选方案，再按保人预算安排提前撤退。点各方案可对照下方试算。</p></details>`;
+    }
+    return `<div class="cChoices" role="group" aria-label="换人对比">${options.join('')}</div>`+extra;
   }
 
   function protectNote(r){
@@ -269,6 +331,22 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       events.push({at:t,html:`<button class="cWithdraw" type="button" data-cmd="exit" data-value="${p.i}">
         <b>${at}</b><span>撤 ${esc(p.name)} · ${place(p.m)}</span><b>避开莲座</b></button>`});
     }
+
+    for(const p of crew){
+      if(p.p?.kind!=='melt')continue;
+      for(const token of p.p.tokens){
+        const at=token.at;
+        const stamp=token.free?'已在场':'+'+fmt(at+(settings.charged?0:Q.targetFrames/30))+'s';
+        const change=token.bank==null?'3 费':'余 '+Math.floor(token.bank+.0001)+' 费';
+        events.push({at,html:`<button type="button" class="cToken" data-cmd="moment" data-value="${p.i}/${Math.round(at*30)}">
+          <b>${stamp}</b><span>${token.during?'补':'放'}重构体 · ${S.coord(T.cell(token.key))}</span><b>${change}</b></button>`});
+      }
+      for(const k of p.p.casts){
+        const start='+'+fmt(k.at+(settings.charged?0:Q.targetFrames/30))+'s';
+        events.push({at:k.at,html:`<button type="button" class="cToken" data-cmd="moment" data-value="${p.i}/${Math.round(k.at*30)}">
+          <b>${start}</b><span>熔毁 · ${place(p.m)} → ${S.coord(T.cell(k.key))}</span><b>${k.hits} 击</b></button>`});
+      }
+    }
     return events.sort((a,b)=>a.at-b.at).map(e=>e.html).join('');
   }
   function deployment(){
@@ -284,7 +362,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       return `<button type="button" class="cStep" data-cmd="who" data-value="${p.i}" aria-pressed="${p.i===watch}">
         <i>${p.i+1}</i><span><b>${esc(p.name)}</b><small>${at}${cost}</small></span>
         <span><b>${place(p.m)}</b><small>${action}</small></span>
-        <span><b>${pp?num(pp.damage):p.label}</b><small>${loss?.withdrew?'计划撤退':loss?.dead?'+'+fmt(loss.end+(settings.charged?0:Q.targetFrames/30))+'s '+(loss.carrier!=null?'被带走':'倒下'):pp?'总伤害':p.isPull?'首钩 +'+fmt((r.set.path.hooks[0]?.t||0)/30+(settings.charged?0:Q.targetFrames/30))+'s':'全图'}</small></span></button>`;
+        <span><b>${pp?num(pp.damage):p.label}</b><small>${loss?.forced?'技能结束退场':loss?.withdrew?'计划撤退':loss?.dead?'+'+fmt(loss.end+(settings.charged?0:Q.targetFrames/30))+'s '+(loss.carrier!=null?'被带走':'倒下'):pp?'总伤害':p.isPull?'首钩 +'+fmt((r.set.path.hooks[0]?.t||0)/30+(settings.charged?0:Q.targetFrames/30))+'s':'全图'}</small></span></button>`;
     });
     const names=r.set.ctx.crew.filter(u=>!J.canUse(u)&&!crew.some(p=>p.name===u.name)).map(u=>u.name);
     const pending=crew.filter(p=>!p.u.c.known).map(p=>p.name);
@@ -313,6 +391,56 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       (pending.length?note(esc(pending.join('、'))+' 仍有预设练度。','amber'):'')+
       (names.length?note('未计入输出　'+esc(names.join('、'))):'')+
       note('假设第一形态已过。已计安洁莉娜在场加速、停技回血和歌蕾蒂娅自身回复。两人只算辅助作用。未扣除小怪分火，不能用于推断整局通关率。');
+  }
+
+  function truthPage(){
+    const row=selected(),crew=people(row);
+    const section=crew.filter(p=>p.p?.special);
+    const jump=(p,t,label)=>btn('moment',p.i+'/'+Math.round(t*30),label||sec(t));
+    let contents='';
+    for(const p of section){
+      const unit=p.p,m=unit.m;
+      const doctor=unit.kind==='melt';
+      const title=doctor?'熔毁':unit.kind==='chimera'?'奇美拉':'俱以我之名';
+      contents+=`<h3>${esc(p.name)} · ${title}</h3><div class="cFacts">
+        <div><span>估算真伤</span><b>${num(unit.real)}</b></div>
+        <div><span>计入的${doctor?'治疗':'普通攻击'}次数</span><b>${unit.ordinary}</b></div>`;
+      if(doctor){
+        contents+=`<div><span>链式有效治疗（含自身）</span><b>${num(unit.teamHealing)}</b></div>`;
+        for(const [i,s] of unit.tokens.entries()){
+          const label=s.free?'已放好':s.at<0?'首领可选中前 '+sec(-s.at):sec(s.at);
+          contents+=`<div><span>重构体 ${i+1} · ${S.coord(T.cell(s.key))}</span>${jump(p,s.at,label)}</div>`;
+        }
+        if(m.gates?.some(t=>t!=null)){
+          contents+=`<div><span>为躲莲座，延后熔毁</span><b>${m.gates.filter(t=>t!=null).map(sec).join('、')}</b></div>`;
+        }
+      }
+      for(const [i,c] of unit.casts.entries()){
+        const path=doctor?' → '+S.coord(T.cell(c.key)):'';
+        contents+=`<div><strong>第 ${i+1} 轮${path}</strong>${jump(p,c.at)}</div>
+          <div><span>${c.hits} 击${doctor?' · '+c.charged+' 次治疗回技':c.oaths?' · '+c.oaths.length+' 个盟誓':''}</span><b>${num(c.damage)} 真伤</b></div>`;
+        if(c.end!=null){
+          const why=doctor&&['结束','致命伤'].includes(c.why)?c.why+'回台':c.why;
+          contents+=`<div><span>${esc(why||'结束')}</span>${jump(p,c.end)}</div>`;
+        }
+      }
+      contents+='</div>';
+      if(!unit.casts.length)contents+=note('截至观察结束未开出技能。请检查技能范围、技力及在场时间。','amber');
+      if(doctor){
+        const pass=row.set.rides.flatMap(r=>r.intervals.filter(w=>!w.uncertain&&w.key===m.key&&w.start>=0))
+          .sort((a,b)=>a.start-b.start).slice(0,5);
+        if(pass.length)contents+=`<p class="cHint">若莲座尚未载人，经过高台 ${S.coord(m.pos)} 的时间如下。先前载人会使实际到达变晚。</p>
+          <div class="cFacts">${pass.map(w=>`<div>${jump(p,w.start)}<b>至 ${sec(w.end)}</b></div>`).join('')}</div>`;
+        contents+=note('“构”为地面重构体，“回”为返程高台。移动后高台暂时不参与装载，地面位置仍可被带走。只计算震荡、自损和本页已列出的治疗。');
+      }else if(unit.kind==='chimera'){
+        contents+=note('普通攻击叠加天赋与已启用模组的回技。技能结束时退出，本轮不再部署。');
+      }else{
+        contents+=note('尊主不可被阻挡，只有本人的常规攻击范围可用。按邻格干员和存活盟誓计算天赋。未计盟誓本身的伤害。');
+      }
+    }
+    return `<h3>分轮计算</h3><p class="cHint">本页从尊主再次可选中起算。点时间可定位地图，部署表另有第一条血归零后的时间。</p>`+
+      (contents||note('当前结果未选用 Mon3tr、维娜或阿米娅的三技能。切换队伍方案后再试。'))+
+      note('按攻击间隔估计首击与后续攻击。未模拟小怪改变目标、阻挡和治疗优先度。伤害为本次计算值。');
   }
   function shiftPage(){
     const r=selected(),path=r.set.path;
@@ -365,7 +493,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       <h3>每次震荡后 · ${ctx.normal.count} 个敌人</h3>${list(ctx.normal.groups)}
       <h3>击破后 · ${ctx.chaos?'混乱':'通常'}增援 ${ctx.end.count} 个</h3>${list(ctx.end.groups)}
       ${final.length?`<p class="cHint">终场 5,000 法伤，按仍然在场的干员剩余生命和法抗估算。未计护盾、闪避和锁血。</p>
-        <div class="cFacts">${final.map(z=>`<div><span>${esc(z.name)}</span><span>承受 ${num(z.hit)}</span><b>${z.live?'可承受':'需保护'}</b></div>`).join('')}</div>`:''}
+        <div class="cFacts">${final.map(z=>`<div><span>${esc(z.name)}</span><span>承受 ${num(z.hit)}</span><b>${z.returns?'触发回台保护':z.live?'可承受':'需保护'}</b></div>`).join('')}</div>`:''}
       <h3>固定波次 · 从闪现起算</h3>
       <p class="cHint">假设第一条血在开场 ${settings.killed} 秒打空。约 ${sec(settings.killed+Q.blinkFrames/30)} 闪现，${sec(settings.killed+time)} 可选中，${sec(settings.killed+12.3)} 圣贤开始回技。</p>
       ${list(ctx.change)}
@@ -392,6 +520,8 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       </div>
       ${check('charged','已部署且首轮就绪，忽略转场费用')}
       ${settings.charged?'':check('allowExit','拉稳后允许撤人换输出')}
+      ${ctx.crew.some(window.LensCrownTruth.medic)?check('second','熔毁期间尝试补重构体')+
+        (settings.karma&&settings.carriers?check('evade','允许延后熔毁避开莲座'):''):''}
       ${check('confusion','思维混乱')}
       ${check('karma','带阿纳萨羯磨，接第四结局')}
       ${settings.karma?check('carriers','莲座未击破，扣除装载后的输出'):''}
@@ -419,6 +549,10 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
     if(cmd==='side'){side=value;watch=0;pick=null;present();return;}
     if(cmd==='policy'){
       pick=+value;watch=0;present(true);return;
+    }
+    if(cmd==='moment'){
+      const [i,t]=value.split('/').map(Number);
+      watch=i;frame=clamp(t,0,selected().set.line.until);selectTab(tab);paint();return;
     }
     if(cmd==='exit'){
       watch=+value;

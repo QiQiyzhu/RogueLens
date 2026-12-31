@@ -5,13 +5,14 @@
 const node=typeof module==='object'&&module.exports;
 const Q=node?require('./crown'):root.LensCrown;
 const L=node?require('./lotus'):root.LensLotus;
+const V=node?require('./crown-truth'):root.LensCrownTruth;
 const Y=node?require('./crown-relay'):root.LensCrownRelay;
 const P=node?require('./planner'):root.LensPlanner;
 const T=node?require('./transit'):root.LensTransit;
 const {FPS}=Q;
 const supported=new Set(['蕾缪安3','提丰2','提丰3','逻各斯3','维什戴尔3','玛恩纳3',
   '艾雅法拉3','银灰3','煌2','寒芒克洛丝2','能天使3','鸿雪3','风笛3','阿米娅1','乌尔比安2','阿斯卡纶2']);
-const canUse=u=>supported.has(u.name+u.c.skill);
+const canUse=u=>!!V.who(u)||supported.has(u.name+u.c.skill);
 const hasAngel=(ctx,path,opts)=>!!(path.loc&&opts.angel!==false&&(ctx.passive||ctx.seconds));
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const seconds=(t)=>t/FPS;
@@ -67,18 +68,23 @@ function scoreShot(set,m,over={}){
     const start=opts.charged===false?slot.at+Math.max(.33,u.freeze||0):0;
     const cast=p.spec.canPress?
       Math.max(slot.ready,opts.wait||0,p.hold||0)+(over.delay||0):null;
-    return {...p,at:slot.at,start:Math.max(0,start),cast};
+    const notBefore=Math.max(opts.wait||0,p.hold||0);
+    return {...p,at:slot.at,start:Math.max(0,start),cast,notBefore};
   });
   const support=deploy.list.slice(0,set.path.order.team.length).map(({u,at})=>
     ({u,at,key:u.name===set.path.loc.u.name?set.path.loc.key:freeAngel(set,moves)?.key}));
   if(opts.tactics)Y.effects(set,support);
+  const custom=moves.some(m=>m.spec.powerKit);
+  const ground=custom?ctx.scene.spaces.filter(p=>p.type==='ground'):null;
   const shot=L.focus(moves,ctx.enemy,positions,line.pulses,{mod:ctx.scene.view.m,tactics:opts.tactics,
+    rules:custom?V:null,ground,deploy,changes:set.changes,board:ctx.board,
+    castDelay:over.delay||0,second:opts.second!==false,land:T.center(set.path.pos),risk:set.risk,tokenDelay:over.delay||0,
     support,rides:set.rides,prelude:Q.targetFrames,cold:opts.charged===false,recover:opts.recover,steps:line.until,output:over.output,
     record:over.record,seed:over.seed});
   const lastPull=set.path.hooks.at(-1);
   const stop=lastPull?(lastPull.t+lastPull.path.length)/FPS:0;
   const cut=!!set.path.invalid||shot.support.some(p=>p.dead&&(p.end<stop||p.lateRetreat||p.leave!==Infinity&&p.end<seconds(p.leave)))||
-    deploy.list.some(p=>!Number.isFinite(p.at))||
+    deploy.list.some(p=>!Number.isFinite(p.at))||deploy.core?.at===Infinity||
     (m.some(p=>p.leave!=null)&&(!Y.separated(set,deploy,m)||shot.party.some(p=>p.lateRetreat)));
   return {...shot,deploy,cut};
 }
@@ -86,7 +92,8 @@ function scoreShot(set,m,over={}){
 // Merge identical coverage at each tile. Keep distinct distance bands for
 // range-dependent talents, and exact axial alignment for axial hits.
 function choices(set,u){
-  const spec=L.describe(u),all=new Map(),end=set.path.pos;
+  const spec=V.describe(L.describe(u)),all=new Map(),end=set.path.pos;
+  if(V.medic(u))return V.pairTiles(set,spec);
   const distance=m=>Math.hypot(m.pos[0]-end[0],m.pos[1]-end[1]);
   for(const place of set.places){
     if((place.type==='high')!==u.op.high)continue;
@@ -122,7 +129,7 @@ function freeAngel(set,moves){
   return set.angel?Y.angle(set,moves):null;
 }
 function rightOf(moves,m){
-  return moves.every(q=>q.key!==m.key&&q.spec.u.name!==m.spec.u.name);
+  return moves.every(q=>!V.conflict(q,m)&&q.spec.u.name!==m.spec.u.name);
 }
 function build(set){
   const pool=[],solo=[],{ctx}=set;
@@ -139,8 +146,8 @@ function build(set){
       for(const hold of holds){
         const event={...m,hold};
         // Distance-sensitive launchers must be recomputed at each tile.
-        const vary=set.rides.length||m.spec.kit.gear.max_dist||m.spec.kind==='line';
-        const sig=keys.map(k=>+m.idle.has(k)+2*m.active.has(k)).join('')+'/'+hold+'/'+(vary?m.key:'');
+        const vary=m.spec.powerKit||set.rides.length||m.spec.kit.gear.max_dist||m.spec.kind==='line';
+        const sig=keys.map(k=>+m.idle.has(k)+2*m.active.has(k)).join('')+'/'+hold+'/'+(vary?m.key:'')+'/'+(m.core?.key??'');
         if(!cache.has(sig))cache.set(sig,scoreShot(set,[event]));
         const shot=cache.get(sig),value=merit(shot,set);
         if(shot.damage&&(!best||value>best.value))best={event,shot,value};
@@ -179,6 +186,8 @@ function assess(set,moves,extras=false){
   for(let i=0;i<moves.length;i++){
     const m=moves[i];
     if(!rightOf(moves.slice(0,i),m)||!set.places.some(p=>p.key===m.key))throw Error('站位冲突');
+    if(V.medic(m.spec.u)&&(!m.core||!m.idle.has(m.core.key)||
+      !set.places.some(p=>p.type==='ground'&&p.key===m.core.key)))throw Error('重构体落点无效');
   }
   const angel=freeAngel(set,moves);
   const shot=scoreShot(set,moves,{record:true});
@@ -200,9 +209,11 @@ function assess(set,moves,extras=false){
     const hit=Q.D.pulse.atk*Q.D.pulse.final*Math.max(.05,1-p.u.v.res/100)*(1-(p.shield||0));
     const recovered=p.dead?0:opts.tactics?p.hp:Math.min(p.u.v.hp,p.hp+(opts.recover||0)*
       (finish-seconds(Math.max(p.at,line.pulses[shot.count-1]?.t||0))));
-    return {name:p.u.name,hit,live:recovered>hit,need:Math.max(0,Math.floor(hit-recovered)+1)};
+    const returns=p.kind==='melt'&&(p.using||p.shieldUntil>finish*FPS);
+    return {name:p.u.name,hit,returns:!!returns&&recovered<=hit,live:recovered>hit||!!returns,need:Math.max(0,Math.floor(hit-recovered)+1)};
   });
-  const cost=moves.reduce((z,m)=>z+m.spec.u.v.dp,0)+(set.path.loc?.u.v.dp||0)+(angel?ctx.angel.v.dp:0);
+  const cores=shot.party.find(p=>p.kind==='melt')?.tokens.length||0;
+  const cost=cores*V.cost+moves.reduce((z,m)=>z+m.spec.u.v.dp,0)+(set.path.loc?.u.v.dp||0)+(angel?ctx.angel.v.dp:0);
   return {shot,samples,final,angel,cost};
 }
 function search(ctx,path,opts={}){
@@ -217,7 +228,11 @@ function search(ctx,path,opts={}){
 // separation independently. Always simulate the all-damage alternative.
 function grade(row){
   const scores=row.samples.map(s=>merit(s.shot,row.set));
-  return .6*scores[0]+.4*Math.min(...scores);
+  // A cut plan can never beat a feasible one. Among nominal clears,
+  // count the worst stress run and speed when breaking ties.
+  const clear=row.shot.fall!=null&&!row.shot.cut;
+  return (row.set.opts.tactics&&!row.set.opts.legacyPriority&&clear?1:0)+
+    .6*scores[0]+.4*Math.min(...scores);
 }
 function solve(ctx,options={}){
   const opts=Y.settings(ctx,{...options});

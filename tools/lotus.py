@@ -24,6 +24,10 @@ SPECS = {
         "gear": "attack@append_atk_scale attack@enable_third_attack",
     },
     "玛恩纳": {0: "atk_scale_base", "gear": "init_atk"},
+    "Mon3tr": {0: "atk attack@chain.extra_cnt", 1: "attack_speed buff_duration",
+              "gear": "attack@chain.atk_scale attack@chain.max_target"},
+    "阿米娅": {0: "amiya_t_1[atk].sp", "gear": "sp"},
+    "维娜·维多利亚": {0: "atk", "gear": "attack_speed"},
     "安洁莉娜": {0: "attack_speed", 1: "hp_recovery_per_sec"},
     "歌蕾蒂娅": {0: "hp_recovery_per_sec_by_max_hp_ratio damage_resistance"},
     "逻各斯": {
@@ -38,6 +42,9 @@ SKILLS = {
     "提丰3": "base_attack_time attack@s3_atk_scale attack@s3_trigger_time attack@s3_max_hit_num",
     "维什戴尔3": "attack@trigger_time",
     "玛恩纳3": "atk_scale per_kill_reduce",
+    "阿米娅3": "atk max_hp",
+    "维娜·维多利亚3": "atk base_attack_time",
+    "Mon3tr3": "atk damage_per_second max_hp base_attack_time attack@heal_scale",
 }
 
 
@@ -110,7 +117,19 @@ def compile_data(cache):
                                      for level in skills[s["skillId"]]["levels"]]
                 assert all(len(r) == len(SKILLS[label].split()) for r in skill_rows[label])
     assert set(results) == set(SPECS) and set(skill_rows) == set(SKILLS)
-    return dict(talents=results, skills=skill_rows, nations=nations)
+    direct = {}
+    for kind, token_id in (("core", "token_10050_monstr_prosts"), ("oath", "token_10040_siege2_vlion")):
+        unit = chars[token_id]
+        phase = unit["phases"][2]
+        low, high = phase["attributesKeyFrames"]
+        a, b = low["data"], high["data"]
+        direct[kind] = dict(low=a["maxHp"], high=b["maxHp"], level=high["level"],
+                            cost=a["cost"], cool=a["respawnTime"], res=a["magicResistance"])
+        if kind == "core":
+            direct[kind].update(extract(unit["trait"]["candidates"][-1], "damage_per_second"))
+    direct["chain"] = extract(chars["char_4179_monstr"]["trait"]["candidates"][-1],
+                              "attack@chain.max_target attack@chain.atk_scale")
+    return dict(talents=results, skills=skill_rows, nations=nations, direct=direct)
 
 
 if __name__ == "__main__":

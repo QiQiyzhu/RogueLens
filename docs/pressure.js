@@ -227,7 +227,7 @@ function transportCheck(rides,places,foes=[]){
         if(now+EPS<start)break;
         if(now>end+EPS){if(j===ride.next)ride.next++;continue;}
         const unit=places.get(w.key);
-        if(!linked(unit)||pending.some(p=>p.unit===unit))continue;
+        if(!linked(unit)||unit.onTile!=null&&unit.onTile!==w.key||pending.some(p=>p.unit===unit))continue;
         const at=Math.max(now+.1,unit.protectUntil??-Infinity);
         const movement=Math.min(w.moveTo,w.moveFrom+Math.max(0,at-start));
         unit.touchedAt=now;

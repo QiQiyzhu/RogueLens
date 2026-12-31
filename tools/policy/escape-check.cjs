@@ -9,7 +9,7 @@ const {replay}=require('./relay-check.cjs');
 const J=require('../../docs/crown-fire'),Y=require('../../docs/crown-relay');
 function trial(cfg,i,count,salt){
   const ctx=context(cfg);
-  const opts={charged:false,dp:cfg.dp,until:160,clear:6,reserve:1,killed:80,tactics:true};
+  const opts={legacyPriority:true,charged:false,dp:cfg.dp,until:160,clear:6,reserve:1,killed:80,tactics:true};
   const out=J.solve(ctx,opts),base=out[out.prefer];
   const strategy={};
   for(const [key,budget] of Object.entries({idle:0,fixed:2,selected:6})){

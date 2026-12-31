@@ -138,3 +138,19 @@
 #crownBoard .cWithdraw:hover{background:#473823}
 #crownBoard .cWithdraw b{font:600 12px var(--mono)}
 @media(max-width:430px){#crownBoard .cChoices button{display:grid;gap:3px}#crownBoard .cChoices b{text-align:left}}
+
+#crownBoard .cToken{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px 8px;
+  text-align:left;font-size:12px;color:#bed6ff;border:1px solid #426089;background:#202d41}
+#crownBoard .cToken b{font:600 12px var(--mono)}
+#crownBoard .cToken:hover{background:#2a4260}
+#cMap .pin.core circle{stroke:#b3d4ff;fill:#83adff}
+#cMap .pin.home circle{stroke:#b3d4ff;stroke-dasharray:.085 .06;fill:#243249}
+#cMap .pin.home text{fill:#d2e5ff}
+.cStep span{min-width:0;overflow-wrap:anywhere}
+.cFacts strong{color:var(--mint)}
+@media(max-width:400px){#crownBoard .cNav button{padding-inline:3px}}
+
+.cReason{font-size:12px;color:#bfcedd;line-height:1.6;margin:8px 0 12px}
+.cReason summary{cursor:pointer;color:#ffd29c}
+.cReason p{margin:7px 0}
+.cReason summary:focus-visible{outline:2px solid var(--mint)}

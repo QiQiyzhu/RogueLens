@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.10.0.0")]
+[assembly: AssemblyVersion("0.11.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -178,6 +178,31 @@ sealed class Lens : Form {
             if(crown!="true")throw new Exception("Crown timing or reinforcements unavailable");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".crown.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('#crownBoard [data-cmd=close]').click();" +
+                "document.querySelector('[data-action=crownLab][data-v=truth]').click()");
+            done=false;
+            for(int i=0;i<240 && !done;++i){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "document.querySelector('#crownBoard[open]')?.dataset.busy==='false' && " +
+                    "document.querySelectorAll('.cToken').length===3 && !!document.querySelector('#cMap .pin.home')")=="true";
+            }
+            if(!done)throw new Exception("True-damage schedule not available");
+            string core=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector('#crownBoard '+x);" +
+                "q('.cToken').click(); if(!q('#cMap .pin.core')||q('#cMap .pin.home'))return false;" +
+                "q('[data-cmd=tab][data-value=truth]').click();" +
+                "const jump=t=>[...q('#cPage').querySelectorAll('[data-cmd=moment]')].find(b=>b.textContent===t+' 秒').click();" +
+                "jump('78.87');if(q('.pin.home')||!q('.cCaption').textContent.includes('治疗范围'))return false;" +
+                "jump('68.87');return !!q('#cMap .pin.home')&&q('#cMap .pin.core title').textContent.includes('G8')&&" +
+                "q('.cCaption').textContent.includes('F7')&&q('#cPage').textContent.includes('32 击')})()");
+            if(core!="true")throw new Exception("True-damage position mismatch");
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('#cPage .cFacts:nth-last-of-type(2)').scrollIntoView({block:'center'})");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".truth.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

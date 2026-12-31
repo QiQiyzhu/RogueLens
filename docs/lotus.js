@@ -208,6 +208,10 @@ function settle(p,f,amount,t,h){
 function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1){
   if(!alive(f)||rawAtk<=0)return 0;
   const e=f.r.enemy,arts=type==='arts';
+  if(h.boost&&!p.special&&type!=='element'){
+    const boost=h.boost(p);
+    if(boost)rawAtk*=1+boost*p.u.v.atk/Math.max(1,strength(p,t,h));
+  }
   if(type==='true'||type==='element'){
     return settle(p,f,rawAtk*h.output*(type==='true'?h.mod.true:1),t,h)||0;
   }
@@ -266,7 +270,7 @@ function strength(p,t,h){
 }
 function acceleration(p,t,h){
   const v=p.u.v;
-  const bump=(t/h.fps-p.m.at<10?(p.u.field?.haste||0):0)+(h.haste||0);
+  const bump=(t/h.fps-p.m.at<10?(p.u.field?.haste||0):0)+(h.haste||0)+(p.buffUntil>t?p.buffSpeed:0);
   const extra=p.using?p.m.spec.a.speed||0:0;
   const speed=clamp(v.speed+extra,10,600);
   return p.form.interval*speed/clamp(speed+bump,10,600);
@@ -987,6 +991,7 @@ function focus(moves,enemy,positions,waves,opts){
     hp:opts.cold?Math.min(u.start??u.v.hp,u.v.hp):u.v.hp
   }));
   const all=party.concat(support);
+  const recover=opts.recover??0;
   const angel=support.find(p=>p.speed||p.regen);
   if(opts.tactics&&opts.cold)for(const p of all)p.protectUntil=p.at/fps+.33;
   // Integrate passive regeneration only over frames the support spent on
@@ -1003,9 +1008,11 @@ function focus(moves,enemy,positions,waves,opts){
         amount+=angel.regen*(b-a-off)/fps;
       }
     }
-    p.hp=Math.min(p.u.v.hp,p.hp+amount);
+    p.hp=Math.min(p.maxLife??p.u.v.hp,p.hp+amount);
   }
   const places=new Map(all.map(p=>[p.m?.key??p.key,p]));
+  const direct=opts.rules?.create(party,all,places,h,opts);
+  if(direct)h.boost=direct.boost;
   const visit=W.transportCheck(opts.rides,places);
   function board(t){
     for(const p of all)if(!p.dead&&!p.withdrew){
@@ -1013,18 +1020,28 @@ function focus(moves,enemy,positions,waves,opts){
         p.up=false;p.withdrew=true;p.end=t/fps;
       }else p.up=t>=p.at;
     }
+    if(direct){
+      for(const p of all)if(p.up)heal(p,t,t-1);
+      direct.clock(t);
+    }
     if(visit){
       visit(t/fps);
       for(const p of all)if(p.dead)p.up=false;
+      if(direct)direct.stop(t);
     }
   }
-  if(visit)for(let t=-(opts.prelude||0);t<0;t++)board(t);
+  if(visit||direct)for(let t=-(opts.prelude||0);t<0;t++){
+    board(t);
+    if(direct&&opts.cold){
+      h.haste=angel?.up?angel.speed:0;
+      direct.act(t,null,punch);
+    }
+  }
   const f=foe({r:{enemy,eta:Infinity}},0),foes=[f];
   h.lm=party.find(p=>p.u.name==='蕾缪安');
   h.knight=party.find(p=>p.kind==='liberator');
   const life=opts.record?[]:null;
   let next=0,last=opts.tactics?-(opts.prelude||0):0,bursts=0;
-  const recover=opts.recover??0;
   for(let t=0;t<=steps;t++){
     f.pos=positions[Math.min(t,positions.length-1)];
     f.lastPos=f.pos;
@@ -1032,22 +1049,25 @@ function focus(moves,enemy,positions,waves,opts){
     while(waves[next]?.t===t){
       const pulse=waves[next++];
       for(const p of all)if(p.up){
-        heal(p,t,last);
+        if(!direct)heal(p,t,last);
         const hit=pulse.damage*Math.max(.05,1-p.u.v.res/100)*(1-(p.shield||0));
         p.hp-=hit;p.lost+=hit;
-        if(p.hp<=EPS){
+        if(p.special)direct.hitThreshold(p,t);
+        else if(p.hp<=EPS){
           p.up=false;p.dead=true;p.end=t/fps;p.fallsTo='意志震荡';
         }
       }
+      if(direct)direct.shock(t,pulse.damage);
       last=t;
     }
     h.haste=angel?.up?angel.speed:0;
-    for(const p of party)if(p.up){
+    if(direct)direct.act(t,f,punch);
+    for(const p of party)if(p.up&&!p.special){
       if(p.using&&t>=p.off)finish(p,t,h);
       if(skillReady(p,foes,t,h))activate(p,foes,t,h);
     }
     watch(party,foes,t,h);
-    for(const p of party)act(p,foes,t,h);
+    for(const p of party)if(!p.special)act(p,foes,t,h);
     land(foes,t,h);
     if(h.rain.length)rain(foes,t,h);
     if(alive(f)&&t===f.dot&&t<=f.decayEnd&&f.decaySource){
@@ -1059,7 +1079,7 @@ function focus(moves,enemy,positions,waves,opts){
       life.push({t,remaining:f.life,living:party.filter(p=>p.up).length});
     if(!alive(f))break;
   }
-  if(opts.tactics)for(const p of all)if(p.up)heal(p,f.death==null?steps:step(f.death,fps),last);
+  if(opts.tactics&&!direct)for(const p of all)if(p.up)heal(p,f.death==null?steps:step(f.death,fps),last);
   return {party,support,remaining:f.life,damage:f.initial-f.life,fall:f.death,first:f.firstHit,bursts,
     count:next,life,hits:f.hits};
 }

@@ -4,6 +4,12 @@
 
 **[打开在线作战台](https://qiqiyzhu.github.io/RogueLens/)**　·　**[下载 Windows x64 版](https://github.com/QiQiyzhu/RogueLens/releases/latest)**　·　[试比「坏邻居」和「公害」](https://qiqiyzhu.github.io/RogueLens/#stage=坏邻居&n=15&vs=公害)　·　[计算方法](DATA.md)
 
+**[试 N18 魂灵朝谒，查看真伤队的部署与开技](https://qiqiyzhu.github.io/RogueLens/#demo=truth)**　·　[复算条件与对照结果](METHODS.md#真伤队与熔毁时机)
+
+试试在「真伤」里点 Mon3tr 的 53.87、68.87、78.87 秒，地图会显示她从 G9 移到 F7、在 G8 补重构体、再回高台。时间从尊主再次可选中算起，部署表同时给出第一条血打空后的时刻。这组满练示例带阿纳萨羯磨，首钩落空且少拉 0.1 格时，160 秒还缺约 26 万伤害。实战要先对照费用、练度和已招募的干员。
+
+![N18 魂灵朝谒第二阶段，熔毁中的干员、重构体、高台和莲座时刻](media/truth.png)
+
 **[试 N18 二转四，看看撤谁](https://qiqiyzhu.github.io/RogueLens/#demo=relay)**　·　[试不带羯磨的双王转场](https://qiqiyzhu.github.io/RogueLens/#demo=crown)
 
 在「朝谒」带阿纳萨羯磨时，打空第一条血，记下当时剩余费用。在「条件」填费用与预留部署位，对比拉稳后撤一个、撤两个或都留。点黄色行可以跳到需要撤人的一刻。示例的保人预算为 6%，预期少被装载两人，代价是多剩约 3.7 万血。此时仍打不完第二条血，别把它当成必过站位。
@@ -56,7 +62,7 @@
 
 五层羯磨路线上的粉色角标表示托生莲座可能装载干员。点格子看接触时段。试排会保守扣除被带走后的输出与回费。参考时刻以未受干扰的空载移动估算。
 
-- [N18 朝谒](https://qiqiyzhu.github.io/RogueLens/#stage=朝谒&n=18) 和 [N18 魂灵朝谒](https://qiqiyzhu.github.io/RogueLens/#stage=魂灵朝谒&n=18) 会根据阿纳萨羯磨切换敌组。点「推演双王转场」，先核对目标、预留位、费用和练度。切「拉位」查各钩的力度与距离，「震荡」查增援和收尾生存。
+- [N18 朝谒](https://qiqiyzhu.github.io/RogueLens/#stage=朝谒&n=18) 和 [N18 魂灵朝谒](https://qiqiyzhu.github.io/RogueLens/#stage=魂灵朝谒&n=18) 会根据阿纳萨羯磨切换敌组。点「推演双王转场」，先核对目标、预留位、费用和练度。切「拉位」查各钩的力度与距离，「震荡」查增援和收尾生存。带维娜、Mon3tr 或阿米娅的三技能，还能在「真伤」里看技能起止和分轮输出。
 - [N18 轻舟共渡](https://qiqiyzhu.github.io/RogueLens/#stage=轻舟共渡&n=18) 先核对层数。选择最右的双莲座，至多宣告 2 人，分别看两条路的装载时刻和剩余生命。在 [N18 授法](https://qiqiyzhu.github.io/RogueLens/#stage=授法&n=18) 切换「事件」查看承三身三个血线的上车点。进入无忧觉后勾选真正到场的人，按剩余费用重排。
 
 ## 识图与本局面板

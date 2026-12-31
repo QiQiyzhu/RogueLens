@@ -49,7 +49,7 @@ function replay(ctx,policy,settings,change={},noise={}){
 }
 function check(cfg,i,count,seed){
   const ctx=context(cfg);
-  const settings={charged:false,dp:cfg.dp,until:160,clear:6,reserve:1,killed:80};
+  const settings={legacyPriority:true,charged:false,dp:cfg.dp,until:160,clear:6,reserve:1,killed:80};
   const strategies={idle:{},fixed:{tactics:true,allowExit:false},selected:{tactics:true}};
   const strategy={};
   for(const [key,more] of Object.entries(strategies)){

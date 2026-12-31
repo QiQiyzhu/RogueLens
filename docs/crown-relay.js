@@ -7,6 +7,7 @@ const node=typeof module==='object'&&module.exports;
 const Q=node?require('./crown'):root.LensCrown;
 const L=node?require('./lotus'):root.LensLotus;
 const C=node?require('./combat'):root.LensCombat;
+const V=node?require('./crown-truth'):root.LensCrownTruth;
 const {FPS,targetFrames}=Q;
 const EPS=1e-7,step=.8,offset=targetFrames/FPS;
 const tick=s=>Math.ceil(s*FPS-EPS)/FPS;
@@ -30,29 +31,40 @@ function breaks(path,opts){
 function schedule(set,picks){
   const {ctx,path,opts,changes}=set;
   const team=path.order.team;
-  if(!changes.length)return Q.spend(ctx,[...team,...picks],opts);
+  const hasCore=picks.some(V.medic);
+  if(!changes.length&&!hasCore||opts.charged!==false)
+    return Q.spend(ctx,[...team,...picks],opts);
   let wallet=C.budget(ctx.scene.view,ctx.crew,{dp:opts.dp??40,rate:opts.rate});
   wallet.credits=changes.map(r=>({name:r.name,at:r.at+offset,amount:r.refund}));
   const list=[];
   const free=ctx.scene.view.cap-set.reserve;
-  let i=0;
-  for(const u of [...team,...picks]){
-    const needed=i-free;
-    const wait=needed<0?0:(changes[needed]?.at??Infinity)+offset+step;
+  function purchase(u,wait){
     let pay=Number.isFinite(wait)?C.pay(wallet,{u},wait,step):null;
     for(const change of changes){
       if(!pay)break;
       const at=change.at+offset;
       if(Math.abs(pay.at-at)<step-EPS)pay=C.pay(wallet,{u},at+step,step);
     }
+    if(pay)wallet=pay;
+    return pay;
+  }
+  let i=0,core=null;
+  for(const u of [...team,...picks]){
+    const needed=i-free;
+    const wait=needed<0?0:(changes[needed]?.at??Infinity)+offset+step;
+    const pay=purchase(u,wait);
     if(!pay){list.push({u,at:Infinity,ready:Infinity,bank:null});continue;}
     const at=pay.at-offset;
     const ends=changes.find(r=>r.name===u.name);
     list.push({u,at,bank:pay.dp,ready:at+Math.max(u.freeze||0,u.skill?.delay??0),
       retreat:ends?.at,refund:ends?.refund});
-    wallet=pay;i++;
+    i++;
+    if(V.medic(u)){
+      const drop=purchase({v:{dp:V.cost}},at+offset+step);
+      core=drop?{at:drop.at-offset,bank:drop.dp}:{at:Infinity,bank:null};
+    }
   }
-  return {list,dp:wallet.dp,at:wallet.at,rate:wallet.rate};
+  return {list,dp:wallet.dp,at:wallet.at,rate:wallet.rate,core,wallet:hasCore?wallet:null};
 }
 
 function effects(set,support){
@@ -100,7 +112,7 @@ function diversions(set,ordered,keep){
   return keep.concat(added);
 }
 function angle(set,moves){
-  const options=set.places.filter(p=>p.type==='high'&&!moves.some(m=>m.key===p.key));
+  const options=set.places.filter(p=>p.type==='high'&&!moves.some(m=>V.conflict(m,p)));
   if(set.risk?.size)options.sort((a,b)=>
     (set.risk.get(b.key)??Infinity)-(set.risk.get(a.key)??Infinity)||a.key-b.key);
   return options[0];
@@ -109,13 +121,13 @@ function free(set,moves){
   return !set.angel||!!angle(set,moves);
 }
 const unitOf=m=>m.spec.u.name;
-const keyOf=m=>unitOf(m)+':'+m.key+'/'+m.dir+'/'+(m.hold||0);
+const keyOf=m=>unitOf(m)+':'+m.key+'/'+(m.core?.key??'-')+'/'+m.dir+'/'+(m.hold||0)+'/'+(m.gates||[]).join(',');
 const byWarm=(a,b)=>Q.priority(a.spec.u,b.spec.u);
 function lineUp(set,items){
   const moves=[];
   for(const m of items){
     if(moves.length>=set.count)break;
-    if(moves.some(o=>unitOf(o)===unitOf(m)||o.key===m.key))continue;
+    if(moves.some(o=>unitOf(o)===unitOf(m)||V.conflict(o,m)))continue;
     if(free(set,[...moves,m]))moves.push(m);
   }
   return moves;
@@ -133,6 +145,39 @@ function shorter(a,b){
 // Include the old priority order, then vary who starts charging first,
 // and which of two units gets a desirable tile. Never spend the same slot
 // twice or project a return before the operator finishes their last hook.
+// Test holds around observed high-tile crossings. If two successive
+// crossings fit inside one cast, cover both with the same ground visit.
+// The greedy schedule remains available, and every altered cast must
+// still earn SP, pay for a token and be within reach when pressed.
+function windows(set,moves,shot){
+  const p=shot.party.find(p=>p.kind==='melt');
+  if(!p||p.carrier==null||!p.casts.length||!set.rides.length)return [];
+  const m=p.m,span=p.u.skill.duration,key=m.key;
+  const windows=set.rides.flatMap(r=>r.intervals.filter(w=>!w.uncertain&&w.key===key));
+  if(!windows.length)return [];
+  const times=new Set();
+  const add=t=>{if(t>0)times.add(Math.floor(t*FPS+EPS)/FPS);};
+  add(p.touchedAt-1.5);add(p.touchedAt-span+3.1);
+  for(const w of windows){
+    if(Math.abs(w.start-p.touchedAt)>span+2)continue;
+    add(w.start-1.5);
+    add(w.end-span+1.5);
+  }
+  const last=p.casts.length-1;
+  const result=[];
+  for(const k of [last,last-1]){
+    if(k<0)continue;
+    const start=p.casts[k].at;
+    const ordered=[...times].filter(t=>t>start+.1&&t<=p.touchedAt-.5);
+    ordered.sort((a,b)=>a-b);
+    for(const t of ordered){
+      if(t-start>span*1.2)continue;
+      const gates=[...(m.gates||[])];gates[k]=t;
+      result.push(moves.map(v=>unitOf(v)===p.u.name?{...v,gates}:v));
+    }
+  }
+  return result.slice(0,8);
+}
 function improve(J,seed,pool){
   const {ctx,path,opts}=seed.set;
   const candidates=pool.map(q=>q.event),first=seed.solo.map(q=>q.event);
@@ -145,7 +190,7 @@ function improve(J,seed,pool){
       if(orders.has(key))return orders.get(key);
       const shot=J.scoreShot(set,moves);
       runs++;
-      const entry={moves,set,quality:J.merit(shot,set)};
+      const entry={moves,set,shot,quality:J.merit(shot,set)};
       orders.set(key,entry);
       return entry;
     }
@@ -172,17 +217,21 @@ function improve(J,seed,pool){
       for(const item of start.slice(0,6)){
         const current=best().moves,k=current.indexOf(item);
         if(k<0)continue;
-        const swaps=candidates.filter(m=>!current.some(p=>m.key===p.key)&&unitOf(m)===unitOf(item));
+        const swaps=candidates.filter(m=>!current.some(p=>V.conflict(m,p))&&unitOf(m)===unitOf(item));
         if(set.risk?.size){
           const safest=swaps.slice().sort((a,b)=>(set.risk.get(b.key)??Infinity)-(set.risk.get(a.key)??Infinity))[0];
           if(safest&&swaps[0]!==safest)swaps.splice(1,0,safest);
         }
-        const outsider=candidates.find(m=>!current.some(p=>m.key===p.key||unitOf(m)===unitOf(p)));
+        const outsider=candidates.find(m=>!current.some(p=>V.conflict(m,p)||unitOf(m)===unitOf(p)));
         for(const alt of [...swaps.slice(0,set.risk?.size?2:1),outsider]){
           if(!alt)continue;
           const a=current.slice();a[k]=alt;test(a);
         }
       }
+    }
+    const q=best();
+    if(q&&set.opts.evade){
+      for(const moves of windows(set,q.moves,q.shot))test(moves);
     }
     return best();
   };
@@ -213,7 +262,7 @@ function improve(J,seed,pool){
 // Reserve some reaction time before a predicted lotus contact. Never
 // budget the optional refund or recycle an evacuee's deployment slot.
 function commands(set,deploy,moves){
-  return deploy.list.map(p=>p.at).concat(set.changes.map(p=>p.at),
+  return deploy.list.map(p=>p.at).concat(deploy.core?[deploy.core.at]:[],set.changes.map(p=>p.at),
     moves.filter(m=>m.leave!=null).map(m=>m.leave));
 }
 function separated(set,deploy,moves){
