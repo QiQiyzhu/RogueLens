@@ -32,5 +32,5 @@ $compileArgs += Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | ForEac
 & "$fx\csc.exe" @compileArgs
 if($LASTEXITCODE -ne 0){throw 'Compile failed'}
 Get-ChildItem -LiteralPath "$root\docs" -File | Where-Object { $_.Extension -in '.html','.js','.css','.svg' } | Copy-Item -Destination "$Out\docs" -Force
-foreach ($name in 'README.md','DATA.md','LICENSE') {if (Test-Path "$root\$name"){Copy-Item -LiteralPath "$root\$name" -Destination $Out -Force}}
+foreach ($name in 'README.md','DATA.md','VISION.md','EVALUATION.md','LICENSE') {if (Test-Path "$root\$name"){Copy-Item -LiteralPath "$root\$name" -Destination $Out -Force}}
 Write-Host "Built $Out\RogueLens.exe"

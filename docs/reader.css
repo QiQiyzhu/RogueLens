@@ -1,0 +1,60 @@
+#reader{width:min(1000px,96vw);max-height:94vh;overflow:auto}
+#reader .dialogTop{padding:14px 18px}
+.readerShell{display:grid;grid-template-columns:minmax(0,1fr) minmax(285px,32%);min-height:415px}
+.readerControl,.readerAside{min-width:0;padding:16px 18px}
+.readerAside{display:flex;flex-direction:column;gap:10px;border-left:1px solid var(--line);background:#181d22}
+.readerControl .tools button,.readerControl .tools select,#filterChosen{font-size:13px;padding:7px 10px;max-width:100%}
+#readLayout,#runModel{margin-left:auto}
+#runModel:not(:disabled){color:var(--accent);border-color:#865a41}
+#areaHint,#readerMessage{min-height:1.5em;line-height:1.5;margin:10px 0;color:#b6c0c8}
+#readerMessage[data-state=ok]{color:var(--mint)}
+#readerMessage[data-state=error]{color:var(--red)}
+#dropField{min-height:260px;display:grid;place-items:center;background:radial-gradient(ellipse at center,#252a30,#181c20);border:1px dashed #4e5860;border-radius:10px;margin-bottom:10px;overflow:hidden}
+#dropField.loaded{background:#0c0f12;border:1px solid var(--line);min-height:130px}
+#dropField.dragging{border-color:var(--accent);background:#3e2f27}
+#noFrame{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:12px}
+#noFrame svg{color:#df966a}
+#noFrame small{font:12px var(--mono);color:#95a3ad}
+#openFirst{font-size:15px;color:#e5e8e6}
+#frameView{max-height:48vh;max-width:100%;width:auto;height:auto;cursor:crosshair;touch-action:none;display:block}
+#gridInputs{margin:8px 0}
+#gridInputs label{font-size:12px;display:flex;align-items:center;gap:5px;color:var(--muted)}
+#gridInputs input{width:61px;padding:6px 7px}
+#emptyResults{line-height:1.7;border-top:1px solid var(--line);padding-top:15px}
+#candidates{max-height:56vh;overflow:auto;overscroll-behavior:contain;padding-right:3px}
+#applyImage{margin-top:auto}
+.recognitionRow{display:grid;grid-template-columns:41px 42px minmax(0,1fr);gap:7px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.recognitionRow:hover{background:#232b30}
+.recognitionRow canvas{width:42px;height:42px;object-fit:contain;border-radius:5px}
+.recognitionRow label{font:12px var(--mono);display:flex;align-items:center;gap:4px;color:#b6bdc3;cursor:pointer}
+.recognitionRow input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.recognitionRow select{padding:5px 3px;width:100%;max-width:100%;font-size:12px}
+.recognitionRow small{display:block;font-size:11.5px;line-height:1.4;color:#aebac1;margin-top:4px}
+.recognitionRow input[type=text]{width:100%;font-size:12.5px;padding:6px}
+.recognitionRow input[aria-invalid=true]{border-color:var(--red)}
+.recognitionRow .correctMatch{font-size:11.5px;padding:4px 0 0;color:var(--mint)}
+.recognitionRow .review{color:var(--gold)}
+#reader [hidden]{display:none!important}
+#reader .tiny{font-size:12px}
+#reader .primary{min-height:39px}
+@media(max-width:770px){
+ .readerShell{grid-template-columns:minmax(0,1fr)}
+ .readerControl,.readerAside{padding:12px}
+ .readerAside{border:none;border-top:1px solid var(--line)}
+ #dropField{min-height:160px}
+ #candidates{max-height:33vh}
+ #frameView{max-height:35vh}
+ .readerControl .tools{gap:6px}
+}
+@media(max-width:510px){
+ #platform a.repo{display:none}
+ #platform .hideSmall{display:none}
+ #platform a{font-size:12px}
+ #reader #readLayout{margin-left:0;max-width:100%}
+}
+@media(max-width:385px){
+ #platform a{display:none}
+ header{gap:7px;padding:0 8px}
+ .brand img{width:22px;height:22px}
+ .readerControl .tools button{padding:6px}
+}

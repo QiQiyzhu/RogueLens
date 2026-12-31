@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
 using System.Linq;
@@ -35,8 +36,37 @@ internal static class Reader {
                 try{if(!PrintWindow(hwnd,dc,2))throw new InvalidOperationException("窗口未返回画面，请改用粘贴截图。");}
                 finally{g.ReleaseHdc(dc);}
             }
+            if(Owner(hwnd)!=pid || !IsWindowVisible(hwnd))throw new InvalidOperationException("窗口已经改变，请重新选择。");
             return b;
         } catch {b.Dispose();throw;}
+    }
+    internal static string EncodePreview(Bitmap image){
+        int lo=255,hi=0;
+        for(int y=0;y<image.Height;y+=Math.Max(1,image.Height/60))
+            for(int x=0;x<image.Width;x+=Math.Max(1,image.Width/90)){
+                var p=image.GetPixel(x,y);
+                int value=(p.R+2*p.G+p.B)/4;
+                lo=Math.Min(lo,value);hi=Math.Max(hi,value);
+            }
+        if(hi-lo<10)throw new InvalidOperationException("画面空白或过暗，请检查游戏窗口或粘贴截图。");
+        double scale=Math.Min(1,Math.Min(2560.0/image.Width,1600.0/image.Height));
+        int w=Math.Max(1,(int)Math.Round(image.Width*scale)),h=Math.Max(1,(int)Math.Round(image.Height*scale));
+        using(var output=new Bitmap(w,h,Pixel.Format24bppRgb))
+        using(var stream=new MemoryStream())
+        using(var options=new EncoderParameters(1)){
+            using(Graphics g=Graphics.FromImage(output)){
+                if(scale==1)g.DrawImageUnscaled(image,0,0);
+                else{
+                    g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(image,new Rectangle(0,0,w,h));
+                }
+            }
+            options.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,94L);
+            var encoder=ImageCodecInfo.GetImageEncoders().First(c=>c.MimeType=="image/jpeg");
+            output.Save(stream,encoder,options);
+            if(stream.Length>5800000)throw new InvalidOperationException("画面过大，请裁剪或导入图片。");
+            return Convert.ToBase64String(stream.GetBuffer(),0,(int)stream.Length);
+        }
     }
     // Look for isolated short text on flat panels. A single bounded pass over
     // the existing pixels produces at most eight strips, never another capture.

@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>岔路 RogueLens · 萨卡兹的无终奇语 关前决策助手</title>
 <meta name="description" content="按你的难度、队伍和藏品比较关卡，查看紧急变化、开局出怪与过往战绩。无需登录，数据留在本机。">
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="reader.css">
 </head><body>
 <header>
 <div class="brand"><img src="mark.svg" alt="" width="33" height="33"><strong>岔路</strong><b>RogueLens</b></div>
@@ -39,7 +39,50 @@
 </main>
 <main id="log" hidden></main><main id="about" hidden></main>
 <dialog id="modal"><div class="dialogTop"><h2 id="modalTitle"></h2><button data-action="close" aria-label="关闭">×</button></div><div id="modalBody"></div></dialog>
+<dialog id="reader" aria-labelledby="readerTitle">
+  <div class="dialogTop"><h2 id="readerTitle">截图识别 <span class="tiny">　仅本机</span></h2><button id="escapeImage" aria-label="关闭并释放截图">×</button></div>
+  <div class="readerShell">
+    <div class="readerControl">
+      <div class="row tools">
+        <button class="selected" id="grabFile">选择截图</button>
+        <button id="grabWindow" hidden>读取所选窗口</button>
+        <select id="readLayout" aria-label="识别模式">
+          <option value="cards">编队 / 招募横卡</option><option value="grid">头像网格</option>
+          <option value="belt">底栏藏品</option><option value="loot">中央奖励</option><option value="items">藏品网格</option>
+        </select>
+      </div>
+      <p class="tiny" id="areaHint"></p>
+      <div id="dropField">
+        <div id="noFrame">
+          <svg width="55" height="49" viewBox="0 0 55 49" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 15V4h12m23 0h12v11m0 19v11H39M16 45H4V34M2 24h51"/><circle cx="27.5" cy="24.5" r="14" stroke-opacity=".45"/><circle cx="27.5" cy="24.5" r="6"/></svg>
+          <button class="bare" id="openFirst">点选、拖入或粘贴游戏截图</button>
+          <small>PNG / JPEG / WebP / BMP　≤ 32 MB</small>
+        </div>
+        <canvas id="frameView" hidden aria-label="拖动画面以更改识别区域"></canvas>
+      </div>
+      <div id="gridInputs" class="row" hidden>
+        <label>行<input type="number" id="readRows" min="1" max="96" value="1"></label>
+        <label>列<input type="number" id="readCols" min="1" max="96" value="4"></label>
+        <label>留白 %<input type="number" id="readGap" min="0" max="35" value="0"></label>
+      </div>
+      <div class="row tools"><button id="fullFrame" class="bare">重置选框</button><button id="keepFrame" class="bare" hidden>记住选框</button><button id="runModel" disabled>重新识别</button></div>
+      <p class="tiny" id="readerMessage" role="status"></p>
+    </div>
+    <div class="readerAside">
+      <div class="between"><strong>核对结果</strong><span class="tiny" id="candidateCount"></span></div>
+      <p id="emptyResults" class="tiny">高分结果会预选，确认后才写入本局。模糊图标可改选候选项。</p>
+      <div id="candidates"></div>
+      <button id="filterChosen" class="bare" hidden>仅保留画面中已选的高分项</button>
+      <button class="primary wide" id="applyImage" disabled>确认选择</button>
+    </div>
+  </div>
+  <input id="pictureFile" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
+</dialog>
 <input id="importer" type="file" accept="application/json,.json" hidden>
 <div id="toast" role="status" hidden></div>
-<script src="facts.js"></script><script src="engine.js"></script><script src="app.js"></script>
+<script src="facts.js"></script><script src="engine.js"></script><script src="profiles.js"></script><script src="operators.js"></script><script src="crew.js"></script>
+<script src="models.js"></script><script src="vision.js"></script><script src="digits.js"></script>
+<script src="digit-reader.js"></script><script src="cards.js"></script><script src="recognize.js"></script>
+<script src="unit-effects.js"></script><script src="field.js"></script><script src="lineup.js"></script>
+<script src="app.js"></script>
 </body></html>

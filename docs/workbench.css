@@ -1,0 +1,44 @@
+/* Local recognition and unit editor */
+#modal:has(#fieldBox){width:min(680px,95vw)}
+.lineupCard{padding:14px 0}
+.lineupCard .profileStats{margin:10px 0;padding:12px;border-radius:9px;background:#14191e;grid-template-columns:repeat(auto-fit,minmax(63px,1fr))}
+.lineupCard .profileStats small{font-size:11px}
+.deploymentSummary{margin:12px 0;padding:12px;border-radius:10px;background:#15191e}
+.deploymentSummary h3{font-size:14px}
+.deploymentSummary .deployLine{font-size:12px;padding:5px 0}
+.deployLine span{color:var(--mint);white-space:nowrap}
+.deploymentSummary .tiny{margin:6px 0}
+#fieldBox .lineupCard p.tone0{color:var(--mint)}
+#fieldBox .lineupCard p.danger{color:var(--red)}
+#modal:has(#crewBox),#modal:has(#crewEdit){width:min(590px,95vw)}
+#modalBody #crewBox .scrollList{max-height:40vh;overflow:auto;margin-bottom:12px;padding-right:8px}
+#crewBox .item{padding-block:10px}
+.crewMeta{color:#adb7bf;font-size:12px;margin-top:7px}
+.crewChips{margin:9px 0;gap:5px;max-height:94px;overflow:auto}
+.crewChips button{padding:4px 7px;font-size:12px}
+.profileFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+#modalBody .profileFields label{display:grid;grid-template-columns:minmax(66px,auto) 1fr;align-items:center;gap:6px;font-size:12px;margin:7px 0 0;min-width:0;color:#c3cbd1}
+.profileFields input,.profileFields select{min-width:0;width:100%;font-size:13px}
+#crewEdit details{padding:12px 0;border-top:1px solid var(--line);margin:12px 0;color:#ccd5da}
+#crewEdit summary{cursor:pointer}
+#unitStats{background:#15191d;border:1px solid var(--line);margin:14px 0;padding:14px;border-radius:12px}
+.profileStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:8px}
+.profileStats>*{display:grid;gap:3px}
+.profileStats strong{font:600 16px var(--mono)}
+.profileStats small,.reach small{color:var(--muted)}
+.reach{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.reach b{font-size:13px}
+.attackRange{display:grid;gap:2px;margin-top:5px}
+.attackRange i{height:14px;background:#252b30;border:1px solid #3e494f;border-radius:2px}
+.attackRange i.home{background:#a0dfcb;text-align:center;font:bold 14px/.82 var(--mono);color:#182226;border-color:#94c2b2}
+.attackRange i.lit{background:#864c36;border-color:var(--accent)}
+.skillLine{border-top:1px solid var(--line);padding-top:11px;font-size:13px;line-height:1.8;color:#bdc8d0}
+.skillLine b{color:var(--accent)}
+#crewEdit .row button{flex:1;margin-top:10px}
+@media(max-width:500px){
+ .profileFields{grid-template-columns:1fr;gap:1px}
+ #modalBody .profileFields label{grid-template-columns:105px minmax(0,1fr)}
+ #modalBody #crewBox .scrollList{max-height:33vh}
+ .crewChips{max-height:68px}
+ .profileStats{grid-template-columns:repeat(4,1fr)}
+}

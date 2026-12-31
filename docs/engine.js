@@ -100,6 +100,11 @@ function advise(s,card,state,db,log){
   const g=Math.pow(1+GROWTH[d]/100,depth);
   const relics=db.relics.filter(x=>state.relics.includes(x.name));
   const m=mods(relics,clamp(state.ore,0,999));
+  if(state.field?.episode){
+    if(state.relics.includes('血税之谜'))m.hp*=.65;
+    if(state.relics.includes('宁静之谜'))m.atk*=.75;
+    if(state.relics.includes('惧傲之谜'))m.dp+=50;
+  }
   const mult=key=>hard?(mode[key+'Pct']??100)/100:1;
   const units=s.enemies.slice();
   if(['思维矫正','紧急授课'].includes(s.name)&&!units.some(e=>e.name.includes('放逐的黑棺')))
@@ -143,7 +148,7 @@ function advise(s,card,state,db,log){
     if(!tags.length)need('清杂');
   }
   const cap=mode.deployLimit==null?null:Math.max(0,mode.deployLimit+m.cap+fx.cap-(d>=10?1:0));
-  const dp=mode.initialDP==null?null:Math.min(s.name==='年代断层'?30:Infinity,mode.initialDP+m.dp);
+  const dp=mode.initialDP==null?null:Math.min(s.name==='年代断层'?30:99,mode.initialDP+m.dp);
   const cost=state.cost>0?+state.cost+m.cost+fx.cost:0;
   const gap=dp==null||!cost?null:Math.max(0,cost-dp);
   if(gap>0)need('回费');

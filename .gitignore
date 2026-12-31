@@ -11,3 +11,8 @@ captures/
 data/sarkaz_stages.json
 *.zip
 *.profile/
+*.pt
+*.rlv
+*.ndjson
+tools/vision/cache/
+.cache/

@@ -14,12 +14,12 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
     readonly WebView2 view=new WebView2();
-    readonly JavaScriptSerializer js=new JavaScriptSerializer();
+    readonly JavaScriptSerializer js=new JavaScriptSerializer{MaxJsonLength=8400000};
     readonly Timer ticker=new Timer{Interval=3400};
     readonly string test;
     IntPtr target=IntPtr.Zero;
@@ -48,6 +48,14 @@ sealed class Lens : Form {
                 g.Clear(Color.FromArgb(24,29,42));
                 g.DrawString("紧急作战   坏邻居",f,Brushes.White,660,188);
                 g.DrawString("人偶之家",f,Brushes.White,704,348);
+            }
+            byte[] pixels=Convert.FromBase64String(Reader.EncodePreview(b));
+            using(var bytes=new MemoryStream(pixels))
+            using(var shot=Image.FromStream(bytes)){
+                if(shot.Width!=b.Width||shot.Height!=b.Height||pixels[0]!=0xff||pixels[1]!=0xd8)return false;
+            }
+            using(var blank=new Bitmap(600,300)){
+                try{Reader.EncodePreview(blank);return false;}catch(InvalidOperationException){}
             }
             var result=(await Reader.Read(b)).Replace(" ","");
             return result.Contains("坏邻居") && result.Contains("紧急作战") && result.Contains("人偶之家");
@@ -110,9 +118,16 @@ sealed class Lens : Form {
     }
     void Stop(){++generation;ticker.Stop();live=false;}
     async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs args){
-        if(args.Source!=Origin+"/index.html")return;
+        if(args.Source.Split('#')[0]!=Origin+"/index.html")return;
         try{
             string m=args.TryGetWebMessageAsString();
+            if(m!=null && m.StartsWith("preview:",StringComparison.Ordinal)){
+                int id;
+                if(m.Length<21 && int.TryParse(m.Substring(8),out id) && id>0){
+                    await Preview(id);
+                }
+                return;
+            }
             switch(m){
                 case "hello":State(Reader.HasChinese()?"选择游戏窗口，或粘贴截图":"未检测到简体中文 OCR，请手动选关");break;
                 case "choose":
@@ -162,6 +177,37 @@ sealed class Lens : Form {
     }
     static async void ObserveTimeout(Task task){
         try{await task.ConfigureAwait(false);}catch(Exception){ /* Already timed out. */ }
+    }
+    async Task Preview(int id){
+        // This one-shot action is distinct from continuous text OCR. Never let
+        // a later window selection receive a frame from an earlier request.
+        if(target==IntPtr.Zero){Post(new {type="preview",id=id,error="请先选择游戏窗口。"});return;}
+        if(busy || (timedOutCapture!=null&&!timedOutCapture.IsCompleted)){
+            Post(new {type="preview",id=id,error="前一次读取尚未结束。请稍候或改用截图。"});return;
+        }
+        Stop();busy=true;
+        int token=generation;
+        var handle=target;
+        uint pid=targetPid;
+        try{
+            State("连续识别已暂停，仅读取一帧。");
+            var task=Task.Run(delegate {
+                using(var frame=Reader.Capture(handle,pid))return Reader.EncodePreview(frame);
+            });
+            if(await Task.WhenAny(task,Task.Delay(9000))!=task){
+                timedOutCapture=task;ObserveTimeout(task);
+                if(token==generation)Post(new {type="preview",id=id,error="窗口没有及时响应。请粘贴游戏截图。"});
+                return;
+            }
+            var jpg=await task;
+            if(token!=generation||handle!=target||pid!=targetPid)return;
+            if(Reader.Owner(handle)!=pid||!Reader.IsWindowVisible(handle))
+                throw new InvalidOperationException("窗口已关闭，请重新选择。");
+            Post(new {type="preview",id=id,jpg=jpg});
+            State("截图仅用于本机核对。连续识别保持暂停。");
+        }catch(Exception ex){
+            if(token==generation)Post(new {type="preview",id=id,error=ex is InvalidOperationException?ex.Message:"窗口截图不可用。请改用图片文件。"});
+        }finally{busy=false;}
     }
     async Task Scan(bool fromClip,string path=null){
         if(busy){if(!live)State("前一次识别仍在处理，请稍候");return;}

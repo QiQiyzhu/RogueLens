@@ -1,5 +1,6 @@
 'use strict';
 const D=window.FACTS, E=window.Engine, $=id=>document.getElementById(id);
+const Book=window.RLProfiles,Ops=window.LensOps,FX=window.LensField,EffectData=window.RLEffects;
 const repo='https://github.com/QiQiyzhu/RogueLens';
 const bridge=location.hostname==='roguelens.local'&&window.chrome?.webview;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,9 +14,10 @@ const STAGE=new Map(D.stages.map(x=>[x.name,x])), CARD=new Map(D.cards.map(x=>[x
 const REASONS=['费用不够','早期漏怪','漏飞行单位','主力倒下','输出不足','技能时机','部署顺序','机制没处理','其他'];
 const load=(k,f)=>{try{return JSON.parse(localStorage.getItem('rl2:'+k))??f;}catch{return f;}};
 function save(k,v){try{localStorage.setItem('rl2:'+k,JSON.stringify(v));return true;}catch{toast('本机存储不可用，请在关闭前导出备份');return false;}}
-const baseState=()=>({name:'坏邻居',d:15,depth:0,hard:false,roles:{},block:0,cost:0,age:'',tech:false,cluster:false,confusion:false,relics:[],ore:0,other:'',otherHard:false,otherDepth:0,squad:[],inferred:[]});
+const baseState=()=>({name:'坏邻居',d:15,depth:0,hard:false,roles:{},block:0,cost:0,age:'',tech:false,cluster:false,confusion:false,relics:[],ore:0,other:'',otherHard:false,otherDepth:0,squad:[],field:FX.config(null,EffectData),details:{},inferred:[]});
 let state=Object.assign(baseState(),load('state',{})),records=load('log',[]);
 if(!STAGE.has(state.name)) state=baseState();
+Object.assign(state,Ops.clean(Book,state.squad,state.details));
 let floor='全', screen='play', view, savedNotice='',timer, currentScan=[], otherPicker=false, noteKey='';
 const art=()=>{
   let paths='';
@@ -71,9 +73,13 @@ function list(){
   $('floors').innerHTML=['全','1','2','3','4','5','6','首领','特'].map(i=>b('floor',i,i===floor?'selected':'',i)).join('');
   $('list').innerHTML=stageList($('query').value,floor);
 }
+function changeBattle(name){
+  if(name!==state.name)state.field=FX.battle(state.field,EffectData,state.relics,true);
+  state.name=name;
+}
 function setStage(name,urgent=false){
   const s=STAGE.get(name);if(!s)return;
-  state.name=name;state.hard=!!urgent&&s.hasEmergency;state.depth=0;
+  changeBattle(name);state.hard=!!urgent&&s.hasEmergency;state.depth=0;
   if(state.other===name)state.other='';
   closeModal();if(screen!=='play')changeScreen('play');else main();
   if(!$('list').querySelector('.on')){floor='全';$('query').value='';list();}
@@ -97,7 +103,7 @@ function readRoute(){
   if(!s)return;
   const other=STAGE.get(p.get('vs'));
   const depth=(s,k)=>s&&(s.floor==='?'||s.floor.includes('/'))&&/^[1-7]$/.test(p.get(k))?Number(p.get(k)):0;
-  state.name=s.name;state.hard=!!s.hasEmergency&&p.get('hard')==='1';state.depth=depth(s,'floor');
+  changeBattle(s.name);state.hard=!!s.hasEmergency&&p.get('hard')==='1';state.depth=depth(s,'floor');
   if(/^(?:[0-9]|1[0-8])$/.test(p.get('n')))state.d=+p.get('n');
   state.other=other&&other!==s?other.name:'';
   state.otherHard=!!state.other&&!!other.hasEmergency&&p.get('urgent')==='1';
@@ -295,45 +301,26 @@ function simulate(i){
   $('modalBody').oninput=ev=>{if(ev.target.id!=='unit')calc();};calc();
 }
 $('modal').addEventListener('close',()=>{if(!$('modal').open){$('modalBody').oninput=null;stopClock();}});
-let picked=new Set(),seenRoster=[];
-function roster(openFromScan=false){
-  picked=new Set(openFromScan?[...state.squad,...seenRoster]:state.squad);
-  dialog('按干员核对队伍能力',`<p class="tiny">仅收录 ${D.roster.length} 位。选中后逐项核对精英化、技能和条件。应用时只填「未确认」项，已标明的短板保留；撤下干员会清除对应自动标记，手动修改不受影响。此处不计算个人练度。</p>
-    <input id="qop" class="wide" type="search" placeholder="搜索干员或能力，如 对空" aria-label="搜索干员">
-    <div class="scrollList" id="opList" style="max-height:38vh"></div>
-    <div id="opSummary"></div>${b('applyRoster','确认并补齐未知能力','primary wide')}`,'qop');
-  rosterList();
-}
-function rosterList(){
-  const q=E.normalize($('qop').value);
-  const arr=D.roster.filter(x=>!q||E.normalize(x.name+' '+x.tags.join('')).includes(q));
-  arr.sort((a,b)=>Number(picked.has(b.name))-Number(picked.has(a.name)));
-  $('opList').innerHTML=arr.map(x=>`<div class="item"><div class="between">${b('operator',(picked.has(x.name)?'✓ ':'＋ ')+esc(x.name),picked.has(x.name)?'yes':'',x.name)}<span class="tiny">${esc(x.tags.join(' / '))}　${link(x.url,'技能')}</span></div><p>${esc(x.when)}</p></div>`).join('')||'<p>未收录。可在队伍能力中手动填写。</p>';
-  const tags=rosterTags();
-  $('opSummary').innerHTML=`<div class="tiny">选中 ${picked.size} 人　·　${esc(Array.from(picked).join('、'))}</div><div class="tags">${tags.map(t=>`<span class="tag ${state.roles[t]===-1?'no':'yes'}">${t}${state.roles[t]===-1?' · 保留缺项':''}</span>`).join('')}</div>`;
-}
-const rosterTags=()=>[...new Set(D.roster.filter(x=>picked.has(x.name)).flatMap(x=>x.tags))];
-function applyRoster(){
-  for(const t of (state.inferred||[]))if(state.roles[t]===1)delete state.roles[t];
-  state.inferred=rosterTags().filter(t=>!state.roles[t]);
-  for(const t of state.inferred)state.roles[t]=1;
-  if(state.squad.some(x=>!picked.has(x)))state.block=0;
-  state.squad=[...picked];closeModal();main();$('notice').hidden=true;
-}
+let seenRoster=[];
+const crew=window.LensCrew({book:Book,M:Ops,presets:D.roster,E,$,dialog,b,esc,opts,range,link,stateOf:()=>state,
+  onCommit(result){Object.assign(state,result);closeModal();main();$('notice').hidden=true;}
+});
+function roster(openFromScan=false){crew.open(state,openFromScan?seenRoster:[]);}
 
+const lineup=window.LensLineup({stateOf:()=>state,viewOf:()=>view,book:Book,Ops,FX,db:EffectData,dialog,$,opts,esc,b});
 function fxLoad(x){
-  return {age:E.ERAS.includes(x.age)?x.age:'',confusion:x.confusion===true,cluster:x.cluster===true,tech:x.tech===true};
+  return {field:FX.config(x.field,EffectData),age:E.ERAS.includes(x.age)?x.age:'',confusion:x.confusion===true,cluster:x.cluster===true,tech:x.tech===true};
 }
 function readSettings(){
-  return {age:$('run_age').value,confusion:$('run_confusion').checked,cluster:$('run_cluster').checked,tech:$('run_tech').checked};
+  return {field:lineup.read(),age:$('run_age').value,confusion:$('run_confusion').checked,cluster:$('run_cluster').checked,tech:$('run_tech').checked};
 }
 function runSettings(){
   const checkbox=(k,t)=>`<label class="pair">${t}<input type="checkbox" id="run_${k}" ${state[k]?'checked':''}></label>`;
   dialog('年代、思维与部署修正',`<p>按本局地图显示选择。N${state.d} 默认使用${view.fx.phase}规则。</p>
     <label class="pair">当前年代<select id="run_age">${opts(E.ERAS,state.age,n=>!n?'无':n==='悖论'?n:n+'年代')}</select></label>
     ${checkbox('confusion','思维混乱')}${checkbox('tech','已解锁历史重构部署位 +1')}${checkbox('cluster','有集群分队的部署位 +2')}
-    <div id="runPreview" class="note"></div>
-    <p class="tiny">思维阻滞时先整理思绪，无法直接进入下一节点。此处仅切换混乱的战斗负担。攻速、自然回技、生命流失和首领机制只作文字提示。</p>
+    ${lineup.inputs()}<div id="runPreview" class="note"></div>
+    <p class="tiny">思维阻滞时先整理思绪，无法直接进入下一节点。N18 混乱会影响干员攻击与回技。请在本局面板核对。</p>
     ${b('applyRun','应用到本局','wide primary')}`);
   $('modalBody').oninput=()=>{
     const fx=E.modifiers(state.d,readSettings(),view.mode);
@@ -353,26 +340,37 @@ function team(a){
     <div class="between" style="margin-top:10px">${b('environment','年代与部署修正',a.fx.details.length?'selected':'')}<span class="tiny">${a.fx.age||'无年代'}${state.confusion?' · 混乱':''}</span></div>
     ${a.fx.details.length?`<div class="tiny" style="margin-top:7px">${a.fx.details.map(esc).join('<br>')}</div>`:''}
     <div class="line"></div><div class="between"><h3>队伍能力</h3>${b('clearRoles','清空','bare')}</div>
-    <div class="row" style="margin-top:9px">${b('roster',state.squad.length?'已选 '+state.squad.length+' 人 · 修改':'按干员选择 →','selected')}<span class="tiny">${esc(state.squad.slice(0,4).join('、'))}</span></div>
+    <div class="row" style="margin-top:9px">${b('picture','识图','','cards')}${b('roster',state.squad.length?'已选 '+state.squad.length+' 人 · 修改':'按干员选择 →','selected')}</div>
+    ${state.squad.length?`<div class="row crewChips">${state.squad.map(n=>b('quickOperator',esc(n)+(state.details[n]?.known?' · 精'+state.details[n].phase+' '+state.details[n].level:' · 核对'),state.details[n]?.known?'yes':'',n)).join('')}</div><p class="tiny">点名字改练度。待核对的干员按预设推断能力。</p>`:''}
+    <div id="deploymentReady">${lineup.hint()}</div>
     <div class="roles">${E.ROLES.map(t=>b('cycle','<span>'+(state.roles[t]===1?'✓':state.roles[t]===-1?'−':'?')+'</span>'+t,state.roles[t]===1?'yes':state.roles[t]===-1?'no':'',t)).join('')}</div>
     <p class="tiny">点一下 <span class="tone0">✓ 有</span>，再点 <span class="danger">− 缺</span>，第三次还原。</p>`;
 }
 const relicNotes={
+  '惧傲之谜':'仅诡谲断章 · 初始费用 +50，自然回费减半，已纳入开局面板。',
+  '血税之谜':'仅诡谲断章 · 敌方生命 −35%。',
+  '宁静之谜':'仅诡谲断章 · 敌方攻击 −25%。',
+  '结晶之谜':'仅诡谲断章 · 地面干员落地冻结 15 秒。',
+  '丝契之谜':'仅诡谲断章 · 须检查相邻八格。有友方时每秒受 150 点非致命真伤，否则攻速 +50。队伍面板未计入。',
+  '猜疑之谜':'仅诡谲断章 · 战斗源石锭收益、目标生命损失翻倍。',
+  '预示之谜':'仅诡谲断章 · 经验 +20%，部分地面敌人可能获得恐卡兹标记。',
   '戈渎不语':'敌人初始防御 +3000，受伤后每次降 100，最多 30 次。已计入试算。',
-  '死仇时代的恨意':'敌我攻击 +20%。已计入敌方攻击，己方请填实战面板。',
-  '原始痕迹':'仅提醒 · 未使用灵感时费用 −6。请按实际情况调整输入。',
   '未叙魔王残片':'仅提醒 · 负荷干员攻击 −30%。请填实战攻击。',
-  '以勒什呓语':'仅提醒 · 初始技力 −20，预留暖机时间。',
   '奎萨图什塔允诺':'仅提醒 · 招募或进阶五星及以上干员多用 1 希望。'
 };
-const relicInfo=x=>relicNotes[x.name]||E.modLabel(x.m)||('仅记录 · '+(x.t.join(' / ')||'特殊效果'));
+const relicInfo=x=>{
+  const note=relicNotes[x.name]||E.modLabel(x.m);
+  const fx=(EffectData[x.name]||[]).filter(rule=>!(x.m.cost&&rule.dp)&&!(x.m.speed&&rule.stack==='gold')).map(r=>'我方 '+FX.label(r));
+  return [note,...fx].filter(Boolean).join(' · ')||('仅记录 · '+(x.t.join(' / ')||'特殊效果'));
+};
 const wikiRelic=x=>link('https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴#'+encodeURIComponent(x.name.replace(/-[αβγ]$/,'')),'图鉴');
 function relicView(a){
-  $('relics').innerHTML=`<div class="between"><h2>收藏品 <span class="tiny">${a.relics.length}</span></h2>${b('relics','＋ 添加','selected')}</div>
+  $('relics').innerHTML=`<div class="between"><h2>收藏品 <span class="tiny">${a.relics.length}</span></h2><div class="row">${b('picture','识图','','belt')}${b('relics','＋ 添加','selected')}</div></div>
+    ${lineup.inputs()?b('relicCondition','确认藏品触发条件 ›','bare'):''}
     ${!a.relics.length?'<p class="tiny hint">试试「人偶之家」，查看起手费用变化。</p>':''}
     ${a.relics.map(x=>`<div class="item"><div class="between"><b>${esc(x.name)}</b>${b('removeRelic','移除','bare',x.name)}</div><small>${esc(relicInfo(x))}　${wikiRelic(x)}</small></div>`).join('')}
     ${a.relics.some(x=>x.m.speed)?`<label class="pair">源石锭<input type="number" id="ore" min="0" max="999" value="${state.ore}"></label>`:''}
-    <p class="tiny">${D.relics.length} 件可搜 · ${D.relics.filter(x=>Object.keys(x.m).length).length} 件含计算项</p>`;
+    <p class="tiny">${D.relics.length} 件可搜 · ${D.relics.filter(x=>Object.keys(x.m).length||EffectData[x.name]||x.name==='惧傲之谜').length} 件含计算项</p>`;
 }
 function relicOptions(){
   const q=E.normalize($('qrel').value);
@@ -411,12 +409,14 @@ function outcome(win){
 }
 function saveRun(win){
   if(noteKey!==JSON.stringify(state)||!$('note'))return;
-  const rec={...state,roles:{...state.roles},relics:[...state.relics],depth:view.depth,when:Date.now(),win,note:$('note').value.trim(),reason:win?'':$('reason').value};
+  const rec={...state,...Ops.clean(Book,state.squad,state.details),roles:{...state.roles},relics:[...state.relics],depth:view.depth,when:Date.now(),win,note:$('note').value.trim(),reason:win?'':$('reason').value};
   delete rec.other;delete rec.otherHard;delete rec.otherDepth;
   records.unshift(rec);save('log',records);closeModal();main();toast('已保存 · 可在复盘页删除或重看');
 }
 function main(){
   const s=STAGE.get(state.name);
+  state.relics=Array.isArray(state.relics)?[...new Set(state.relics.filter(n=>RELIC.has(n)))]:[];
+  state.field=FX.battle(state.field,EffectData,state.relics);
   view=E.advise(s,CARD.get(s.name),state,D,records);
   list();hero(view);compare(view);tactics(view);wave(view);intel(view);team(view);relicView(view);recordPanel(view);
   $('nlog').textContent=records.length||'';save('state',state);
@@ -442,7 +442,7 @@ function logView(){
 function entries(){const f=$('historyFilter').value;$('entries').innerHTML=records.map((x,i)=>f==='全部'||x.name===f?historyRow(x,i):'').join('');}
 function fileSave(csv){
   const cell=x=>{let v=String(x);if(/^[\s]*[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-  const lines=[['时间','关卡','难度','层数','紧急','结果','原因','笔记','起手费用','能力状态','藏品','锭数','干员','单人空余阻挡','年代','思维混乱','重构部署位','集群部署位'],...records.map(x=>[new Date(x.when).toISOString(),x.name,x.d,x.depth,x.hard,x.win?'通过':'失利',x.reason,x.note,x.cost,JSON.stringify(x.roles),x.relics.join(' / '),x.ore,(x.squad||[]).join(' / '),x.block||0,x.age||'',x.confusion?1:0,x.tech?1:0,x.cluster?2:0])];
+  const lines=[['时间','关卡','难度','层数','紧急','结果','原因','笔记','起手费用','能力状态','藏品','锭数','干员','单人空余阻挡','年代','思维混乱','重构部署位','集群部署位','干员练度','本局条件'],...records.map(x=>[new Date(x.when).toISOString(),x.name,x.d,x.depth,x.hard,x.win?'通过':'失利',x.reason,x.note,x.cost,JSON.stringify(x.roles),x.relics.join(' / '),x.ore,(x.squad||[]).join(' / '),x.block||0,x.age||'',x.confusion?1:0,x.tech?1:0,x.cluster?2:0,JSON.stringify(x.details||{}),JSON.stringify(x.field||{})])];
   const body=csv?'\uFEFF'+lines.map(r=>r.map(cell).join(',')).join('\r\n'):JSON.stringify({rogueLens:1,records},null,2);
   const url=URL.createObjectURL(new Blob([body],{type:csv?'text/csv;charset=utf-8':'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='RogueLens-'+new Date().toISOString().slice(0,10)+(csv?'.csv':'.json');a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -450,7 +450,7 @@ function fileSave(csv){
 function sanitize(x){
   if(!x||!STAGE.has(x.name)||typeof x.win!=='boolean'||typeof x.hard!=='boolean'||!Number.isSafeInteger(x.when)||x.when<0||x.when>8640000000000000||!Number.isInteger(x.d)||x.d<0||x.d>18||!Array.isArray(x.relics)||!x.relics.every(n=>RELIC.has(n)))throw Error('invalid');
   const s=STAGE.get(x.name);
-  return {...fxLoad(x),name:x.name,squad:Array.isArray(x.squad)?D.roster.filter(y=>x.squad.includes(y.name)).map(y=>y.name):[],inferred:Array.isArray(x.inferred)?E.ROLES.filter(y=>x.inferred.includes(y)):[],when:x.when,win:x.win,hard:!!(s.hasEmergency&&x.hard),d:x.d,depth:Math.trunc(E.clamp(x.depth,0,7)),relics:[...new Set(x.relics)],block:Math.trunc(E.clamp(x.block,0,4)),cost:Math.trunc(E.clamp(x.cost,0,99)),ore:Math.trunc(E.clamp(x.ore,0,999)),note:String(x.note||'').slice(0,220),reason:x.win?'':REASONS.includes(x.reason)?x.reason:'其他',roles:Object.fromEntries(E.ROLES.map(t=>[t,[-1,0,1].includes(x.roles?.[t])?x.roles[t]:0]))};
+  return {...fxLoad(x),name:x.name,...Ops.clean(Book,x.squad,x.details),inferred:Array.isArray(x.inferred)?E.ROLES.filter(y=>x.inferred.includes(y)):[],when:x.when,win:x.win,hard:!!(s.hasEmergency&&x.hard),d:x.d,depth:Math.trunc(E.clamp(x.depth,0,7)),relics:[...new Set(x.relics)],block:Math.trunc(E.clamp(x.block,0,4)),cost:Math.trunc(E.clamp(x.cost,0,99)),ore:Math.trunc(E.clamp(x.ore,0,999)),note:String(x.note||'').slice(0,220),reason:x.win?'':REASONS.includes(x.reason)?x.reason:'其他',roles:Object.fromEntries(E.ROLES.map(t=>[t,[-1,0,1].includes(x.roles?.[t])?x.roles[t]:0]))};
 }
 $('importer').onchange=async ev=>{
   const file=ev.target.files[0];ev.target.value='';if(!file)return;
@@ -470,35 +470,60 @@ function about(){
   $('about').innerHTML=`<h1>岔路　<span class="muted">RogueLens</span></h1>
   <p>专注《明日方舟》集成战略「萨卡兹的无终奇语」。个人开发，和游戏官方无关联。${link(repo,'GitHub')}</p>
   <section><h2>第一次使用</h2>
-  <p>1. 选关、选难度，确认是否为紧急作战。网页端用手动检索，Windows 版支持读取选定窗口、粘贴和导入截图。窗口最小化或显卡只输出黑画面时，可在系统截图后按 Ctrl+V。</p>
+  <p>1. 选关、选难度，确认是否为紧急作战。网页端和 Windows 版都能导入截图核对编队与藏品。Windows 版还能读取你指定的游戏窗口。窗口最小化或显卡只输出黑画面时，可在系统截图后按 Ctrl+V。</p>
   <p>2. 点队伍能力标签，标明本局有或缺的手段。快活指快速复活或能临时处理漏怪的机动位。填起手费用时，使用不含收藏品额外费用的面板值。加入收藏品后，点击「对比另一关」。</p>
   <p>3. 查敌人面板、点击敌人名试算输出。打完点「通过」或「失利」，下次能看到相同关名、难度、层数和模式下的战绩。普通开局图下可点「出怪计时」，同步暂停或变速要手动操作。按 / 搜索，按 Esc 退出弹层。</p>
   <p>Windows 版只查已选窗口。连续模式约每 3.4 秒采样，未匹配时会保留上一关并提示，暂停后不再读屏。读屏默认只给候选关名，点击确认。连接窗口后可点「手动确认」切到自动切关，仅对唯一匹配生效。紧急状态请自行确认，识别到的收藏品需要逐件点选。切勿根据识别内容盲目进关。</p></section>
   <section><h2>判断边界</h2>
   <p>现有 ${D.stages.length} 关，${D.cards.length} 张按关卡编写的提示卡，${Object.keys(D.waves).length} 关有普通版开局节奏。能力清单来自关卡机制和候选敌人；「覆盖」只代表已勾选，不代表通关。敌方名单可能混有变体、随机或友方单位。请结合下方原始资料核实。</p>
-  <p>仅计入收藏品面板明示的数值。加成按独立倍率相乘简化，部署位和开局费按加算处理。仅计入主动勾选的重构、集群分队和主要年代变化。未计入其他分队、部分动态减益、关卡内特殊技、部分部署费用上限与多效果冲突。状态或分支切换后请复核。</p>
+  <p>干员面板按公开等级端点、信赖与固定潜能近似计算，技能范围与暖机取当前选择。未确认的练度沿用预设。部分天赋、模组和条件属性需要手动修正。仅计入收藏品面板明示的数值。敌方修正按独立倍率相乘简化，我方同类百分比、部署位和开局费按加算处理。N18 思维混乱下我方攻击与自然回技各按 80% 估算。更换关卡会清空本次使用灵感与断章条件。仅计入主动勾选的重构、集群分队和主要年代变化。未计入其他分队、部分动态减益、关卡内特殊技、部分部署费用上限与多效果冲突。状态或分支切换后请复核。</p>
   <p>N5–18 的每层增幅依次为 1、2、3、5、6、7、8、10、13、16、20、21、22、22%。从第 1 层计，诡谲断章不增加层数。N4 起精英和领袖生命增 20%，N7 起攻击增 10%，N10 起物法减伤 10% 且我方少一个部署位。N14 起印痕内物法减伤 50% 仅在试算中按选项启用。</p>
   <p>同条件战斗满 10 次才显示个人历史比例及 Wilson 95% 区间。记录由你手动选择，不控制队伍、操作、藏品和重复样本的差异。没有训练出覆盖全部玩家的胜率模型。</p></section>
   <section><h2>本地数据与来源</h2>
+  <p>图像匹配分数用于排列候选，不能当成识别正确的概率。横卡只尝试识别干员、精英阶段、等级和技能槽，信赖、潜能与专精需要自行核对。强化图标相似时要手动选版本。${link(repo+'/blob/main/VISION.md','图像模型与检验')}</p>
   <p>配置和记录保存在当前浏览器或应用的本地存储里，清缓存会丢失。用 JSON 迁移，CSV 用于分析。程序不接管游戏，不读取内存，截图只在本机内存中识别。外部链接按点击在浏览器打开。</p>
   <p>${link('https://prts.wiki/w/萨卡兹的无终奇语','PRTS Wiki')}　${link('https://tomimi.dev/zh/sarkaz','Tomimi')}　${link('https://github.com/Kengxxiao/ArknightsGameData','游戏数据表')}　${link('https://github.com/SusieGlitter/arknights-timeline','Arknights Timeline')}　${link(repo+'/blob/main/DATA.md','计算细节')}</p></section>`;
 }
 let autoSwitch=false;
 let native={target:'',pin:false,live:false,hint:''};
+function pictureCommit(kind,list){
+  if(!list.length)return;
+  if(screen!=='play')changeScreen('play');
+  if(kind==='operator'){
+    const add=[],tentative={};
+    for(const {name,hit} of list){
+      if(!Ops.has(Book,name))continue;
+      add.push(name);
+      if(name!==hit.first||state.details[name]?.known||hit.h.phase===undefined||hit.inconsistent)continue;
+      const {phase,level,skill}=hit.h;
+      tentative[name]=Ops.normalize(Book,name,{phase,level:level||undefined,skill:skill||undefined,known:false});
+    }
+    crew.open(state,add,tentative);
+    return;
+  }
+  const family=n=>n.replace(/-[αβγ]$/,'');
+  const valid=list.map(v=>v.name).filter(n=>RELIC.has(n));
+  const chosen=new Set(valid.map(family));
+  state.relics=[...state.relics.filter(n=>!chosen.has(family(n))),...valid];
+  main();toast('已核对 '+valid.length+' 件收藏品');
+}
+const reader=window.LensReader({book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target,
+  send:m=>bridge&&bridge.postMessage(m),apply:pictureCommit,stateOf:()=>state,esc,opts,$,
+  V:window.LensVision,C:window.LensCards});
 function chromeBar(){
   if(!bridge){
-    $('platform').innerHTML=`<span class="tiny hideSmall">网页端 · 本地保存</span>${link(repo+'/releases/latest','桌面版')}<a class="repo" target="_blank" rel="noopener noreferrer" href="${repo}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-label="GitHub 源码"><path d="M7 6v10c0 4 10 1 10-6V7"/><circle cx="7" cy="4" r="2.5"/><circle cx="17" cy="4" r="2.5"/><circle cx="7" cy="20" r="2.5"/></svg>GitHub</a>`;
+    $('platform').innerHTML=`<span class="tiny hideSmall">网页端 · 本地保存</span>${b('picture','识图','selected','cards')}${link(repo+'/releases/latest','桌面版')}<a class="repo" target="_blank" rel="noopener noreferrer" href="${repo}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-label="GitHub 源码"><path d="M7 6v10c0 4 10 1 10-6V7"/><circle cx="7" cy="4" r="2.5"/><circle cx="17" cy="4" r="2.5"/><circle cx="7" cy="20" r="2.5"/></svg>GitHub</a>`;
     return;
   }
   $('platform').innerHTML=b('native',native.pin?'取消置顶':'置顶',native.pin?'selected':'','pin')+b('native',innerWidth<=630?'展开':'窄窗','','compact');
   $('capture').hidden=false;
   $('capture').innerHTML=b('native',native.target?'换窗口':'选择窗口','selected','choose')+
     (native.target?`<span class="target">${esc(native.target)}</span>`+b('native','读取一次','','once')+b('native',native.live?'暂停连续':'连续识别',native.live?'yes':'','live')+b('native','断开','bare','off')+b('autoSwitch',autoSwitch?'自动切关 ✓':'手动确认',autoSwitch?'yes':''):'')+
-    b('native','粘贴截图','','paste')+b('native','导入图片','','load')+`<span class="tiny" id="scanHint" role="status">${esc(native.hint)}</span>`;
+    b('picture','截图识别','selected','cards')+b('native','粘贴文字图','','paste')+b('native','文字识别','','load')+`<span class="tiny" id="scanHint" role="status">${esc(native.hint)}</span>`;
 }
 function scan(data){
   const hit=E.detect(data.text,D);
-  const name=hit.stages[0],locked=screen!=='play'||$('modal').open||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+  const name=hit.stages[0],locked=screen!=='play'||$('modal').open||$('reader').open||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
   const unique=hit.stages.length===1;
   const switchable=unique&&!locked&&autoSwitch&&!(hit.hard&&hit.normal);
   if(switchable){
@@ -526,6 +551,7 @@ if(bridge){
   bridge.addEventListener('message',ev=>{
     const data=ev.data;
     if(data.type==='state'){native={...native,...data};chromeBar();}
+    reader.receive(data);
     if(data.type==='ocr')scan(data);
   });
   window.addEventListener('resize',chromeBar);
@@ -533,7 +559,7 @@ if(bridge){
 }
 $('query').oninput=()=>{if($('query').value)floor='全';list();$('list').scrollTop=0};
 window.addEventListener('keydown',ev=>{
-  if(['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName)||$('modal').open)return;
+  if(['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName)||$('modal').open||$('reader').open)return;
   if(ev.key==='/'&&screen==='play'){ev.preventDefault();if(innerWidth<=960)stagePicker(false);else $('query').focus();}
   if(bridge&&ev.ctrlKey&&ev.key.toLowerCase()==='v'){ev.preventDefault();bridge.postMessage('paste');}
 });
@@ -543,9 +569,9 @@ document.addEventListener('input',ev=>{
     state[k]=Math.round(E.clamp(ev.target.value,0,k==='cost'?99:999));
     view=E.advise(STAGE.get(state.name),CARD.get(state.name),state,D,records);
     if(k==='cost'){hero(view);tactics(view);compare(view);}
+    $('deploymentReady').innerHTML=lineup.hint();
     save('state',state);
   }
-  if(ev.target.id==='qop')rosterList();
   if(ev.target.id==='qrel')relicOptions();
   if(ev.target.id==='qstage')$('stagePick').innerHTML=stageList(ev.target.value,'全',otherPicker);
 });
@@ -553,7 +579,7 @@ document.addEventListener('change',ev=>{
   const {id,value}=ev.target;
   if(id==='historyFilter'){entries();return}
   if(id==='unit'){simulate(+value);return}
-  if(['cost','ore'].includes(id)){ev.target.value=state[id]||'';return;}
+  if(['cost','ore'].includes(id)){ev.target.value=state[id]||'';if(id==='ore')team(view);return;}
   if(id==='block'){
     state.block=Math.round(E.clamp(value,0,4));
     if(state.block){state.roles.阻挡=1;state.inferred=state.inferred.filter(t=>t!=='阻挡');}
@@ -568,6 +594,7 @@ document.addEventListener('click',ev=>{
   if(t.dataset.screen){changeScreen(t.dataset.screen);return;}
   const v=t.dataset.v, action=t.dataset.action;
   switch(action){
+    case 'picture':reader.show(v);return;
     case 'stage':setStage(v);$('notice').hidden=true;return;
     case 'autoSwitch':autoSwitch=!autoSwitch;chromeBar();return;
     case 'scanStage':case 'scanHard':{
@@ -593,17 +620,22 @@ document.addEventListener('click',ev=>{
     case 'chooseOther':state.other=v;state.otherHard=false;state.otherDepth=0;closeModal();break;
     case 'clearOther':state.other='';break;
     case 'swap':{
-      const {name,hard,other,otherHard}=state;state.name=other;state.hard=otherHard;state.other=name;state.otherHard=hard;[state.depth,state.otherDepth]=[state.otherDepth||0,state.depth];floor='全';$('query').value='';break;
+      const {name,hard,other,otherHard}=state;changeBattle(other);state.hard=otherHard;state.other=name;state.otherHard=hard;[state.depth,state.otherDepth]=[state.otherDepth||0,state.depth];floor='全';$('query').value='';break;
     }
     case 'mode':state.hard=v==='hard';break;
     case 'otherMode':state.otherHard=v==='hard';break;
     case 'roster':roster();return;
     case 'checkRoster':roster(true);return;
-    case 'operator':if(picked.has(v))picked.delete(v);else picked.add(v);rosterList();return;
-    case 'applyRoster':applyRoster();return;
+    case 'operator':crew.toggle(v);return;
+    case 'moreOps':crew.more();return;
+    case 'editOperator':crew.edit(v);return;
+    case 'quickOperator':crew.edit(v,true);return;
+    case 'confirmOperator':crew.confirm();return;
+    case 'backRoster':crew.list();return;
+    case 'applyRoster':crew.save();return;
     case 'checkBlock':$('block').scrollIntoView({block:'center'});$('block').focus();toast('请选择一名干员接敌时空余的阻挡数');return;
     case 'cycle':if(v==='阻挡')state.block=0;state.inferred=state.inferred.filter(x=>x!==v);state.roles[v]=state.roles[v]===1?-1:state.roles[v]===-1?0:1;break;
-    case 'clearRoles':state.block=0;state.roles={};state.squad=[];state.inferred=[];break;
+    case 'clearRoles':state.block=0;state.roles={};state.squad=[];state.details={};state.inferred=[];break;
     case 'reset':dialog('开始新一局？','<p>清空本局队伍、收藏品和对比项。保留已选难度、关卡、重构部署位及全部战绩。</p>'+b('confirmReset','开始新一局','primary wide'));return;
     case 'confirmReset':state={...baseState(),d:state.d,name:state.name,tech:state.tech};closeModal();break;
     case 'relics':relicPicker();return;
@@ -616,7 +648,8 @@ document.addEventListener('click',ev=>{
     case 'speed':if(clockState)clockSeek(clockNow(),clockState.paused,clockState.speed===1?2:1);return;
     case 'seek':if(clockState)clockSeek(+v,true);return;
     case 'nudge':if(clockState)clockSeek(clockNow()+Number(v));return;
-    case 'environment':runSettings();return;
+    case 'teamStats':lineup.show();return;
+    case 'relicCondition':case 'environment':runSettings();return;
     case 'applyRun':Object.assign(state,readSettings());closeModal();main();return;
     case 'sandbox':sandbox();return;
     case 'sim':simulate(+v);return;
@@ -629,7 +662,7 @@ document.addEventListener('click',ev=>{
     case 'confirmDelete':records.splice(+v,1);save('log',records);closeModal();logView();return;
     case 'replay':{
       const r=records[+v];
-      state={...baseState(),...fxLoad(r),name:r.name,d:r.d,depth:r.depth,hard:r.hard,roles:{...r.roles},relics:[...r.relics],squad:[...(r.squad||[])],inferred:[...(r.inferred||[])],cost:r.cost,block:r.block||0,ore:r.ore};
+      state={...baseState(),...fxLoad(r),name:r.name,d:r.d,depth:r.depth,hard:r.hard,roles:{...r.roles},relics:[...r.relics],...Ops.clean(Book,r.squad,r.details),inferred:[...(r.inferred||[])],cost:r.cost,block:r.block||0,ore:r.ore};
       floor='全';$('query').value='';changeScreen('play');toast('已载入这场战斗的配置');return;
     }
     case 'csv':fileSave(true);return;
