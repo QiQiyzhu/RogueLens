@@ -11,7 +11,8 @@ def unpack(bundle, dest):
     jobs = []
     for key, name in (("RLWeights", "v3.rlv"), ("RLRelics", "relic48.rlv"),
                       ("RLNoisy", "noise32.rlv"), ("RLPartial", "left.bin"),
-                      ("RLPortrait", "portrait32.rlv"), ("RLBooks", "book48.rlv")):
+                      ("RLPortrait", "portrait32.rlv"), ("RLBooks", "book48.rlv"),
+                      ("RLDeploy", "deploy32.rlv")):
         target = dest / name
         if target.exists():
             raise FileExistsError(f"choose a new --out directory: {target}")

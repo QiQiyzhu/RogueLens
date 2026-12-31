@@ -101,6 +101,11 @@ function readRoute(){
   if(bridge || !location.hash || location.hash.length>800)return;
   const p=new URLSearchParams(location.hash.slice(1)), s=STAGE.get(p.get('stage'));
 
+  if(!s&&p.get('demo')==='hand'){
+    closeModal();reader.show('hud');
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    return;
+  }
   if(!s&&['sermon','quilon','sweep','storm'].includes(p.get('demo'))){
     closeModal();sermonUI.open(p.get('demo')==='storm'?'storm':p.get('demo')==='sweep'?'sweep':p.get('demo')==='quilon'?'power':true);
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -351,7 +356,7 @@ const crownUI=window.LensCrownUI({$,esc,opts,read:()=>state,
     }
     return demo;
   }});
-const sermonUI=window.LensSermonUI({$,esc,opts,read:()=>state,
+const sermonUI=window.LensSermonUI({$,esc,opts,read:()=>state,hand:plan=>reader.show('hud',plan),
   make:s=>E.advise(STAGE.get(s.name),CARD.get(s.name),s,D,[]),
   roster:(s,v)=>FX.roster(Ops,Book,EffectData,s,v),
   example:()=>{
@@ -581,6 +586,7 @@ function about(){
   <p>专注《明日方舟》集成战略「萨卡兹的无终奇语」。个人开发，和游戏官方无关联。${link(repo,'GitHub')}</p>
   <section><h2>第一次使用</h2>
   <p>1. 选关、选难度，确认是否为紧急作战。网页端和 Windows 版都能导入截图核对编队与藏品。Windows 版还能读取你指定的游戏窗口。窗口最小化或显卡只输出黑画面时，可在系统截图后按 Ctrl+V。</p>
+  <p>战斗中打开「识图 → 战斗部署栏」，可核对费用、剩余空位和待部署干员。打授法时，先点「火力 → 条件 → 识图填费」，核实后带入决战。只有在无忧觉刚转场、尚未部署时，才一起带入起手费和空位。预览不会自动修改本局。</p>
   <p>2. 点队伍能力标签，标明本局有或缺的手段。快活指快速复活或能临时处理漏怪的机动位。填起手费用时，使用不含收藏品额外费用的面板值。加入收藏品后，点击「对比另一关」。</p>
   <p>3. 查敌人面板、点击敌人名试算输出。打完点「通过」或「失利」，下次能看到相同关名、难度、层数和模式下的战绩。普通开局图下可点「出怪计时」，同步暂停或变速要手动操作。按 / 搜索，按 Esc 退出弹层。</p>
   <div class="row">${b('lotusLab','试用 N18 双莲座推演','selected')}${b('crownLab','试用 N18 双王转场','','demo')}${b('crownLab','试用二转四撤退安排','','relay')}${b('crownLab','试用真伤阵容','','truth')}${b('crownLab','看收尾增援','','finish')}${b('crownLab','查挡球与挥砍','','guard')}${b('sermonLab','试用授法送船与决战','','demo')}${b('sermonLab','试算决战开技条件','','power')}${b('sermonLab','查无忧觉两路收尾','','sweep')}${b('sermonLab','试 N18 混乱排阵','','storm')}</div>
@@ -631,7 +637,7 @@ function chromeBar(){
   $('capture').hidden=false;
   $('capture').innerHTML=b('native',native.target?'换窗口':'选择窗口','selected','choose')+
     (native.target?`<span class="target">${esc(native.target)}</span>`+b('native','读取一次','','once')+b('native',native.live?'暂停连续':'连续识别',native.live?'yes':'','live')+b('native','断开','bare','off')+b('autoSwitch',autoSwitch?'自动切关 ✓':'手动确认',autoSwitch?'yes':''):'')+
-    b('picture','截图识别','selected','cards')+b('native','粘贴文字图','','paste')+b('native','文字识别','','load')+`<span class="tiny" id="scanHint" role="status">${esc(native.hint)}</span>`;
+    b('picture','截图识别','selected','cards')+b('hand','部署栏')+b('native','粘贴文字图','','paste')+b('native','文字识别','','load')+`<span class="tiny" id="scanHint" role="status">${esc(native.hint)}</span>`;
 }
 function scan(data){
   const hit=E.detect(data.text,D);
@@ -707,6 +713,7 @@ document.addEventListener('click',ev=>{
   if(t.dataset.screen){changeScreen(t.dataset.screen);return;}
   const v=t.dataset.v, action=t.dataset.action;
   switch(action){
+    case 'hand':reader.show('hud');return;
     case 'picture':reader.show(v);return;
     case 'stage':setStage(v);$('notice').hidden=true;return;
     case 'autoSwitch':autoSwitch=!autoSwitch;chromeBar();return;

@@ -21,6 +21,7 @@ if __name__=='__main__':
     p.add_argument('--noisy',default='noise32.rlv')
     p.add_argument('--signatures',type=Path,default=Path('left.bin'))
     p.add_argument('--portrait',default='portrait32.rlv')
+    p.add_argument('--deploy',default='deploy32.rlv')
     p.add_argument('--books',default='book48.rlv')
     p.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'docs'/'models.js')
     args=p.parse_args()
@@ -34,4 +35,5 @@ if __name__=='__main__':
     content+='window.RLPartial="'+base64.b64encode(partial).decode('ascii')+'";\n'
     content+='window.RLPortrait="'+encode(args.portrait,32)+'";\n'
     content+='window.RLBooks="'+encode(args.books,48)+'";\n'
+    content+='window.RLDeploy="'+encode(args.deploy,32)+'";\n'
     args.out.write_bytes(content.encode('ascii'))

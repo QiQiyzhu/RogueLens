@@ -88,3 +88,37 @@
  .brand img{width:22px;height:22px}
  .readerControl .tools button{padding:6px}
 }
+
+#reader[data-hand=yes] .readerShell{grid-template-columns:minmax(0,1fr) minmax(320px,37%)}
+#reader[data-hand=yes] #frameView{cursor:default;touch-action:auto}
+#reader[data-hand=yes] #fullFrame{display:none}
+#reader[data-hand=yes][data-collecting=yes] #walkInfo{display:none!important}
+#reader[data-hand=yes] #walkToggle[aria-pressed=true]{color:var(--mint)}
+#candidates[data-hand=yes]{max-height:62vh;overscroll-behavior:auto}
+.handStatus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px 0 7px}
+.handStatus label{padding:8px;border:1px solid #344348;background:#1b292d;border-radius:6px}
+.handStatus b,.handStatus input{display:block;font:600 22px/1.2 var(--mono);color:var(--mint);margin:4px 0 0}
+.handStatus input{width:100%;padding:3px 5px}
+.handStatus input:disabled{opacity:1;background:transparent;border-color:transparent;padding-left:0}
+.handStatus small,.handCard small,.handNote{color:#b6c1c7;font-size:12px;line-height:1.55}
+.handNote{margin:7px 0}
+.handStart{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;color:#ebdac4;padding:7px 0 0}
+.handStart input{margin:3px 0;accent-color:var(--accent);flex:none;width:16px;height:16px}
+.handCard{border-top:1px solid var(--line);padding:9px 0;display:grid;grid-template-columns:45px minmax(0,1fr);align-items:center;gap:7px 10px}
+.handCard:hover,.handCard:focus-within{background:#202b30}
+.handCard canvas{width:45px;border-radius:4px}
+.handTitle{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px}
+.handTitle strong{overflow-wrap:anywhere;font-weight:550}
+.handTitle b{font:600 14px var(--mono);flex:none;color:#f5d2a5}
+.handCard[data-trusted=yes] b{color:var(--mint)}
+.handChange{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 57px 63px;align-items:center;gap:6px}
+.handChange input,.handChange select{font-size:13px;padding:6px;width:100%}
+.handChange input:disabled{opacity:.45}
+#handStatus{position:sticky;bottom:0;border-top:1px solid var(--line);background:#181d22;padding:9px 3px 3px;font-size:13px;color:var(--gold)}
+#handStatus[data-ready=yes]{color:var(--mint)}
+@media(max-width:770px){
+ #reader[data-hand=yes] .readerShell{grid-template-columns:minmax(0,1fr)}
+ #candidates[data-hand=yes]{max-height:49vh}
+ #reader[data-hand=yes] #frameView{max-height:27vh}
+}
+@media(max-width:390px){.handStatus label{padding:6px}.handStatus small{font-size:11px}}

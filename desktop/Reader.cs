@@ -55,11 +55,10 @@ internal static class Reader {
         using(var stream=new MemoryStream())
         using(var options=new EncoderParameters(1)){
             using(Graphics g=Graphics.FromImage(output)){
-                if(scale==1)g.DrawImageUnscaled(image,0,0);
-                else{
-                    g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-                    g.DrawImage(image,new Rectangle(0,0,w,h));
-                }
+                // DrawImageUnscaled may honour physical DPI on Windows. A
+                // 192 DPI frame then fills only a quarter of a 96 DPI bitmap.
+                if(scale!=1)g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                g.DrawImage(image,new Rectangle(0,0,w,h),0,0,image.Width,image.Height,GraphicsUnit.Pixel);
             }
             options.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,94L);
             var encoder=ImageCodecInfo.GetImageEncoders().First(c=>c.MimeType=="image/jpeg");

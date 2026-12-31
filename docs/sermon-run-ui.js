@@ -1,5 +1,5 @@
 'use strict';
-window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt,sec,ft,pct,num,draw,move,change,alter}){
+window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt,sec,ft,pct,num,draw,move,change,alter,hand}){
   const N=window.LensSermonRun,F=window.LensFerry,T=window.LensTransit,S=window.LensSchedule;
   const {fr}=F,P=window.LensPlanner;
   const presets=['“文明的存续”','光环','《第二经济改革法》','骑士戒律·新编','医者-妙手'];
@@ -11,6 +11,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
   const group=(key,items,current)=>`<div class="sSwitch">${items.map(([v,s])=>btn(key,v,s,v===current)).join('')}</div>`;
   let source,ctx,z,options,report,pane,side,pick,job=0,worker,timer,failed=false,working=false;
   let tail,branch=0,details='steps',enemyId=0;
+  let undoHand=null;
   let guide,planIndex=0,section='do',last='moves';
   const info=()=>pane==='guide'?guide:report;
   const selection=()=>pane==='guide'?guide?.rows[planIndex]:
@@ -22,6 +23,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     box.dataset.computing='false';
   }
   function clear(){
+    undoHand=null;
     stop();ctx=z=source=report=tail=guide=null;planIndex=0;section='do';failed=false;branch=0;details='steps';enemyId=0;
   }
   function init(end=false,storm=false){
@@ -509,9 +511,25 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       ${warn('这些是人为设定的决战条件。只统计奎隆第二条生命，不统计整局胜率。')}
       ${note(`共比较 ${num(report.visits)} 种排法，另用预设变动重排 ${report.tested} 种候选。射程顺序沿用原排格，遇到冲突按可用射程替换。`)}`;
   }
+
+  function previewHand(){
+    const record=z,s=N.prepare(ctx,z,options);
+    hand({crew:z.final.map(u=>u.name),prices:s.prices,cap:ctx.view.cap,max:z.plan.cfg.wallet.cap,
+      accept(value){
+        if(!box.open||z!==record||pane!=='params')return;
+        const {card,...changes}=value,n=Object.keys(card).length;
+        undoHand={card:options.card,dp:options.dp,reserve:options.reserve,
+          label:(value.dp==null?'费用和空位未变':'起手 '+value.dp+' 费 · 预留 '+value.reserve+' 位')+' · 实填 '+n+' 人'};
+        options={...options,...changes,card:{...options.card,...card}};
+        invalidate();draw(true);
+      }});
+  }
+
   function params(){
     const price=options.dp??Math.min(z.plan.cfg.wallet.cap,z.plan.dp+z.plan.cfg.wallet.rate*sec(z.k.transfer-z.k.ko));
     return `${part('转场准备',btn('fRun','','重新试算',true)+btn('fPanel','guide','模型排阵'))}
+      ${part('战斗部署栏',btn('fHand','','识图填费'))}
+      ${undoHand?note(undoHand.label)+btn('fUndoHand','','撤销上次带入'):note('暂停在无忧觉刚转场的画面，读费用、空位和待部署卡。带入前可逐张核对。')}
       ${note('修改后点「重新试算」。先按已送达的乘客和登船前的部署次数算再部署费用，进入无忧觉时重置冷却。')}
       <div class="sFields">
       ${number('sf_dp','转场可支配费',0,z.plan.cfg.wallet.cap,price)}
@@ -601,7 +619,13 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       if(v==='items'){planIndex=0;focusPlan();}
       draw(true);return true;
     }
-    if(key==='fPrices'){options.card={};invalidate();draw();return true;}
+    if(key==='fHand'){previewHand();return true;}
+    if(key==='fUndoHand'&&undoHand){
+      const {card,dp,reserve}=undoHand;
+      options={...options,card,dp,reserve};undoHand=null;
+      invalidate();draw(true);return true;
+    }
+    if(key==='fPrices'){undoHand=null;options.card={};invalidate();draw();return true;}
     if(key==='fPreset'){change('preset');return true;}
     if(key==='fWant'){
       options.skip=options.skip.includes(v)?options.skip.filter(n=>n!==v):options.skip.concat(v);
@@ -626,6 +650,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     if(!k.startsWith('sf_'))return false;
     const key=k.slice(3);
     if(key==='ore'){change('ore',v);return true;}
+    if(key.startsWith('card_')||key==='dp'||key==='reserve')undoHand=null;
     if(key.startsWith('card_'))options.card[z.final[+key.slice(5)].name]=v;
     else if(key==='bind')options.bindScale=Number(v);
     else options[key]=v;

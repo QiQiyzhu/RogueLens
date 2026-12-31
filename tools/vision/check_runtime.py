@@ -89,9 +89,9 @@ if __name__ == "__main__":
     p.add_argument("--runtime", type=Path, default=ROOT / "docs" / "vision.js")
     opts = p.parse_args()
     torch.set_num_threads(2)
-    weights = re.findall(r'window\.RL(?:Weights|Relics|Noisy|Portrait|Books)="([a-zA-Z0-9+/=]+)";',
+    weights = re.findall(r'window\.RL(?:Weights|Relics|Noisy|Portrait|Books|Deploy)="([a-zA-Z0-9+/=]+)";',
                          opts.bundle.read_text("ascii"))
-    if len(weights) != 5:
+    if len(weights) != 6:
         raise ValueError("missing embedded weights")
     for item in weights:
         check(item, opts.runtime)

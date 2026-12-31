@@ -1,5 +1,5 @@
 'use strict';
-window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
+window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
   const U=window.LensSermon,F=window.LensFerry,T=window.LensTransit;
   const S=window.LensSchedule,P=window.LensPlanner,box=$('sermonBoard');
   const {fr,FPS,D}=F;
@@ -28,7 +28,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
   const cargo=i=>ctx.boats[i].sites;
   let sample,source,cfg,ctx,z,deploy,tab,clock,trip,zone,edit,row,focus,track,mode,face,activeSite;
 
-  const lab=window.LensSermonRunUI({$,esc,btn,number,check,stats,part,note,warn,fmt,sec,ft,pct,num,
+  const lab=window.LensSermonRunUI({$,esc,hand,btn,number,check,stats,part,note,warn,fmt,sec,ft,pct,num,
     alter(mods){
       const alt={...source,...mods};
       return roster(alt,make(alt));

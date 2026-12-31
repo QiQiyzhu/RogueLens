@@ -10,13 +10,57 @@
 
 暂停、失去可见性、超时或窗口异常时停止连续收集。关闭识图或切换目标窗口会丢弃预览和暂存。暂存只保留名称与候选练度。选区比例、行列可记忆。游戏截图不进入本地战绩、配置文件、分享链接或网络请求。
 
+## 战斗部署栏
+
+[打开读数页](https://qiqiyzhu.github.io/RogueLens/#demo=hand)，粘贴一张完整战斗截图。Windows 版可选定游戏窗口，点「部署栏 → 连续读数」，对着最新一帧核对。选定窗口切换或未能及时响应时清空预览。连续模式只在识图窗口打开且可见时工作，不会控制游戏。
+
+### 什么时候带入
+
+1. 在「授法 → 火力 → 条件」点「识图填费」。如果用 Windows 版，先选定要读取的游戏窗口。连续读取时先点「暂停并核对」。
+2. 只给已经送达的乘客填卡费。职业和头像一致、名单中唯一、读到价格且没有疑似冷却时才可能预选。连续模式还检查相邻两帧的卡数、位置序号、职业、姓名和费用。没选中的乘客保留原值。可手动指定乘客、修正数字或跳过。装置、重复名、低分头像默认跳过。
+3. **只在无忧觉刚转场且仍未部署时**，勾选一起带入当前费用和剩余部署位。预留席位等于本次推演上限减去画面空位。若上限不符，先核对本局设置。画面没有提供已部署者、站位、技能状态或完整冷却时间。
+4. 点击确认后再看「模型排阵」或「重新试算」。可以撤销上次带入。再次手改费用或空位、恢复估算或换场景后，撤销入口会消失。
+
+单独从「识图」进入只预览，不修改队伍、收藏品、战绩或推演。能付得起不等于能部署。画面上有两套可辨认的状态面板时要求单独截窗。部分遮挡、三位及以上的单卡费用、特殊主题改版和高度压缩时应优先手动核实。
+
+### 读数与身份
+
+- [hud.js](docs/hud.js) 用连通区域、亮暗分布、部署位文字行定位面板。文字行还用于校正缩放。窗口压住部分标记时，用六个相邻文字块的间距回推位置，同时要求数字与剩余标记支持该位置。
+- 按列分割数字，用本机字体训练的十分类网络做五次轻微偏移。费用标记允许卡片上移、整排向左让位或间距缩短。卡片变暗仅作曝光补偿。红色遮罩与圆环只用于提示疑似冷却。
+- 职业单独使用 29 维方向梯度与亮度统计量。26 张开发画面的 138 个可读职业与装置标记用于计算九个类别的中心。没有收录标记图片。
+- [部署头像网络](tools/vision/train_deploy.py) 用既有头像参考数据训练 14,500 批，每批 320 个样本，训练和推理均屏蔽顶部中央的职业及费用区域。通用、头像、部署栏三个模型加权。高分还要求至少两路支持、部署网络首选相同且职业相符。职业不符的姓名会被过滤，后补候选必须人工选择。
+
+### 公开画面回放
+
+按文件 SHA-256 去重。55 张单窗口画面来自 37 条公开问题，有来自同一局的相邻帧和不同模式的画面。另有 1 张双窗口画面。两个输入列使用同一批图片。Windows 列由实际的 `Reader.EncodePreview` 处理，JPEG 质量 94，最长宽高分别 2,560 和 1,600。192 DPI 把画面挤到左上角的情况已加入 Windows 自检。
+
+| 核对项 | 原图 | Windows 预览 |
+| --- | ---: | ---: |
+| 当前费用、空位、卡数三者均相符 | 55 / 55 | 55 / 55 |
+| 卡费与可读标注一致 | 255 / 255 | 255 / 255 |
+| 职业或装置与已知标注一致 | 254 / 257 | 252 / 257 |
+| 职业或装置留空 | 3 | 5 |
+| 检测到两套面板，拒绝混用 | 1 / 1 | 1 / 1 |
+
+260 张卡中有 5 个价格和 3 个职业被标注遮住，分别从对应分母剔除。219 张其他界面和缺失完整面板的画面上，两个输入版本均无可用读数。原图与 Windows 预览均经过开发回归。首次检查另取的 17 张画面时，15 张读全了关键数值，两张低分辨率画面未能定位。修正后才得到上表结果。以上数据不代表未知设备或 N18 的总体正确率。
+
+**身份交叉检查**。把原图中卡面中央与公开参考头像做相关性比较，排除装置和相似度低于 0.65 的项目，留下 224 张候选。原图有 202 张通过高分条件，Windows 预览有 201 张通过，均与参考匹配的姓名一致。这里的参考匹配与模型共享图鉴来源，缺少独立人工真值，不能据此认定其余卡片的姓名，也不能当成实测准确率。
+
+**复测**。公开问题例如 [MAA #9737](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/9737)、[双窗口 #11958](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/11958)、[抬起的卡片 #12721](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12721)、[低分辨率 #15851](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/15851) 以及 [高 DPI #16439](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/16439)。[标注清单](tools/vision/hand_cases.json) 包含公开问题编号、文件摘要、价格和职业标注。工具按文件摘要匹配自备原图，只显示计数、差异和可选的职业统计值，不联网。文件名可以不同。
+
+```sh
+python tools/vision/verify_hand.py ./local-images --require-all --fit-jobs
+```
+
+复测工具仅覆盖上表原图列。需要 Python 3.10+、NumPy、OpenCV 和 Node.js。只核对部分原图时去掉两个参数。仅测试合成数字和界面流程可运行 `node --test tests/hud.test.js tests/reader.test.cjs`，界面测试还需要 Playwright Core 和 Edge。
+
 ## 识别方法
 
 - **头像**。32×32 通用分类器覆盖 451 位干员的 1,394 张图和 290 个藏品本体。增加一个针对小图、偏移、压缩和遮挡训练的 32×32 头像分类器，两个首选一致且分数过线才有机会预选。
 - **横卡**。按等级圆环和职业标志底板定位。检测选中技能的亮下划线，比较厚度与对比度，利用下划线到圆环的距离修正缩放误差。数字使用本地字体训练的分类器，三角排列的三点标志单独判读。招募判断还检查希望价格条的宽度和高度，金色技能不会单独触发。
 - **藏品**。通用分类器与 48×48 藏品分类器、32×32 压缩图分类器加权。三路首选必须一致才可能预选。对相似封面、协议和论断再用 48×48 专用网络复核。小图还会检查裁剪位置略变后名称是否稳定。低于 0.15 的最终候选不展示名称。分数用于排序，不能解释成正确概率。详见 [vision.js](docs/vision.js)。
 - **遮挡格**。先找底栏位置并补偿暗色遮罩，末格只用左侧可见区域的 512 位指纹，比较 99 种位置偏移。最高分达到 0.82 才列出候选，前两名分差达到 0.065 才突出首选。两种情况都不勾选。详见 [belt.js](docs/belt.js)。
-- 五个图标网络按输出通道做有符号 8 位权重量化，本机解码后用浮点数推理。每个网络用 12 组固定合成输入和 PyTorch 比较，60 组首选一致，最大绝对误差小于 0.000026。这项检查只验证两个运行时算出的结果相符。
+- 六个图标网络按输出通道做有符号 8 位权重量化，本机解码后用浮点数推理。每个网络用 12 组固定合成输入和 PyTorch 比较，72 组首选一致，最大绝对误差小于 0.000026。这项检查只验证两个运行时算出的结果相符。
 
 ## 公开游戏画面抽查
 
@@ -70,7 +114,7 @@ python tools/vision/check_runtime.py
 
 训练资料来自 [PRTS](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴) 图标目录 `roguelike_topic_itempic` 和 [ArknightsGameResource 的 avatar 目录](https://github.com/yuanyan3060/ArknightsGameResource/tree/main/avatar)。资源权利归相应权利人。本仓库只含权重、代码、名称和指纹。自行准备有权使用的本地参考图后，按 [inputs.json](tools/vision/inputs.json) 将 PNG 文件分别放入 `cache/faces`、`cache/icons` 和 `cache/rejects`。不要把私人游戏画面放进该目录。脚本不联网下载图片。
 
-以下命令从 `tools/vision` 运行。本地先执行 `python prepare.py`。只重测随附权重时，在空目录中用 `python unpack_models.py --out .` 提取五个 RLV 文件和 left.bin，跳过训练。提取脚本拒绝覆盖已有的同名文件。再训练时使用以下命令。不同硬件、库版本和本机字体会带来差异。
+以下命令从 `tools/vision` 运行。本地先执行 `python prepare.py`。只重测随附权重时，在空目录中用 `python unpack_models.py --out .` 提取六个 RLV 文件和 left.bin，跳过训练。提取脚本拒绝覆盖已有的同名文件。再训练时使用以下命令。不同硬件、库版本和本机字体会带来差异。
 
 ```sh
 python fit_model.py --out v3 --steps 21000 --batch 320 --seed 711 --interval 1000
@@ -78,6 +122,7 @@ python fit_model.py --relic --out relic48 --steps 12800 --batch 224 --seed 1925 
 python train_noisy.py --out noise32
 python train_noisy.py --portraits --out portrait32 --seed 18413 --batch 320 --steps 26500 --rest .32
 python train_noisy.py --books --out book48 --seed 317752 --batch 224 --steps 15500 --rest .46
+python train_deploy.py --out deploy32
 python fit_signatures.py
 python package_models.py v3.rlv relic48.rlv --out local-models.js
 python check_runtime.py --bundle local-models.js

@@ -128,7 +128,7 @@ def make_batch(x, y, indices, transform, portraits=False, books=False):
     return rgb.clamp(0, 1)*2.-1., label
 
 
-def train(args):
+def train(args, batch_builder=make_batch):
     torch.set_num_threads(3)
     device = 'cuda' if torch.cuda.is_available() and not args.cpu else 'cpu'
     torch.manual_seed(args.seed)
@@ -165,7 +165,7 @@ def train(args):
     print('device',device,'sources',len(x),'classes',len(names)-1, flush=True)
     for step in range(1,args.steps+1):
         idx = torch.multinomial(weights,args.batch,replacement=True)
-        img,label = make_batch(x,y,idx,transform,args.portraits,args.books)
+        img,label = batch_builder(x,y,idx,transform,args.portraits,args.books)
         net.train()
         opt.zero_grad(set_to_none=True)
         pred = net(img)

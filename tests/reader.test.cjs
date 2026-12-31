@@ -246,3 +246,144 @@ check('横卡的三技能专三随暂存传到练度面板，复扫不覆盖已�
   await scan();
   assert.equal(await $('#unit_rank').inputValue(),'7');
 });
+
+check('手工构造数字，验证缩放、三位数、零值、灰卡和双面板拒读',async({page})=>{
+  const got=await page.evaluate(()=>{
+    function sampleHUD({dp=28,slots=5,scale=1,copy=false,omit=false,dim=1,exposure=1}={}){
+      const c=document.createElement('canvas');
+      c.width=Math.round((copy?2500:1280)*scale);c.height=Math.round(720*scale);
+      const g=c.getContext('2d');g.scale(scale,scale);
+      g.fillStyle='#343b45';g.fillRect(0,0,2600,720);
+      const badge=(x,y,size)=>{
+        g.save();g.translate(x,y);g.scale(size,size);
+        g.fillStyle='#fff';g.beginPath();g.moveTo(-23,0);g.lineTo(0,-23);g.lineTo(23,0);g.lineTo(0,23);g.fill();
+        g.lineWidth=5.8;g.strokeStyle='#000';g.beginPath();g.arc(.3,0,8.8,.55,Math.PI*2-.55);g.stroke();
+        g.restore();
+      };
+      function label(n,x,y,sz){
+        g.font=sz+'px Arial';g.textAlign='center';g.fillStyle='white';g.textBaseline='alphabetic';
+        g.fillText(String(n),x,y+sz*.345);
+      }
+      function one(u,v){
+        g.save();g.translate(u,v);
+        g.fillStyle='#14181f';g.fillRect(-200,-43,350,130);
+        g.globalAlpha=exposure;
+        if(!omit)badge(0,0,1);
+        label(dp,81,-3,69);
+        g.font='27px Microsoft YaHei';g.fillText('剩余可放置角色',-40,78);
+        label(slots,105,68,30);
+        for(const [x,n] of [[-96,18],[82,12]]){
+          g.fillStyle='#070809';g.fillRect(x-23,120,46,48);
+          g.globalAlpha=dim;
+          badge(x,120,.44);label(n,x,142.5,34);
+        }
+        g.restore();
+      }
+      one(1116,415);
+      if(copy)one(2336,415);
+      return LensHUD.read(g.getImageData(0,0,c.width,c.height));
+    }
+    return [{},{dp:0,slots:0},{dp:101,slots:2,scale:.7},{scale:.56},
+      {scale:1.42,dim:.5},{copy:true},{omit:true},{dp:8,slots:1,exposure:.56}].map(arg=>{
+        const h=sampleHUD(arg);
+        return h?[h.dp,h.slots,!!h.ambiguous,h.cards.map(c=>c.fee)]:null;
+      });
+  });
+  assert.deepEqual(got,[
+    [28,5,false,[18,12]],[0,0,false,[18,12]],[101,2,false,[18,12]],[28,5,false,[18,12]],
+    [28,5,false,[18,12]],[null,null,true,[]],null,[8,1,false,[18,12]]
+  ]);
+});
+
+check('部署栏连续预览、目标切换和晚到截图，均不更新队伍或藏品',async({page,$,act,click,get,emit,txt})=>{
+  const before=await get();
+  await emit({type:'state',target:'测试窗口 A',selection:2});
+  await act('hand','#capture');
+  assert.equal(await $('#readLayout').inputValue(),'hud');
+  const jpg=await page.evaluate(()=>{
+    let i=0;
+    LensHUD.read=()=>({dp:++i+22,slots:3,cards:[{fee:20,job:'近卫',box:[5,8,52,52],
+      hit:{accepted:true,items:[{name:'史尔特尔',score:.99}]}}]});
+    return fakeImage();
+  });
+  const request=id=>page.waitForFunction(id=>window.sent.includes('preview:'+id),id);
+  const send=id=>emit({type:'preview',id,jpg});
+  await click('#walkToggle');await request(1);await send(1);
+  await $('.handCard').waitFor();
+  assert.match(await txt('#candidates'),/未连续确认/);
+  assert.ok(await $('#applyImage').isDisabled());
+  await request(2);await send(2);
+  await page.waitForFunction(()=>document.querySelector('.handCard')?.dataset.trusted==='yes');
+  assert.match(await txt('#candidates'),/24/);
+  await click('#walkToggle');
+  assert.match(await txt('#readerMessage'),/已暂停/);
+  assert.equal(await txt('#applyImage'),'看完，关闭');
+  await click('#walkToggle');await request(3);
+  await emit({type:'state',target:'测试窗口 B',selection:3});await send(3);
+  assert.equal(await $('.handCard').count(),0);
+  assert.equal(await $('#frameView').getAttribute('width'),'1');
+  await click('#walkToggle');await request(4);
+  await emit({type:'preview',id:4,error:'窗口已关闭'});
+  assert.equal(await txt('#readerMessage'),'窗口已关闭');
+  assert.equal(await $('#walkToggle').getAttribute('aria-pressed'),'false');
+  await click('#escapeImage');
+  assert.deepEqual(await get(),before);
+  assert.ok(!await page.evaluate(()=>JSON.stringify(localStorage).includes('/9j/')));
+});
+
+check('授法读数逐人修正、空栏校验、手动确认与撤销，关闭后释放控件和画面',async({page,$,act,click,get,txt,image})=>{
+  const before=await get();
+  await click('[data-screen=about]');
+  await click('[data-action=sermonLab][data-v=storm]');
+  const cmd=(key,value)=>click('#sermonBoard [data-sact='+key+']'+(value?'[data-sv='+value+']':''));
+  const field=k=>$('#sermonBoard [data-sparam="sf_'+k+'"]');
+  await cmd('fPanel','params');
+  const original=await field('dp').inputValue();
+  await cmd('fHand');
+  assert.ok(await $('#readLayout').isDisabled());
+  await page.evaluate(()=>{
+    LensHUD.read=()=>({dp:76,slots:4,cards:[
+      {fee:3,job:'装置或召唤物',box:[0,70,60,60]},
+      {fee:24,job:'狙击',box:[60,70,60,60],hit:{accepted:true,items:[{name:'维什戴尔',score:.999}]}},
+      {fee:9,job:'特种',box:[120,70,60,60],hit:{accepted:true,items:[{name:'砾',score:.999}]}}
+    ]});
+  });
+  await $('#pictureFile').setInputFiles(await image());
+  await $('#handStatus').waitFor();
+  const selections=await page.locator('[data-passenger]').evaluateAll(nodes=>nodes.map(n=>n.value));
+  assert.deepEqual(selections,['','维什戴尔','']);
+  assert.ok(await $('#handDP').isDisabled());
+  assert.match(await txt('#handStatus'),/维什戴尔 24/);
+  await $('#handFee1').fill('');
+  assert.ok(await $('#applyImage').isDisabled());
+  await $('#handFee1').fill('26');
+  await $('[data-passenger="2"]').selectOption('维什戴尔');
+  assert.match(await txt('#handStatus'),/重复/);
+  await $('[data-passenger="2"]').selectOption('');
+  await $('#handStart').check();
+  await $('#handDP').fill('100');
+  assert.ok(await $('#applyImage').isDisabled());
+  await $('#handDP').fill('76');
+  await $('#handSlots').fill('7');
+  assert.ok(await $('#applyImage').isDisabled());
+  await $('#handSlots').fill('4');
+  await page.setViewportSize({width:335,height:740});
+  assert.ok(await $('#reader').evaluate(b=>b.scrollWidth<=b.clientWidth+1));
+  await click('#applyImage');
+  assert.equal(await field('dp').inputValue(),'76');
+  assert.equal(await field('reserve').inputValue(),'2');
+  assert.match(await txt('#sPanel'),/维什戴尔 · 实填/);
+  assert.equal(await $('#frameView').getAttribute('width'),'1');
+  assert.equal(await $('.handCard').count(),0);
+  await cmd('fUndoHand');
+  assert.equal(await field('dp').inputValue(),original);
+  assert.equal(await field('reserve').inputValue(),'0');
+  assert.doesNotMatch(await txt('#sPanel'),/维什戴尔 · 实填/);
+  await cmd('close');
+  await click('[data-screen=play]');
+  await act('picture','#team');
+  assert.ok(await $('#readLayout').isEnabled());
+  assert.equal(await $('#readLayout').inputValue(),'cards');
+  await click('#escapeImage');
+  assert.deepEqual(await get(),before);
+});

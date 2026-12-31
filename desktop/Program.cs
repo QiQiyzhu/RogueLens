@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.17.0.0")]
+[assembly: AssemblyVersion("0.18.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -53,6 +53,17 @@ sealed class Lens : Form {
             using(var bytes=new MemoryStream(pixels))
             using(var shot=Image.FromStream(bytes)){
                 if(shot.Width!=b.Width||shot.Height!=b.Height||pixels[0]!=0xff||pixels[1]!=0xd8)return false;
+            }
+            using(var hiDpi=new Bitmap(640,360)){
+                hiDpi.SetResolution(192,192);
+                using(var g=Graphics.FromImage(hiDpi)){
+                    g.Clear(Color.Black);
+                    g.FillRectangle(Brushes.White,560,280,80,80);
+                }
+                using(var bytes=new MemoryStream(Convert.FromBase64String(Reader.EncodePreview(hiDpi))))
+                using(var resultImage=new Bitmap(bytes)){
+                    if(resultImage.GetPixel(602,314).R<225||resultImage.GetPixel(301,157).R>25)return false;
+                }
             }
             using(var blank=new Bitmap(600,300)){
                 try{Reader.EncodePreview(blank);return false;}catch(InvalidOperationException){}
@@ -313,6 +324,46 @@ sealed class Lens : Form {
             await Task.Delay(250);
             using(var stream=new FileStream(test+".storm.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            // A neutral numeric fixture exercises the real image import path
+            // and bundled classifiers without requiring a game or saved frame.
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x);" +
+                "q('#sermonBoard [data-sact=fPanel][data-sv=params]').click();" +
+                "q('#sermonBoard [data-sact=fHand]').click();" +
+                "const c=document.createElement('canvas');c.width=1280;c.height=720;" +
+                "const g=c.getContext('2d');g.fillStyle='#263039';g.fillRect(0,0,1280,720);" +
+                "g.translate(1116,415);g.textAlign='center';" +
+                "function badge(x,y,s){g.save();g.translate(x,y);g.scale(s,s);" +
+                "g.beginPath();g.moveTo(-23,0);g.lineTo(0,-23);g.lineTo(23,0);g.lineTo(0,23);" +
+                "g.fillStyle='#fff';g.fill();g.strokeStyle='#000';g.lineWidth=5.8;" +
+                "g.beginPath();g.arc(.3,0,8.8,.55,Math.PI*2-.55);g.stroke();g.restore()}" +
+                "g.fillStyle='#fff';badge(0,0,1);g.font='69px Arial';g.fillText('28',81,20.8);" +
+                "g.font='27px Microsoft YaHei';g.fillText('剩余可放置角色',-40,78);" +
+                "g.font='30px Arial';g.fillText('5',105,78.35);" +
+                "badge(82,120,.44);g.font='34px Arial';g.fillText('12',82,154.23);" +
+                "c.toBlob(b=>{const d=new DataTransfer();d.items.add(new File([b],'test.png',{type:'image/png'}));" +
+                "q('#pictureFile').files=d.files;q('#pictureFile').dispatchEvent(new Event('change'))});})()");
+            done=false;
+            for(int i=0;i<80&&!done;i++){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "!!document.querySelector('#reader[open] #handStatus')")=="true";
+            }
+            if(!done)throw new Exception("Hand reader did not start");
+            string hand=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x);" +
+                "q('#handStart').click();" +
+                "return q('#handDP').value==='28' && q('#handSlots').value==='5' && " +
+                "q('#handFee0')?.value==='12' && !q('#applyImage').disabled})()");
+            if(hand!="true")throw new Exception("Hand digits mismatch");
+            await Task.Delay(200);
+            using(var stream=new FileStream(test+".hand.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            if(await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x);q('#applyImage').click();" +
+                "if(q('#reader').open||q('#frameView').width!==1||q('[data-sparam=sf_dp]').value!=='28')return false;" +
+                "q('[data-sact=fUndoHand]').click();return q('[data-sparam=sf_dp]').value!=='28'})()")!="true")
+                throw new Exception("Hand transfer or undo failed");
             Close();
         }catch(Exception ex){Fail(ex.ToString());}
     }
