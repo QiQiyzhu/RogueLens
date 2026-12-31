@@ -25,6 +25,7 @@ for x in facts["roster"]:
 assert set(facts["waves"]).issubset(names)
 for w in facts["waves"].values():
     assert len(w["bins"]) == 18 and sum(w["bins"]) == w["opening"]
+    assert [sum(x.values()) for x in w['groups']] == w['bins']
 file=ROOT/"docs"/"facts.js"
 file.write_bytes(("window.FACTS="+json.dumps(facts,ensure_ascii=False,separators=(',',':'))+";\n").encode('utf8'))
 print(len(stages),"stages,",len(cards),"cards,",len(facts["relics"]),"relics.")

@@ -12,7 +12,8 @@ const cards = new Map(db.cards.map(c => [c.name, c]));
 
 function advise(name, changes = {}, records = [], stage = stages.get(name)) {
   assert.ok(stage, '找不到关卡 ' + name);
-  const state = {name, d: 1, hard: false, depth: 0, cost: 0, roles: {}, relics: [], ore: 0, ...changes};
+  // N3 是第一个不对普通敌人生命打折的难度。
+  const state = {name, d: 3, hard: false, depth: 0, cost: 0, roles: {}, relics: [], ore: 0, ...changes};
   return E.advise(stage, cards.get(name), state, db, records);
 }
 
@@ -26,6 +27,45 @@ function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-9, actual + ' ≠ ' + expected);
 }
 
+test('重构和分队可以抵消拥挤，混乱费用随难度切换，不影响清晰状态',()=>{
+  for(const [d,fee] of [[0,0],[4,0],[5,2],[10,2],[11,3],[18,3]]){
+    assert.equal(advise('坏邻居',{d,cost:10,confusion:true}).cost,10+fee);
+    assert.equal(advise('坏邻居',{d,cost:10}).cost,10);
+  }
+  assert.equal(advise('坏邻居',{d:18,age:'拥挤',cluster:true,tech:true}).cap,5);
+  assert.equal(advise('坏邻居',{d:18,age:'拥挤'}).cap,2);
+  assert.equal(advise('坏邻居',{d:18,cost:10,age:'金融',confusion:true,relics:['巴别塔誓言']}).gap,11);
+});
+test('年代分期和种族分开处理，天灾显示该模式下总刺数',()=>{
+  for(const [d,gain] of [[5,1.2],[6,1.35],[11,1.35],[12,1.5]]){
+    const a=advise('坏邻居',{d,age:'魔王'});
+    assert.equal(enemy(a,'萨卡兹刀兵').power,Math.round(300*a.g*gain));
+    assert.equal(enemy(a,'猎狗').power,Math.round(150*a.g));
+  }
+  assert.equal(advise('坏邻居',{age:'天灾',hard:true}).fx.thorns,'2');
+  assert.equal(enemy(advise('坏邻居',{d:15,age:'奇观'}),'猎狗').health,Math.round(820*1.2*1.5));
+  assert.ok(advise('建制',{d:14}).alerts.some(t=>t.includes('印痕')));
+});
+test('假想对冲紧急切换同名模板，圣城按来源距离减伤',()=>{
+  const alt=enemy(advise('假想对冲',{hard:true,d:1}),'圣卫自动机');
+  assert.deepEqual([alt.health,alt.power,alt.armor],[10625,750,750]);
+  const a=advise('圣城'),e=enemy(a,'博卓卡斯替，圣卫铳骑');
+  const hit=(kind,far)=>E.trial(e,a,{kind,far,atk:10000,interval:1,count:1}).hit;
+  assert.equal(hit('phys',false),hit('phys',true)*5);
+  assert.equal(hit('true',false),hit('true',true));
+});
+test('戈渎不语逐段削减防御，覆盖击杀和多段取整',()=>{
+  const a=advise('坏邻居',{relics:['戈渎不语']});
+  assert.equal(enemy(a,'萨卡兹刀兵').armor,3070);
+  for(const count of [1,3,8])for(const atk of [150,2600,3400])for(const health of [600,50000,160000]){
+    const e={...enemy(a,'萨卡兹刀兵'),health};
+    let hp=health,n=0;
+    while(hp>0&&n<100000){hp-=Math.max(.05*atk,atk-70-Math.max(0,3000-100*n));n++;}
+    const result=E.trial(e,a,{atk,count,kind:'phys',interval:1});
+    assert.equal(result.cycles,Math.ceil(n/count));
+    assert.equal(result.sec,result.cycles-1);
+  }
+});
 test('数据包中关卡、攻略和藏品名称不重复，攻略指向有效关卡和能力', () => {
   assert.equal(stages.size, db.stages.length);
   assert.equal(cards.size, db.cards.length);
@@ -106,10 +146,12 @@ test('紧急替换专属敌人并叠加三围，普通版不受污染', () => {
   assert.equal(advise('朝谒', {hard: true}).hard, false);
 });
 
-test('仅 N0 敌方生命减 20%，攻击与防御不受影响', () => {
+test('N0 至 N2 分别减 20%、15%、10% 生命，N3 恢复基础值', () => {
   const e = enemy(advise('坏邻居', {d: 0}), '萨卡兹刀兵');
   assert.deepEqual([e.health, e.power, e.armor], [2240, 300, 70]);
-  assert.equal(enemy(advise('坏邻居', {d: 1}), '萨卡兹刀兵').health, 2800);
+  assert.equal(enemy(advise('坏邻居', {d: 1}), '萨卡兹刀兵').health, 2380);
+  assert.equal(enemy(advise('坏邻居', {d: 2}), '萨卡兹刀兵').health, 2520);
+  assert.equal(enemy(advise('坏邻居', {d: 3}), '萨卡兹刀兵').health, 2800);
 });
 
 test('N4 和 N7 分别提升精英生命和攻击，普通敌人仅叠加逐层难度', () => {

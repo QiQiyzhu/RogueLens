@@ -137,9 +137,11 @@ def stageStats(row):
 
 def enrich(rows):
     motions=defaultdict(set)
+    races=defaultdict(set)
     for rec in load(DB).json()['enemies']:
         first=rec['Value'][0]['enemyData']
         name=first['name']['m_value']
+        races[name].add('sarkaz' in (first['enemyTags']['m_value'] or []))
         if first['motion']['m_defined']:
             motions[name].add(first['motion']['m_value'])
     flags=defaultdict(set)
@@ -166,6 +168,7 @@ def enrich(rows):
         for i,e in enumerate(row['enemies']):
             name=e['name']
             air=motions.get(name,set())
+            if races[name]=={True}:e['sarkaz']=True
             e['flying']=True if air=={'FLY'} else False if air=={'WALK'} else None
             e['airPhase']='airPhase' in flags[name] or name in ('深池飞行兵','深池飞行大队队长')
             e['unblockable']=True if 'unblockable' in flags[name] else None

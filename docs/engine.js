@@ -14,8 +14,8 @@ const GUIDE={
   回费:'先上低费位，保证下一位能在漏怪前落地。检查本关是否限制自然回费。'
 };
 const GROWTH=[0,0,0,0,0,1,2,3,5,6,7,8,10,13,16,20,21,22,22];
-const LABELS={cap:'部署位 +',dp:'初始费 +',hp:'敌生命 -',atk:'敌攻击 -',def:'敌防御 -',phys:'物理易伤 +',arts:'法术易伤 +',true:'真实易伤 +',speed:'每 5 锭攻速 +',elite:'精英及领袖生命 +',strong:'精英及领袖三围 +',cost:'单人费用 +',cut:'物法减伤 +',faster:'敌移速与攻速 +'};
-const modLabel=m=>Object.entries(m).map(([k,v])=>(v<0?LABELS[k].replace('-','+'):LABELS[k])+Math.abs(v)+(['dp','cap','cost','speed'].includes(k)?'':'%')).join('，');
+const LABELS={cap:'部署位 +',dp:'初始费 +',hp:'敌生命 -',atk:'敌攻击 -',def:'敌防御 -',phys:'物理易伤 +',arts:'法术易伤 +',true:'真实易伤 +',speed:'每 5 锭攻速 +',elite:'精英及领袖生命 +',strong:'精英及领袖三围 +',cost:'单人费用 +',cut:'物法减伤 +',armorStart:'初始敌防 +',faster:'敌移速 +'};
+const modLabel=m=>Object.entries(m).map(([k,v])=>(v<0?LABELS[k].replace('-','+'):LABELS[k])+Math.abs(v)+(['dp','cap','cost','speed','armorStart'].includes(k)?'':k==='faster'?'%，敌攻速 +'+v:'%')).join('，');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+v)?+v:a));
 const normalize=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s·\-=：:「」『』"'“”‘’《》()，。,.!?【】]/gu,'');
 function detect(text,db){
@@ -53,7 +53,7 @@ function history(rows){
   return {n,win,ci,failures:Object.entries(failed).sort((a,b)=>b[1]-a[1])};
 }
 function mods(relics,ore){
-  const m={hp:1,atk:1,def:1,phys:1,arts:1,true:1,elite:1,strong:1,cap:0,dp:0,cost:0,cut:1,speed:0,faster:0};
+  const m={hp:1,atk:1,def:1,phys:1,arts:1,true:1,elite:1,strong:1,cap:0,dp:0,cost:0,cut:1,speed:0,faster:0,armorStart:0};
   for(const item of relics)for(const [k,v] of Object.entries(item.m)){
     if(['hp','atk','def','cut'].includes(k))m[k]*=1-v/100;
     else if(['elite','strong','phys','arts','true'].includes(k))m[k]*=1+v/100;
@@ -62,9 +62,41 @@ function mods(relics,ore){
   }
   return m;
 }
+const ERAS=['','天灾','魔王','苦难','金融','奇观','拥挤','哲学','繁荣','悖论'];
+function modifiers(d,state,mode){
+  const i=d<6?0:d<12?1:2,age=ERAS.includes(state.age)?state.age:'';
+  const confusion=state.confusion===true;
+  const burden=confusion?(d>=11?3:d>=5?2:0):0;
+  const extraCap=(state.tech===true?1:0)+(state.cluster===true?2:0);
+  const cost=burden+(age==='金融'?[2,3,5][i]:0);
+  const cap=extraCap-(age==='拥挤'?i+1:0);
+  const amp=[20,30,50][i],race=[20,35,50][i];
+  const hp=age==='奇观'?1+amp/100:1;
+  const power=age==='魔王'?1+race/100:1;
+  const thorns=age==='天灾'?mode.disasterThorns:mode.thorns;
+  const thornBonus=age==='天灾'?[100,150,200][i]:0;
+  const note={
+    天灾:'场上可能增加年代之刺，两种刺生命 +'+thornBonus+'%。额外的刺可能改变可用格。',
+    魔王:'带萨卡兹标签的敌人攻击 +'+race+'%。我方在印痕内无法主动撤退。仅计算已核实标签。',
+    苦难:'每次部署时损失当前生命的 '+[25,50,70][i]+'%。先检查落地治疗和远程火力。',
+    金融:'每位干员部署费 +'+[2,3,5][i]+'。商店价格也上浮 '+[50,50,100][i]+'%。',
+    奇观:'敌人生命 +'+amp+'%，构想负荷 +'+[1,1,2][i]+'。留好爆发和思绪空间。',
+    拥挤:'同时部署人数 −'+(i+1)+'。先给地面位、治疗和输出各留位置。',
+    哲学:'去伪存真有概率无法解读，别把下个节点当作稳定清理思绪的机会。',
+    繁荣:'我方生命上限 +'+amp+'%，留意宝箱，不要为开箱放空主路。',
+    悖论:'我方干员外观不易辨认，部署前记下站位和技能顺序。'
+  }[age]||'';
+  const details=[];
+  if(note)details.push(age+(age==='悖论'?'':'年代')+' · '+note);
+  if(confusion)details.push('思维混乱 · 每步扣 1 点目标生命，最低留 1。'+(burden?'部署费用 +'+burden+'。':'')+
+    (d>=18?'我方攻击和技力自然回复均降低 20%。试伤请填实际攻击。':'')+'第五层及之后的险路恶敌还有特殊机制。');
+  if(extraCap)details.push('重构与分队共增加 '+extraCap+' 个同时部署位。');
+  return {age,phase:['成型期','扩张期','鼎盛期'][i],cost,cap,burden,hp,power,thorns,thornBonus,details};
+}
 function advise(s,card,state,db,log){
   const d=clamp(state.d,0,18),hard=!!(state.hard&&s.hasEmergency), mode=hard?s.emergency:s;
   const depth=state.depth||parseInt(s.floor,10)||0;
+  const fx=modifiers(d,state,mode);
   const g=Math.pow(1+GROWTH[d]/100,depth);
   const relics=db.relics.filter(x=>state.relics.includes(x.name));
   const m=mods(relics,clamp(state.ore,0,999));
@@ -82,10 +114,13 @@ function advise(s,card,state,db,log){
     const defMod=!hard?1:pair==='“外道” / 竞赛级沙滩车'?1.5:pair==='信号灯 / 鸭爵'?1.4:1;
     const flatDef=hard&&pair==='谋求共识 / 魂灵涡流'?400:0;
     const special=(d>=14 && ['朝谒','魂灵朝谒'].includes(s.name) && e.name==='特雷西斯，黑冠尊主')?1.5:(d>=15&&e.name.includes('放逐的黑棺'))?2:1;
+    const alt=hard&&pair==='假想对冲 / 圣卫自动机';
+    const thorns=['饮泣之刺','年代之刺'].includes(e.name)?(1+(d>=3 ? .2 : 0))*(1+fx.thornBonus/100):1;
     return {...e,
-      health:e.hp==null?null:Math.round(e.hp*layerMod*levelMod*hpMod*(d===0?0.8:1)*mult('hp')*m.hp*special*(elite?m.elite*m.strong*(d>=4?1.2:1):1)),
-      power:e.attack==null?null:Math.round(e.attack*layerMod*levelMod*attackMod*mult('attack')*m.atk*(elite?m.strong*(d>=7?1.1:1):1)),
-      armor:e.defense==null?null:Math.round((e.defense+flatDef)*defMod*levelMod*mult('defense')*m.def*(elite?m.strong:1)),
+      health:e.hp==null?null:Math.round(e.hp*fx.hp*thorns*layerMod*levelMod*hpMod*([.8,.85,.9][d]??1)*mult('hp')*m.hp*special*(elite?m.elite*m.strong*(d>=4?1.2:1):1)),
+      power:e.attack==null?null:Math.round((alt?600:e.attack)*(e.sarkaz?fx.power:1)*layerMod*levelMod*attackMod*mult('attack')*m.atk*(elite?m.strong*(d>=7?1.1:1):1)),
+      armor:e.defense==null?null:Math.round(((alt?600:e.defense)+flatDef)*defMod*levelMod*mult('defense')*m.def*(elite?m.strong:1))+m.armorStart,
+      armorStart:m.armorStart,rangeGuard:s.name==='圣城'&&e.name==='博卓卡斯替，圣卫铳骑',
       mitigation:(d>=10&&elite ? .9 : 1)*m.cut*(pair==='不容拒绝 / 特雷西斯，黑冠尊主'?0.5:1),
       minor:e.optional||e.lifeCost===0
     };
@@ -107,9 +142,9 @@ function advise(s,card,state,db,log){
     if(parseInt(mode.enemyCount)>=40)need('清杂');
     if(!tags.length)need('清杂');
   }
-  const cap=mode.deployLimit==null?null:Math.max(0,mode.deployLimit+m.cap-(d>=10?1:0));
+  const cap=mode.deployLimit==null?null:Math.max(0,mode.deployLimit+m.cap+fx.cap-(d>=10?1:0));
   const dp=mode.initialDP==null?null:Math.min(s.name==='年代断层'?30:Infinity,mode.initialDP+m.dp);
-  const cost=state.cost>0?+state.cost+m.cost:0;
+  const cost=state.cost>0?+state.cost+m.cost+fx.cost:0;
   const gap=dp==null||!cost?null:Math.max(0,cost-dp);
   if(gap>0)need('回费');
   const roles={...state.roles};
@@ -131,26 +166,38 @@ function advise(s,card,state,db,log){
   if(s.name==='不容拒绝')alerts.push('特雷西斯在本关受到的物理和法术伤害额外减半，已计入单体试算。');
   if(gap>0)alerts.push('开局还差 '+gap+' 费才能放下首选干员。换低费起手或提前安排回费。');
   if(cap!==null&&cap<=4)alerts.push('同时部署仅 '+cap+' 位，提前留出换人和临时阻挡的空间。');
-  if(d>=14&&parseInt(mode.thorns,10)>0)alerts.push('N14 起，印痕内敌人受物法伤害减半。先拆刺或把输出区移出印痕。');
+  if(d>=14&&(parseInt(fx.thorns,10)>0||s.name==='建制'))alerts.push('N14 起，印痕内敌人受物法伤害减半。先拆刺或把输出区移出印痕。');
   if(d>=10&&core.some(e=>e.rank!=='普通'))alerts.push('精英和领袖受物法伤害降低 10%。把主力技能留给它们。');
   if(heavy)alerts.push('高防目标 · '+heavy.name+'，优先考虑法伤、真伤或破甲。');
+  if(s.name==='圣城')alerts.unshift('圣卫铳骑与伤害来源距离超过 2 格时，物法伤害减少 80%。N'+d+' 的圣卫坚盾持续 '+(d>=13?80:120)+' 秒。');
+  if(m.armorStart)alerts.unshift('戈渎不语使敌人开场额外增加 3000 防御。试算按每次受伤降 100，最多 30 次。');
   if(m.faster)alerts.push('滚动先祖加快敌方进攻，提前安排拦截与爆发。');
   if(state.relics.includes('阿纳萨羯磨')&&s.karmaPrts)alerts.unshift('阿纳萨羯磨改变本关分支。请打开变体资料，面板只按原关估算。');
-  if(['卫士不语功','奉献'].includes(s.name))alerts.unshift('指挥终端启动后可增加部署位。守住终端，别把潜在增量当起手位。');
+  if(['卫士不语功','奉献'].includes(s.name))alerts.unshift('指挥终端手动激活要 20 费，激活后部署位 +1。守住终端，别把增量当起手位。');
   if(['紧急授课','思维矫正'].includes(s.name))alerts.unshift('再部署时间减半。'+(d>=15?'黑棺血量翻倍，可在下方其他单位中估算击破时间。':'留好第二轮回转。'));
   if(s.name==='年代断层')alerts.unshift('起手费用上限 30。处理街头应急储备后再安排高费干员。');
   if(!depth)alerts.push('这个节点的层数不固定。选择实际层数后才会叠加逐层增幅。');
+  if(d>=16)alerts.push('纵向开路要额外消耗 1 个构想。选关前先核对余额。');
+  if(d>=17&&depth===3&&!state.relics.some(n=>['戈渎不语','奎萨图什塔允诺','霸迩萨狂言','以勒什呓语','未叙魔王残片'].includes(n)))alerts.unshift('进入灰铸迷城时会随机获得遭诅古物，请在收藏品里选中实际拿到的那件。');
+  if(state.confusion&&depth>=5&&s.category==='险路恶敌')alerts.unshift('思维混乱会触发首领额外机制，尽量先处理负荷。');
   const rows=log.filter(x=>x.name===s.name&&x.d===d&&x.hard===hard&&x.depth===depth);
-  return {s,card,level,label,blockers,tags,roles,requiredBlock:shield?.minBlock||0,missing,confirmed,unknown,alerts,cap,dp,cost,gap,mode,hard,d,depth,g,m,enemies,priority,history:history(rows),relics};
+  return {s,card,fx,level,label,blockers,tags,roles,requiredBlock:shield?.minBlock||0,missing,confirmed,unknown,alerts,cap,dp,cost,gap,mode,hard,d,depth,g,m,enemies,priority,history:history(rows),relics};
 }
 function trial(e,a,o){
   const physical=o.kind==='phys',arts=o.kind==='arts',raw=o.kind==='true';
   if(!e||!e.health||(!raw&&((physical&&e.armor==null)||(arts&&e.resistance==null))))return null;
   const atk=clamp(o.atk,1,1000000),interval=clamp(o.interval,.01,120),count=clamp(o.count,1,100);
-  const pre=raw?atk:physical?Math.max(.05*atk,atk-e.armor):atk*Math.max(.05,1-e.resistance/100);
-  const unit=pre*(raw?1:e.mitigation*(o.brand&&a.d>=14 ? .5 : 1))*a.m[o.kind];
-  const rate=interval/(1+a.m.speed/100),cycles=Math.ceil(e.health/(unit*count));
-  return {hit:Math.round(unit),cycles,sec:(cycles-1)*rate,dps:unit*count/rate};
+  const mag=(raw?1:e.mitigation*(o.brand&&a.d>=14 ? .5 : 1)*(o.far&&e.rangeGuard ? .2 : 1))*a.m[o.kind];
+  const variable=physical&&e.armorStart>0;
+  const damage=n=>mag*(raw?atk:physical?Math.max(.05*atk,atk-e.armor+(variable?Math.min(n*100,e.armorStart):0)):atk*Math.max(.05,1-e.resistance/100));
+  const rate=interval/(1+a.m.speed/100);
+  let left=e.health,hits=0;
+  if(variable)while(left>0&&hits<30){left-=damage(hits);hits++;}
+  if(left>0)hits+=Math.ceil(left/damage(hits));
+  const cycles=Math.ceil(hits/count);
+  const result={hit:Math.round(damage(0)),cycles,sec:(cycles-1)*rate,dps:damage(30)*count/rate};
+  if(variable)result.lastHit=Math.round(damage(Math.max(0,hits-1)));
+  return result;
 }
 
 // Stress-test the opening against an abstract service budget, in five-second buckets.
@@ -180,7 +227,26 @@ function pressure(bins,settings={}){
   return {base,best,choices,improves:!!best&&best.cumulative<base.cumulative-1e-6};
 }
 
-const api={pressure,ROLES,GUIDE,GROWTH,modLabel,clamp,normalize,detect,history,mods,advise,trial};
+function briefing(wave,advice){
+  const byName=new Map(advice.enemies.filter(e=>!e.minor).map(e=>[e.name,e]));
+  return wave.groups.map((group,i)=>{
+    const cues=new Set(),names=Object.keys(group);
+    for(const name of names){
+      const e=byName.get(name);if(!e)continue;
+      if(e.flying||e.airPhase)cues.add('准备对空');
+      if(e.minBlock>=3)cues.add('空出 '+e.minBlock+' 阻挡');
+      if(e.unblockable)cues.add('不能靠阻挡拦截');
+      if(e.rank==='领袖')cues.add('留技能给领袖');
+      else if(e.rank==='精英')cues.add('留意精英');
+      if(e.armor>=1000&&e.resistance!=null&&e.resistance<50)cues.add('高防，检查法伤');
+    }
+    const count=wave.bins[i];
+    if(count>=3&&count===Math.max(...wave.bins))cues.add('出场密集，准备清杂');
+    return {sec:i*5,count,label:names.map(n=>n+' ×'+group[n]).join('、'),cues:[...cues]};
+  });
+}
+
+const api={ERAS,modifiers,briefing,pressure,ROLES,GUIDE,GROWTH,modLabel,clamp,normalize,detect,history,mods,advise,trial};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.Engine=api;
 })(globalThis);

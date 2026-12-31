@@ -59,7 +59,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "normal"
+        "variant": "normal",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀兵",
@@ -76,7 +77,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "残党萨克斯手",
@@ -395,7 +397,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "战术弩手",
@@ -429,7 +432,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -563,7 +567,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹狙击手",
@@ -580,7 +585,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀兵",
@@ -597,7 +603,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "弑君者",
@@ -765,7 +772,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "冰原卫法者",
@@ -899,7 +907,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽战士",
@@ -916,7 +925,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽战车",
@@ -950,7 +960,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -1084,7 +1095,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀兵",
@@ -1101,7 +1113,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫劝导者",
@@ -1118,7 +1131,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -1135,7 +1149,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -1286,7 +1301,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "弧光突击队",
@@ -1420,7 +1436,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀兵",
@@ -1437,7 +1454,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "游击队传令兵",
@@ -1471,7 +1489,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -1605,7 +1624,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀兵",
@@ -1622,7 +1642,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹哨兵",
@@ -1639,7 +1660,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹魔剑士",
@@ -1656,7 +1678,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -1790,7 +1813,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "变异巨岩蛛",
@@ -1841,7 +1865,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -1958,7 +1983,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "暴走食虫花",
@@ -2143,7 +2169,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹子裔工匠",
@@ -2160,7 +2187,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹子裔补给车",
@@ -2279,7 +2307,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-NO_大棋一盘",
@@ -2345,7 +2374,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽吞噬者",
@@ -2362,7 +2392,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫劝导者",
@@ -2379,7 +2410,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -2513,7 +2545,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "枯朽之种",
@@ -2698,7 +2731,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀兵",
@@ -2715,7 +2749,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹穿刺手",
@@ -2732,7 +2767,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -2849,7 +2885,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "大君之触",
@@ -3438,7 +3475,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -3455,7 +3493,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -3572,7 +3611,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "诺伯特平民",
@@ -3623,7 +3663,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹悖谬暴虐兵长",
@@ -3640,7 +3681,8 @@
         "unblockable": null,
         "minBlock": 3,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -3657,7 +3699,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -3791,7 +3834,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫劝导者",
@@ -3808,7 +3852,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -3825,7 +3870,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -3842,7 +3888,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -3959,7 +4006,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -3976,7 +4024,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -4161,7 +4210,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -4446,7 +4496,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫劝导者",
@@ -4463,7 +4514,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -4480,7 +4532,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "圣卫自动机",
@@ -4765,7 +4818,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "寒霜",
@@ -4799,7 +4853,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "深池逐火战士",
@@ -4833,7 +4888,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -4850,7 +4906,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -4967,7 +5024,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹狙击手",
@@ -4984,7 +5042,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽战士",
@@ -5001,7 +5060,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "逐腐兽",
@@ -5035,7 +5095,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -5052,7 +5113,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -5069,7 +5131,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -5254,7 +5317,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -5439,7 +5503,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹子裔工匠",
@@ -5456,7 +5521,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹子裔补给车",
@@ -5490,7 +5556,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹王庭军战士",
@@ -5507,7 +5574,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹王庭军术师",
@@ -5524,7 +5592,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -5641,7 +5710,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽战士组长",
@@ -5658,7 +5728,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽战车",
@@ -5826,7 +5897,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "残党乐团长笛手",
@@ -5994,7 +6066,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "凋零骑士",
@@ -6011,7 +6084,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹王庭军战士",
@@ -6028,7 +6102,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫劝导者",
@@ -6045,7 +6120,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -6062,7 +6138,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -6079,7 +6156,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -6196,7 +6274,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀术师",
@@ -6213,7 +6292,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "恶尘源石虫",
@@ -6247,7 +6327,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "渎罪奇美拉",
@@ -6264,7 +6345,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "“慰朽灵幛”",
@@ -6281,7 +6363,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -6449,7 +6532,8 @@
         "unblockable": null,
         "minBlock": 3,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "枯朽萃聚使徒",
@@ -6617,7 +6701,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "聚焦魂灵残迹",
@@ -6634,7 +6719,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫劝导者",
@@ -6651,7 +6737,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -6668,7 +6755,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -6685,7 +6773,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -6836,7 +6925,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "狙击步兵组长",
@@ -6904,7 +6994,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -6921,7 +7012,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -7240,7 +7332,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "魂灵涡流",
@@ -7257,7 +7350,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "棱镜魂灵残迹",
@@ -7274,7 +7368,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "殉亡魂灵圣杯",
@@ -7291,7 +7386,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "粹影魂灵法骸",
@@ -7308,7 +7404,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "圣卫自动机",
@@ -7880,7 +7977,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "鸭爵",
@@ -7986,7 +8084,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "“街头闲汉”",
@@ -8037,7 +8136,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -8054,7 +8154,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-NO_守望的河水",
@@ -8092,7 +8193,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀兵",
@@ -8109,7 +8211,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹狙击组长",
@@ -8126,7 +8229,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -8143,7 +8247,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-NO_卫士不语功",
@@ -8287,7 +8392,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "“街头闲汉”",
@@ -8321,7 +8427,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -8338,7 +8445,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-NO_或然面纱",
@@ -8376,7 +8484,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹刀兵",
@@ -8393,7 +8502,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹悖谬谍报官",
@@ -8410,7 +8520,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -8427,7 +8538,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-NO_奉献",
@@ -8571,7 +8683,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹王庭军战士",
@@ -8588,7 +8701,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-NO_离歌的庭院",
@@ -8626,7 +8740,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽战士",
@@ -8643,7 +8758,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹王庭军术师",
@@ -8660,7 +8776,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "流浪工匠“修补工头”",
@@ -8677,7 +8794,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -8694,7 +8812,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-NO_赴敌者",
@@ -8889,7 +9008,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "雪怪小队",
@@ -8974,7 +9094,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -8991,7 +9112,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-DF_时光凯旋",
@@ -9068,7 +9190,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "泥岩巨像",
@@ -9221,7 +9344,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -9238,7 +9362,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -9255,7 +9380,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-DF_紧急授课",
@@ -9295,7 +9421,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "仁慈之触",
@@ -9386,7 +9513,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹术师组长",
@@ -9403,7 +9531,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹恶咒者",
@@ -9420,7 +9549,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "守墓石像",
@@ -9471,7 +9601,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -9488,7 +9619,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-DF_思维矫正",
@@ -9528,7 +9660,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹王庭军战士",
@@ -9545,7 +9678,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹王庭军术师",
@@ -9562,7 +9696,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "魂灵涡流",
@@ -9579,7 +9714,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "魂灵涡流",
@@ -9596,7 +9732,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-DF_魂灵朝谒",
@@ -9635,7 +9772,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "圣卫自动机",
@@ -9669,7 +9807,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹狙击手",
@@ -9686,7 +9825,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "深池飞行大队队长",
@@ -9792,7 +9932,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "认真的“阿咬”",
@@ -9843,7 +9984,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-DF_授法",
@@ -9966,7 +10108,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "奎隆，摩诃萨埵权化",
@@ -9983,7 +10126,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "特雷西斯，黑冠尊主",
@@ -10000,7 +10144,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "曼弗雷德",
@@ -10017,7 +10162,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "菈玛莲",
@@ -10034,7 +10180,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "歌利亚",
@@ -10051,7 +10198,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "凯尔希",
@@ -10102,7 +10250,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹恶咒者",
@@ -10119,7 +10268,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "终曲合声",
@@ -11065,7 +11215,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "狙击步兵组长",
@@ -11099,7 +11250,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫归乡者",
@@ -11116,7 +11268,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽吞噬者",
@@ -11133,7 +11286,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹迷宫织咒者",
@@ -11150,7 +11304,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       }
     ],
     "tomimi": "https://tomimi.dev/zh/stages/ISW-SP_继承",
@@ -11547,7 +11702,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "圣卫自动机",
@@ -11619,7 +11775,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "源石畸变体",
@@ -11704,7 +11861,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "“锈铜”奥尔默·英格拉",
@@ -12044,7 +12202,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "高普尼克",
@@ -12218,7 +12377,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹狙击手",
@@ -12235,7 +12395,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "炮手",
@@ -12337,7 +12498,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "狙击步兵组长",
@@ -12490,7 +12652,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹枯朽吞噬者",
@@ -12507,7 +12670,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "雪怪小队凿冰人",
@@ -13089,7 +13253,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "萨卡兹狙击组长",
@@ -13106,7 +13271,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "炮击组长",
@@ -13276,7 +13442,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "迷珍巧械",
@@ -13616,7 +13783,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "腐败骑士",
@@ -13633,7 +13801,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "凋零骑士",
@@ -13650,7 +13819,8 @@
         "unblockable": null,
         "minBlock": null,
         "optional": true,
-        "variant": "shared"
+        "variant": "shared",
+        "sarkaz": true
       },
       {
         "name": "“左手”泰特斯·白杨",

@@ -32,6 +32,9 @@ for item in data["items"].values():
         modifiers.update(cost=2,cut=20)
         if name!="终结的骨架":
             modifiers.update(atk=-20)
+    if name=="巴别塔誓言":modifiers.update(cost=3)
+    if name=="死仇时代的恨意":modifiers.update(atk=-20)
+    if name=="戈渎不语":modifiers.update(armorStart=3000)
     if name=="阿纳萨羯磨":modifiers.update(elite=50)
     if name=="霸迩萨狂言":modifiers.update(strong=20)
     if name=="滚动先祖":modifiers.update(hp=-30,faster=30)

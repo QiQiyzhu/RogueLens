@@ -4,6 +4,16 @@ const assert=require('node:assert/strict');
 const E=require('../docs/engine.js');
 global.window={};require('../docs/facts.js');
 const db=window.FACTS;
+test('所有开局敌种分桶与原统计一致，有飞行目标的关卡能提示对空',()=>{
+  for(const [name,w] of Object.entries(db.waves)){
+    const s=db.stages.find(x=>x.name===name);
+    const a=E.advise(s,null,{roles:{},d:15,relics:[]},db,[]);
+    assert.deepEqual(w.bins,w.groups.map(g=>Object.values(g).reduce((a,b)=>a+b,0)));
+    const plan=E.briefing(w,a);assert.equal(plan.length,18);
+    for(const g of w.groups)for(const n of Object.keys(g))assert.ok(a.enemies.some(x=>x.name===n),n);
+    if(name==='浮空城接舷战')assert.ok(plan.some(x=>x.cues.includes('准备对空')));
+  }
+});
 test('高阻挡先核对空余格数，同时尊重三挡和四挡的不同门槛',()=>{
   const run=(name,block)=>E.advise(db.stages.find(x=>x.name===name),db.cards.find(x=>x.name===name),{d:15,block,relics:[],roles:{阻挡:1,对空:1,清杂:1}},db,[]);
   assert.ok(run('浮空城接舷战',0).unknown.includes('阻挡'));
@@ -53,7 +63,7 @@ test('清杂位未就绪时仍有积压，技能窗口在合法选项中最早�
 test('特殊紧急修正按关名和敌人分别判定',()=>{
   function first(name,target){
     const s=db.stages.find(x=>x.name===name);
-    return E.advise(s,null,{d:1,roles:{},relics:[],hard:true},db,[]).enemies.find(e=>e.name===target);
+    return E.advise(s,null,{d:3,roles:{},relics:[],hard:true},db,[]).enemies.find(e=>e.name===target);
   }
   let e=first('安全检查','萨卡兹迷宫归乡者');
   assert.equal(e.health,Math.round(e.hp*1.3*db.stages.find(x=>x.name==='安全检查').emergency.hpPct/100));

@@ -47,6 +47,32 @@ function scenario(name, check) {
   });
 }
 
+scenario('局内年代影响费用，复盘可还原，新局只保留重构常驻加成',async ({page,$,click,text,metrics,change})=>{
+  await $('#difficulty').selectOption('18');await change('#cost','10');await click('environment');
+  await $('#run_age').selectOption('金融');await $('#run_confusion').check();
+  await $('#run_tech').check();await $('#run_cluster').check();
+  assert.match(await text('#runPreview'),/单人费用 \+8/);
+  await click('applyRun');assert.equal((await metrics())[1],'8');
+  assert.match(await text('#tactics'),/首选需 18 费/);
+  await click('outcome','pass');await click('submitRun','pass');
+  await click('reset');await click('confirmReset');
+  assert.equal((await metrics())[1],'6');
+  await page.reload();await click('history');await click('replay','0','#entries');
+  assert.equal((await metrics())[1],'8');assert.match(await text('#tactics'),/首选需 18 费/);
+});
+scenario('开局计时能校准、倍速和暂停，结束后可从起点再看',async ({page,$,click,text})=>{
+  await click('clock');assert.equal(await $('#clockBins button').count(),18);
+  await click('seek','30','#clockBins');
+  assert.equal(await text('#clockTime'),'00:30');assert.match(await text('#clockRows'),/猎狗 ×2/);
+  await click('speed');assert.equal(await text('#tickSpeed'),'2×');
+  await click('tick');await page.waitForFunction(()=>document.getElementById('clockTime').innerText!=='00:30');
+  await click('tick');assert.equal(await text('#tickToggle'),'继续');
+  await $('#clockRange').fill('90');assert.match(await text('#clockRows'),/参考结束/);
+  await click('tick');assert.equal(await text('#tickToggle'),'暂停');
+  await page.keyboard.press('Escape');await click('clock');assert.equal(await text('#clockTime'),'00:00');
+  await page.setViewportSize({width:320,height:630});
+  assert.ok(await $('#modal').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+});
 scenario('终结系列可同时持有且叠加起手费用',async ({click,$,text,change})=>{
   await change('#cost','8');await click('relics');await $('#qrel').fill('终结');
   await click('toggleRelic','终结的骨架');await click('toggleRelic','终结的躯体');
@@ -209,12 +235,12 @@ scenario('交换再返回保留自选层数和倍率', async ({$, click, metrics
 scenario('单体试算按首击为零秒计算，校验输入并切换目标', async ({page, $, click, text}) => {
   await $('#difficulty').selectOption('1');
   await $('#intel').getByRole('button', {name: '猎狗', exact: true}).click();
-  assert.match(await text('#modalBody'), /血量 820/);
+  assert.match(await text('#modalBody'), /血量 697/);
   await $('#kind').selectOption('true');
   await $('#atk').fill('100');
   await $('#interval').fill('0.5');
   await $('#count').fill('2');
-  assert.match(await text('#result'), /5 次攻击\s+约 2\.00 秒/);
+  assert.match(await text('#result'), /4 次攻击\s+约 1\.50 秒/);
   await $('#atk').fill('1000');
   assert.match(await text('#result'), /1 次攻击\s+约 0\.00 秒/);
   await $('#count').fill('1.5');
