@@ -38,10 +38,10 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
     }});
 
   function init(){
-    lab.init();
+    lab.init(sample==='sweep');
     const v=make({...source,name:'授法',depth:6,hard:false});
     ctx=U.prepare(T.assemble(v),roster(source,v),{chaos:source.confusion});
-    const wanted=sample==='power'?['伊内丝','玛恩纳','维娜·维多利亚','Mon3tr','阿米娅','蕾缪安','维什戴尔']:sample?['Mon3tr','蕾缪安','逻各斯','维什戴尔','伊内丝','玛恩纳','伊桑']:U.formation(ctx);
+    const wanted=(sample==='power'||sample==='sweep')?['伊内丝','玛恩纳','维娜·维多利亚','Mon3tr','阿米娅','蕾缪安','维什戴尔']:sample?['Mon3tr','蕾缪安','逻各斯','维什戴尔','伊内丝','玛恩纳','伊桑']:U.formation(ctx);
     cfg={wanted,pins:sample?{Mon3tr:{boat:2,at:'D7'}}:{},prior:{},ready:{},missing:[],
       first:10,gaps:[10,10,10],extend:0,pause:false,stacks:0,flex:1,funds:40,reserve:0,lead:1.5,spacing:.8,
       shadow:[[],[],[]],locked:[[],[],[]],meds:['',''],every:0,uptime:1,chain:true,pure:0,
@@ -52,11 +52,11 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
     sample=standalone;
     source=sample?example():structuredClone(read());
     source.name='授法';source.depth=6;source.hard=false;
-    if(sample==='power'){source.ore=95;source.relics.push(...lab.presets);}
+    if((sample==='power'||sample==='sweep')){source.ore=95;source.relics.push(...lab.presets);}
     init();
-    if(sample==='power')tab='fight';
+    if((sample==='power'||sample==='sweep'))tab='fight';
     box.innerHTML=`<div class="sShell">
-      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${sample==='power'?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
+      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
         <div class="sSpace"></div>${btn('source','',sample?'用本局队伍':'试 N18 示例')}${btn('close','','关闭　×',false,'bare')}</div>
       <div class="sStrip" id="sStrip"></div>
       <div class="sWork">
@@ -95,9 +95,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
     $('sStrip').innerHTML=`<b>N${ctx.view.d} · 第六层</b><span>奎隆 ${num(ctx.enemy.health)} × 2</span>
       <span>防 ${num(ctx.enemy.armor)} · 抗 ${ctx.enemy.resistance}</span><span>${ctx.view.cap} 部署位 · ${ctx.crew.length} 人</span><span>${source.ore||0} 源石锭</span>
       <span>${ctx.chaos?'思维混乱':'无混乱'}${source.relics.includes('阿纳萨羯磨')?' · 羯磨':''}</span>`;
-    $('sSeek').max=k.end;
-    $('sMarkers').innerHTML=k.trips.map((w,i)=>`<i style="left:${pct(w.start/k.end)};width:${pct((w.stop-w.start)/k.end)}">${tags[i]}</i>`).join('')+
-      `<i class="sLast" style="left:${pct(k.debut/k.end)};right:0">决战</i>`;
+    $('sSeek').max='';
     $('sMessage').textContent=`拟送 ${plan.count} 人 · 决战可用 ${z.final.length} 人 · `+
       (z.need.need?'正面需留住奎隆至少 '+ft(z.need.need):z.need.hides.length?'部分触发点落在传送中':'按无阻挡路线校时');
     paint();
@@ -212,7 +210,14 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
   }
   function seek(t){
     const {k,need}=z;
-    t=clock=limit(Math.round(t),0,k.end);
+    const tail=tab==='fight'&&lab.selection()?.sweep?lab.selection():null;
+    const cap=tail?k.debut+tail.until:k.end;
+    if(+$('sSeek').max!==cap){
+      $('sSeek').max=cap;
+      $('sMarkers').innerHTML=k.trips.map((w,i)=>`<i style="left:${pct(w.start/cap)};width:${pct((w.stop-w.start)/cap)}">${tags[i]}</i>`).join('')+
+        `<i class="sLast" style="left:${pct(k.debut/cap)};right:0">决战</i>`;
+    }
+    t=clock=limit(Math.round(t),0,cap);
     zone=+(t>=k.transfer);
     const fight=tab==='fight'&&zone&&lab.current(t);
     const file=z.files[zone],live=fight?fight.live:file.lights.filter(q=>q.t<=t&&q.stop>t);
@@ -221,16 +226,18 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
     for(const r of k.spawns){
       if(r.at>cursor)break;
       const sample=fight?lab.lookup(r,cursor):cursor;
-      const pos=sample==null?null:U.where(r,sample);
+      const path=tail&&r.phase===2?{...r,stop:r.eta}:r;
+      const pos=sample==null?null:U.where(path,sample);
       if(pos&&pos[0]>=zone*16&&(zone||pos[0]<14))visible.push({r,pos});
     }
+    if(fight)visible.push(...lab.inFlight(cursor));
     const boss=fight?.done?null:U.position(ctx,k,cursor,cfg.hold?need.need:0);
     const boat=k.trips.find(w=>t>=w.start&&t<w.stop);
     const stage=t<k.open?'入定':t<k.ko?boat?'承三身 '+tags[boat.i]:'自在':t<k.transfer?'重生':t<k.debut?'转场':'无忧觉';
     const relative=zone?t-k.debut:boat?t-boat.start:0;
     const upcoming=k.storms.find(p=>p.hit>=t&&p.hit<k.end);
     const arrival=!cfg.hold&&!zone&&t<k.ko&&U.advance(k,t)>=need.raw||zone&&t>=k.goal;
-    const note=fight?(fight.over?'已停止，停在结算帧':fight.done?'击倒首领 · 尚需清场':'点操作行定位开技与站位'):arrival?'无阻挡时已到终点':upcoming&&upcoming.t<=t?'落雷倒计时 '+ft(upcoming.hit-t):
+    const note=fight&&tail?(fight.done?'已击倒首领 · 继续看首批去向':'点操作或敌人查看时间'):fight?(fight.over?'已停止，停在结算帧':fight.done?'击倒首领 · 尚需清场':'点操作行定位开技与站位'):arrival?'无阻挡时已到终点':upcoming&&upcoming.t<=t?'落雷倒计时 '+ft(upcoming.hit-t):
       tab==='ride'||tab==='crew'?['点击格子查看','点可登船格禁用或恢复','点船道标记减速'][['look','lock','shade'].indexOf(mode)]:
       tab==='adds'?'橙线为所选路径':tab==='end'?'绿格为所选射程':'棕格为火焰十字范围';
     $('sSeek').value=t;
@@ -257,9 +264,12 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster}){
       const next=s.next;
       const at=next?next.t-s.at:null;
       const cue=next?`${ft(at)} 后　${esc(next.name)} ${next.manual?'开技':esc(next.label)}`:
+        tail?(s.done?'首领已倒 · 场上 '+s.left+' 个增援':'已列操作全部完成'):
         s.done?`首领倒下时仍有 ${started.rest} 个已计增援`:'已列操作全部完成';
       $('sRead').innerHTML=lab.graph(s)+`<div id="sfNext"><span>${cue}</span><span>余 ${s.dp} 费 · 物法 ${pct(s.amount)}</span></div>`;
-      $('sFast').innerHTML=[[-z.k.debut+z.k.transfer,'转场'],[0,'现身'],[fr(10),'首团火'],[fr(20),'增援'],[started.until,'看结果']].map(([n,w])=>btn('fTime',n,w)).join('');
+      const marks=tail?[[-z.k.debut+z.k.transfer,'转场'],[0,'现身'],[fr(20),'增援'],[tail.fall??tail.until,'首领'],[tail.until,'末帧']]:
+        [[-z.k.debut+z.k.transfer,'转场'],[0,'现身'],[fr(10),'首团火'],[fr(20),'增援'],[started.until,'看结果']];
+      $('sFast').innerHTML=marks.map(([n,w])=>btn('fTime',n,w)).join('');
       $('sMessage').textContent=lab.summary();
     }
 

@@ -347,12 +347,12 @@ function create(party,all,places,h,plan){
     return true;
   }
   function start(p,t,foe){
-    if(p.using||t<p.enter||t<0||p.sp+EPS<p.u.skill.sp||!foe?.pos||
+    if(p.using||t<p.enter||t<0||p.sp+EPS<p.u.skill.sp||!foe||
       t<p.wait)return;
     const gate=p.m.gates?.[p.casts.length];
     if(gate!=null&&t<frame(gate))return;
     const area=p===doctor&&token?.low.active?token.low.active:p.m.active;
-    if(!area.has(foe.pos.key))return;
+    if(foe.pos?!area.has(foe.pos.key):!plan.wave?.inRange(p,area))return;
     if(p===doctor&&!token||p===queen&&!oathReady(t))return;
     // Delaying a human command starts at the first legal opportunity,
     // not before the last SP tick or before the boss enters range.
@@ -400,7 +400,7 @@ function create(party,all,places,h,plan){
     p.ready=t+interval(p,p.u.v.seconds,t,h);
   }
   function strike(p,t,foe,deal){
-    if(t<p.ready||t<p.enter||!foe||foe.life<=EPS)return;
+    if(t<p.ready||t<p.enter||!foe||foe.life<=EPS&&foe.pos)return;
     const list=plan.wave?plan.wave.targets(p,foe):p.cover.has(foe.pos.key)?[foe]:[];
     if(!list.length)return;
     const a=power(p),s=p.u.skill;
@@ -412,10 +412,12 @@ function create(party,all,places,h,plan){
       cast.hits++;cast.damage+=amount;cast.last=t/FPS;p.skillHits++;
       if(p===doctor)jump(p,p,patients(),token,a*p.kit.ability.heal_scale,t);
     }else{
-      deal(p,list[0],a,'arts',t,h);
+      const hit=deal(p,list[0],a,'arts',t,h);
       p.ordinary++;
-      if(p.kind==='chimera'&&p.sp<s.sp){
-        charge(p,(p.kit.one['amiya_t_1[atk].sp']||0)+(p.kit.gear.sp||0)+(p.u.field?.spHit||0));
+      if(p.kind==='chimera'&&p.sp<s.sp&&hit>0){
+        const elite=['精英','领袖'].includes(list[0].r.enemy.rank);
+        const kill=list[0].life<=EPS?p.kit.one['amiya_t_1[kill].sp']||0:0;
+        charge(p,(p.kit.one['amiya_t_1[atk].sp']||0)+(elite?p.kit.gear.sp||0:0)+kill+(p.u.field?.spHit||0));
         p.manaEvents++;
       }
     }

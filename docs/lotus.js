@@ -194,7 +194,9 @@ function watch(crew,foes,t,h){
 // Only the focus worksheet can attach a hit ledger. Omit talents
 // without a modelled trigger and leave the independent duel path alone.
 function settle(p,f,amount,t,h,type){
-  const n=clamp(amount,0,f.life);
+  // Hit counters (such as Iron Spearheads) lose a single unit even to
+  // a lethal-looking hit. The damage ledger records actual life lost.
+  const n=f.path?.counter&&amount>0?Math.min(1,f.life):clamp(amount,0,f.life);
   if(n<=EPS)return;
   if(f.firstHit==null){f.firstHit=t/h.fps;f.firstHitBy=p.u.name;}
   if(p.first==null)p.first=t/h.fps;
@@ -403,6 +405,7 @@ function arrow(p,f,t,h){
   if(t-p.last>=step(z.duration||0,h.fps))p.stacks=0;
   p.last=t;
   p.stacks=Math.min(p.stacks+1,z.max_stack_cnt||0);
+  p.contact[f.index]??=0;
   const boost=p.using&&p.contact[f.index]++<(m.max_stack_cnt??1);
   if(boost)sluggish(f,m.sluggish,t,h);
   const raw=p.form.atk*p.form.scale*(boost?m.atk_scale||1:1)*(g.atk_scale||1);
@@ -1054,9 +1057,14 @@ function focus(moves,enemy,positions,waves,opts){
   h.knight=party.find(p=>p.kind==='liberator');
   const life=opts.record?[]:null;
   let next=0,last=opts.tactics?-(opts.prelude||0):0,bursts=0;
-  for(let t=0;t<=steps;t++){
-    f.pos=positions[Math.min(t,positions.length-1)];
-    f.lastPos=f.pos;
+  // Stop the boss clock at its own exit. Only after a confirmed KO can
+  // the remaining group continue. Never grant extra time to hit a boss.
+  const limit=Math.max(steps,opts.sweepUntil??steps);
+  let ended=0;
+  for(let t=0;t<=limit;t++){
+    ended=t;
+    f.pos=alive(f)?positions[Math.min(t,positions.length-1)]:null;
+    if(f.pos)f.lastPos=f.pos;
     board(t);
     opts.wards?.tick(t,all,direct,f);
     if(h.wave)h.wave.advance(t,foes,all,direct);
@@ -1090,12 +1098,12 @@ function focus(moves,enemy,positions,waves,opts){
       punch(enemy.decaySource,enemy,800,'element',t,h);
       enemy.dot+=fps;
     }
-    if(life&&(life.at(-1)?.remaining!==f.life||!(t%fps)||t===steps||!alive(f)||waves[next-1]?.t===t))
+    if(life&&(life.at(-1)?.remaining!==f.life||!(t%fps)||t===steps||waves[next-1]?.t===t))
       life.push({t,remaining:f.life,living:party.filter(p=>p.up).length});
-    if(!alive(f))break;
+    if(alive(f)?t>=steps:!opts.sweepUntil||!h.wave?.pending(t))break;
   }
-  if(opts.tactics&&!direct)for(const p of all)if(p.up)heal(p,f.death==null?steps:step(f.death,fps),last);
-  return {party,support,remaining:f.life,damage:f.initial-f.life,fall:f.death,first:f.firstHit,bursts,
+  if(opts.tactics&&!direct)for(const p of all)if(p.up)heal(p,ended,last);
+  return {party,support,remaining:f.life,damage:f.initial-f.life,fall:f.death,first:f.firstHit,bursts,ended,
     count:next,life,hits:f.hits};
 }
 

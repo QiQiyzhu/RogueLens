@@ -55,7 +55,7 @@ function cash(s,w){
     release=c.t+gap;
   }
   let money=s.dp,i=0,since=-Infinity;
-  for(let t=-s.prelude;t<=s.steps;t++){
+  for(let t=-s.prelude;t<=Math.max(s.steps,w.ended);t++){
     if(t> -s.prelude)money=Math.min(s.max,money+s.rate/30);
     money=Math.min(s.max,money+(credits.get(t)||0));
     if(i<bills.length&&t===bills[i].t){
@@ -80,7 +80,7 @@ function ledger(s,w){
     assert.ok(s.z.final.includes(m.spec.u));
     assert.ok(!busy.has(m.key));busy.add(m.key);
     if(m.core){assert.ok(!busy.has(m.core.key));busy.add(m.core.key);}
-    if(!s.opts.allowLane)assert.ok(!s.road.dwell.has(m.key));
+    if(!s.opts.allowLane&&(w.fall==null||m.at<=w.fall))assert.ok(!s.road.dwell.has(m.key));
     if(p.dead)assert.ok(p.end!=null&&p.fallsTo);
   }
   assert.ok(w.party.length<=s.slots);
@@ -103,7 +103,7 @@ function ledger(s,w){
     assert.ok(e.damage>0&&Number.isFinite(e.hp));
     assert.ok(e.key===T.tileKey(T.cell(e.key)));
   }
-  return {events:i,frames:w.fall==null?s.steps+1:frame(w.fall)+1};
+  return {events:i,frames:w.ended+1};
 }
 function replay(s,order,over={}){
   const w=N.run(s,order,{...over,trace:true});

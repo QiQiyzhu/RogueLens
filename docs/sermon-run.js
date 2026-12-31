@@ -14,7 +14,7 @@ const val=(n,min,max,def)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):def;
 const sec=x=>x/FPS;
 const location=m=>S.coord(m.pos)+P.ARROW[m.dir]+(m.core?' / '+S.coord(m.core.pos):'');
 const canHit=s=>s.powerKit||s.idle.attack||s.active.attack&&s.canPress;
-const signature=q=>q.spec.u.name+'@'+q.key+'/'+q.dir+'/'+(q.core?.key??'')+'/'+(q.hold||0);
+const signature=q=>q.spec.u.name+'@'+q.key+'/'+q.dir+'/'+(q.core?.key??'')+'/'+(q.hold||0)+'/'+(q.after??'');
 const tag=list=>list.map(signature).join('|');
 
 function path(ctx,z,stall=0){
@@ -61,18 +61,21 @@ function prepare(ctx,z,opts={}){
   return {ctx,z,opts,crew,base,max,dp,rate,prelude,spacing,slots,prices,places,lines,healers,specs:safe,
     events,road,side:escorts(ctx,road),steps:road.n-1};
 }
-function menu(set,spec){
+function menu(set,spec,flank=false){
   const {ctx,road}=set;
   const u=spec.u;
   const all=[];
-  const seen=new Set(),marks=[...road.dwell.keys()];
+  const weights=new Map(road.dwell);
+  if(flank)for(const v of set.side)for(const pt of v.positions)if(pt)
+    weights.set(pt.key,(weights.get(pt.key)||0)+1);
+  const seen=new Set(),marks=[...weights.keys()];
   const other=set.healers.includes(u);
   const medicine=other&&(!V.medic(u)||set.opts.treatOnly);
   const listed=medicine?{...spec,powerKit:false,kind:'treat',canPress:false}:spec;
   function append(m){
     const isCore=!!m.core;
-    const idle=marks.reduce((n,k)=>n+(m.idle.has(k)?road.dwell.get(k):0),0);
-    const active=marks.reduce((n,k)=>n+(m.active.has(k)?road.dwell.get(k):0),0);
+    const idle=marks.reduce((n,k)=>n+(m.idle.has(k)?weights.get(k):0),0);
+    const active=marks.reduce((n,k)=>n+(m.active.has(k)?weights.get(k):0),0);
     const care=set.events.reduce((n,p)=>n+Number(m.idle.has(p.key)),0);
     if(medicine?!care:!(spec.idle.attack&&idle||spec.canPress&&spec.active.attack&&active))return;
     const code=[m.key,m.core?.key,...marks.map(k=>+m.idle.has(k)+2*m.active.has(k))];
@@ -105,8 +108,9 @@ function wallet(set){
 function pay(set,bank,m){
   const u=m.spec.u,price=set.prices.get(u.name);
   const clock=sec(set.prelude);
-  const cost=C.pay(bank,{u:{v:{dp:price}}},0,set.spacing);
-  if(!cost||fr(cost.at)-set.prelude>set.steps)return null;
+  const after=m.after==null?0:m.after+clock;
+  const cost=C.pay(bank,{u:{v:{dp:price}}},after,set.spacing);
+  if(!cost||fr(cost.at)-set.prelude>(set.bookUntil??set.steps))return null;
   const at=cost.at-clock;
   const start=Math.max(0,at+Math.max(.33,u.freeze||0)),kit=m.spec;
   const cast=kit.canPress&&kit.ready!=null?Math.max(start,at+kit.ready):null;
@@ -115,7 +119,7 @@ function pay(set,bank,m){
     chargeAt:cast,press:gate?[gate]:undefined};
   if(!m.core)return {move,wallet:cost};
   const token=C.pay(cost,{u:{v:{dp:V.cost}}},0,set.spacing);
-  if(!token||fr(token.at)-set.prelude>set.steps)return null;
+  if(!token||fr(token.at)-set.prelude>(set.bookUntil??set.steps))return null;
   return {move,wallet:token,core:{at:token.at-clock,bank:token.dp,price:V.cost}};
 }
 function conflict(list,m){
@@ -149,20 +153,61 @@ function escorts(ctx,road){
   const shift=fr(D.phases[2].interval);
   return scene.routes.flatMap(r=>{
     const id=r.event.unit.id;
-    if(![D.escort.envy,D.escort.anger].includes(id))return [];
+    if(![D.escort.envy,D.escort.anger,D.escort.blade].includes(id))return [];
     const at=fr(r.spawn)+shift,eta=fr(r.eta)+shift;
     const mark={r,at,shift,stop:eta,eta};
     const positions=[];
-    for(let t=at;t<Math.min(road.n,eta);t++){
+    for(let t=at;t<eta;t++){
       const pt=U.where(mark,t);
       if(!pt){positions.push(null);continue;}
       const [x,y]=pt;
       const key=T.tileKey(pt.map(v=>Math.floor(v+.5+EPS)));
       positions.push({x,y,key,taken:1});
     }
-    return [{id,r:{...r,eta:sec(eta)},at,eta,positions,mage:id===D.escort.envy}];
+    return [{id,r:{...r,eta:sec(eta)},at,eta,positions,mage:id===D.escort.envy,blade:id===D.escort.blade}];
   });
 }
+
+// A defeated blade carrier drops at least one unattackable-until-born
+// hit counter. Spawn offsets and delays follow the published bounds.
+// Without a seed, place them all at the centre and use the middle delay.
+function spearRoute(set,f,t,index,opts){
+  const k=D.escort.shard;
+  const {m}=set.ctx.view;
+  const speed=Math.max(.1,k.speed*(1+m.faster/100)*(1-m.slow/100))*set.ctx.board.move;
+  // Keep shard jitter independent of damage proc draws and search order.
+  let z=(Math.imul(f.index+1,155921)+Math.imul(index+1,5381)+(opts.seed??0))>>>0;
+  const rand=()=>{
+    z=(Math.imul(z,1664525)+1013904223)>>>0;
+    return opts.seed==null ? .5:z/4294967296;
+  };
+  const at=t+1+Math.floor(rand()*fr(.7));
+  const start=[f.pos.x+rand()-.5,f.pos.y+rand()-.5];
+  const segments=[];
+  let a=start,spent=0;
+  const parent=sec(f.step)+f.r.spawn;
+  const wait=f.r.waits.find(q=>q.start<=parent&&parent<q.end);
+  const hold=opts.inheritWait&&wait?wait.end-parent:0;
+  for(const line of f.r.segments){
+    if(line.end<=parent+EPS)continue;
+    const b=line.b,d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(d<EPS)continue;
+    const seconds=d/speed;
+    segments.push({a,b,start:spent+hold,end:spent+hold+seconds});
+    a=b;spent+=seconds;
+  }
+  const eta=at+Math.max(1,fr(spent+hold));
+  const r={start,segments,waits:hold?[{pos:start,start:0,end:hold}]:[],enter:0,eta:sec(eta),
+    enemy:{name:k.name,rank:'普通',health:k.hp,lifeCost:k.cost,power:0,interval:1,move:speed,
+      armor:0,armorStart:0,resistance:0,mitigation:1}};
+  return {r,at,eta,counter:true,parent:f.index,route:{at,eta,shift:at,stop:eta,r}};
+}
+function spearAt(v,age){
+  const pos=U.where(v.route,v.at+age);
+  if(!pos)return null;
+  return {x:pos[0],y:pos[1],key:T.tileKey(pos.map(v=>Math.floor(v+.5+EPS))),taken:1};
+}
+
 function threat(set,opts){
   const shocks=[],aux=[],events=[],log=!!opts.trace;
   const pending=[];
@@ -174,14 +219,25 @@ function threat(set,opts){
   const who=p=>p.u?.name||(p.isCore?'重构体':'黄金盟誓');
   const lane=f=>f.pos?S.coord(T.cell(f.pos.key)):'';
   const allied=p=>present(p)&&p.u;
+  let create;
+  const release=fr(D.phases[2].interval);
+  function add(v){
+    const f=create(v,aux.length+1);
+    f.spawn=v.at;f.step=-1;f.period=fr(v.r.enemy.interval);
+    f.aim=0;f.block=null;f.blockAt=null;f.bindUntil=-1;f.disarm=-1;
+    f.stopped=0;f.claim=0;f.hitsDealt=0;f.pauses=[];f.ledger=[];
+    f.stock=v.blade?D.escort.blades:0;f.drift=0;f.slowFrames=0;f.snared=0;
+    aux.push(f);
+  }
   function attach(foe){
-    if(enabled)for(const v of set.side){
-      const f=foe(v,aux.length+1);
-      f.spawn=v.at;f.step=-1;f.period=fr(v.r.enemy.interval);
-      f.aim=0;f.block=null;f.blockAt=null;f.bindUntil=-1;f.disarm=-1;
-      f.stopped=0;f.claim=0;f.hitsDealt=0;f.pauses=[];
-      aux.push(f);
-    }
+    create=foe;
+    if(enabled)for(const v of set.side)add(v);
+  }
+  function inRange(p,area){
+    return aux.some(q=>active(q)&&(q.block===p||area.has(q.pos.key)));
+  }
+  function unfinished(t){
+    return t>=release&&aux.some(q=>q.life>EPS&&q.arrival==null);
   }
   function sort(p,list){
     return list.sort((a,b)=>+(b.block===p)- +(a.block===p)||
@@ -190,7 +246,7 @@ function threat(set,opts){
   function targets(p,foe){
     const room=p.using?(p.kind==='melt'?p.kit.ability.block_cnt+p.u.v.block:
       p.kind==='oath'?p.kit.ability.max_target:1):1;
-    const list=p.cover.has(foe.pos.key)?[foe]:[];
+    const list=foe?.pos&&foe.life>EPS&&p.cover.has(foe.pos.key)?[foe]:[];
     for(const q of aux)if(active(q)&&(q.block===p||p.cover.has(q.pos.key)||
         p.kind==='oath'&&p.using&&q.block&&closeTo(spotOf(p),spotOf(q.block))))list.push(q);
     return sort(p,list).slice(0,room);
@@ -200,16 +256,28 @@ function threat(set,opts){
       if(!f.stolen&&p.kit.one.steal_atk){
         f.stolen=p.kit.one.steal_atk;
         p.steal=(p.steal||0)+f.stolen;
-        if(f.index)f.bindUntil=t+fr(p.kit.one.duration);
+        if(f.index){
+          f.bindUntil=t+fr(p.kit.one.duration*val(opts.bindScale,0,1,1));
+          if(f.bindUntil>t)trace(t,{kind:'束缚',id:f.index,name:who(p),pos:lane(f),stop:f.bindUntil});
+        }
       }
       if(p.using&&p.kit.ability.steal_atk_speed){
         const k=p.kit.ability;
         p.haste=Math.min(k.steal_atk_speed_max,(p.haste||0)+k.steal_atk_speed);
+        f.hasteLost=Math.min(k.steal_atk_speed_max,(f.hasteLost||0)+k.steal_atk_speed);
       }
     }
     if(!f.index)return;
     if(p.kind==='oath'&&f.disarm<0)f.disarm=t+fr(p.kit.two.not_combat||0);
-    if(f.life-n<=EPS)trace(t,{kind:'击倒',name:who(p),id:f.index,pos:lane(f)});
+    if(log)f.ledger.push({t,by:who(p),n,type});
+    if(f.life-n<=EPS){
+      trace(t,{kind:'击倒',name:who(p),id:f.index,pos:lane(f)});
+      if(f.path.blade){
+        const count=Math.max(1,f.stock);
+        trace(t,{kind:'断刃',name:who(p),id:f.index,pos:lane(f),count});
+        for(let i=0;i<count;i++)add(spearRoute(set,f,t,i,opts));
+      }
+    }
   }
   function block(p){
     if(p.isCore)return 0;
@@ -237,12 +305,13 @@ function threat(set,opts){
     if(!active(f)||!present(p)||cellOf(p)!==key||f.block&&t<f.disarm)return;
     if(!f.path.mage&&p!==f.block)return;
     const e=f.r.enemy,stat=p.u?.v||units.oath;
-    const power=e.power-(f.stolen||0);
+    const power=Math.max(0,e.power-(f.stolen||0))*(1+(f.stock?D.escort.boost:0));
     const guard=present(queen)&&closeTo(spotOf(queen),spotOf(p))?queen.kit.one.damage_resistance||0:0;
     const amount=f.path.mage?power*Math.max(.05,1-stat.res/100):
       Math.max(.05*power,power-(stat.def??stat.defense))*(1-guard);
     const damage=Math.ceil(amount-EPS);
     p.hp-=damage;p.lost+=damage;f.hitsDealt++;
+    if(f.stock){f.stock--;if(!f.stock)f.aim=t;}
     if(p.special)direct.hitThreshold(p,t,e.name);
     else if(p.hp<=EPS){
       p.up=false;p.dead=true;p.end=sec(t);p.fallsTo=e.name;
@@ -252,10 +321,32 @@ function threat(set,opts){
     shocks.push(rec);
     if(!present(p))direct?.stop(t);
   }
+  function drift(f,agent){
+    if(!agent||opts.slow===false||!f.pos||!agent.cover.has(f.pos.key))return false;
+    const slow=-(agent.kit.two.move_speed||0);
+    if(slow<=0)return false;
+    const next=f.path.counter?spearAt(f.path,f.step+1):f.path.positions[f.step+1];
+    if(!next||next.x===f.pos.x&&next.y===f.pos.y)return false;
+    // Slow the walking segments only. Retain sub-frame fractions until
+    // they add up to a full frame on the path's independent clock.
+    f.drift+=slow;
+    if(f.drift+EPS<1)return false;
+    f.drift-=1;f.slowFrames++;
+    return true;
+  }
   function advance(t,foes,all,direct){
     if(!enabled||!aux.length||t<aux[0].spawn)return;
     foes.length=1;
     const friends=all.filter(allied);
+    const agent=friends.find(p=>p.kind==='agent');
+    if(agent){
+      agent.steal=foes[0].life>EPS?foes[0].stolen||0:0;
+      for(const q of aux)if(active(q))agent.steal+=q.stolen||0;
+    }
+    for(const q of aux){
+      if(!agent)q.stolen=0;
+      if(!agent?.using||t>=agent.off)q.hasteLost=0;
+    }
     const summons=direct?.summons();
     queen=friends.find(p=>p.kind==='oath');
     if(summons)for(const q of summons.crowns)if(q.up)friends.push(q);
@@ -269,18 +360,23 @@ function threat(set,opts){
     }
     for(const f of aux){
       if(t<f.spawn||f.life<=EPS||f.arrival!=null)continue;
-      if(f.block||t<f.bindUntil){
+      if(f.block||t<f.bindUntil||drift(f,agent)){
+        if(!f.block&&t<f.bindUntil)f.snared++;
         f.stopped++;
         if(log){
           if(f.pauses.at(-1)?.[1]===t)f.pauses.at(-1)[1]++;
           else f.pauses.push([t,t+1]);
         }
       }else f.step++;
-      if(f.step>=f.path.positions.length){f.arrival=sec(t);f.pos=null;continue;}
-      f.pos=f.path.positions[f.step];
+      if(f.step>=f.path.eta-f.spawn){
+        f.arrival=sec(t);f.pos=null;
+        trace(t,{kind:'进入终点',id:f.index,name:f.r.enemy.name,pos:'G21'});
+        continue;
+      }
+      f.pos=f.path.counter?spearAt(f.path,f.step):f.path.positions[f.step];
       if(!f.pos)continue;
       f.lastPos=f.pos;f.lag=sec(f.stopped);
-      if(!f.block){
+      if(!f.block&&!f.path.counter){
         const p=friends.find(a=>cellOf(a)===f.pos.key&&a.held<block(a));
         if(p){p.held++;f.block=p;f.blockAt=t;trace(t,{kind:'阻挡',id:f.index,name:who(p),pos:lane(f)});}
       }
@@ -290,19 +386,24 @@ function threat(set,opts){
       if(pending[i].t<=t)hit(t,pending.splice(i,1)[0],direct);
     }
     for(const f of aux){
-      if(!active(f)||t<f.aim||t<f.spawn+delay||f.block&&t<f.disarm)continue;
+      if(f.path.counter||!active(f)||t<f.aim||t<f.spawn+delay||f.block&&t<f.disarm)continue;
       const p=aim(f,friends);
       if(!p)continue;
       pending.push({t:t+wind,p,f,key:cellOf(p)});
-      f.aim=t+f.period;f.claim++;
+      const aspd=(f.r.event?.unit.aspd||100)+set.ctx.view.m.faster;
+      const period=f.hasteLost?fr(f.r.enemy.interval*aspd/Math.max(10,aspd-f.hasteLost)):f.period;
+      f.aim=t+period;f.claim++;
     }
   }
   function report(){
-    return {shocks,events,units:aux.map(f=>({id:f.index,name:f.r.enemy.name,start:S.coord(f.r.start),
+    return {shocks,events,units:aux.map(f=>({id:f.index,name:f.r.enemy.name,start:S.coord(f.r.start.map(Math.round)),
+      lifeCost:f.r.enemy.lifeCost,eta:f.path.eta,stock:f.stock,ledger:f.ledger,
+      parent:f.path.parent,route:f.path.route,
       at:f.spawn,first:f.firstHit,death:f.death,arrival:f.arrival,remaining:f.life,initial:f.initial,
-      blockAt:f.blockAt,shots:f.claim,landed:f.hitsDealt,lag:f.stopped,pauses:f.pauses}))};
+      blockAt:f.blockAt,shots:f.claim,landed:f.hitsDealt,lag:f.stopped,pauses:f.pauses,
+      snared:f.snared,slow:f.slowFrames}))};
   }
-  return {attach,advance,targets,sort,notify,report};
+  return {attach,advance,targets,sort,notify,report,inRange,pending:unfinished};
 }
 
 
@@ -338,7 +439,7 @@ function wards(set,slots,over={}){
   const post=fr(val(opts.every,0,30,0));
   const patients=set.events.map((v,id)=>({...v,id,hp:1,heals:0,healed:0,hits:0,up:false,anchor:v.pos,
     onTile:v.key,isFire:true,fraction,u:{op:{branch:'trap'},v:{hp:def.hp}},reached:false,
-    born:v.t,at:v.t,saved:false,splash:false,until:v.t+fr(def.time),stop:set.road.n}));
+    born:v.t,at:v.t,saved:false,splash:false,until:v.t+fr(def.time),stop:opts.sweepUntil!=null?opts.sweepUntil+1:set.road.n}));
   const support=slots.moves.filter(v=>v.med).map(m=>{
     const medic={...U.healing(m.spec.u,{uptime:fraction,chain:opts.chain}),shape:m.idle};
     return {m,medic,ready:fr(m.start)};
@@ -373,8 +474,8 @@ function wards(set,slots,over={}){
     }
   }
   function tick(t,all,direct,foe){
-    foe.pos.taken=1;
-    while(ptr<patients.length&&patients[ptr].born<=t){
+    if(foe.pos)foe.pos.taken=1;
+    while(foe.pos&&ptr<patients.length&&patients[ptr].born<=t){
       const v=patients[ptr++];v.up=true;extra.push(v);
     }
     if(!extra.length)return;
@@ -385,7 +486,7 @@ function wards(set,slots,over={}){
     }
     for(const v of end)area(v,def.expiry,t,'尼卢火到期',all,direct,1);
     const barrage=every&&t>=fr(D.lastFlurry.first)&&(t-fr(D.lastFlurry.first))%every===0;
-    if(barrage||post&&t&&t%post===0){
+    if(foe.pos&&(barrage||post&&t&&t%post===0)){
       const count=barrage?5:2;
       for(const v of extra)if(t-v.born>=fr(def.shield))area(v,set.ctx.enemy.power,t,'怒目',all,direct,count);
       direct?.stop(t);
@@ -405,13 +506,13 @@ function wards(set,slots,over={}){
         finish(t);a.ready=t+a.medic.period;
       }
     }
-    foe.pos.taken=def.resistance**extra.length;
+    if(foe.pos)foe.pos.taken=def.resistance**extra.length;
   }
   function update(t,foe){
     if(extra.length)finish(t);
     const n=extra.length;
-    foe.pos.taken=def.resistance**n;
-    weighted+=foe.pos.taken;peak=Math.max(peak,n);
+    if(foe.pos){foe.pos.taken=def.resistance**n;weighted+=foe.pos.taken;}
+    peak=Math.max(peak,n);
     if(n!==previous){times.push({t,n});previous=n;}
   }
   return {tick,update,extra,report:()=>({patients,times,harm,peak,weighted,clear,expire})};
@@ -423,7 +524,8 @@ function battle(set,deploy,over={}){
   const calls=timeline(deploy,{...set.opts,...over});
   const ground=ctx.last.spaces.filter(q=>q.type==='ground');
   const rules=moves.some(p=>p.spec.powerKit)?V:null;
-  const scene=wards(set,{moves},over);
+  const sweepUntil=over.sweep?Math.max(steps,fr(val(over.limit,45,150,95))):null;
+  const scene=wards(set,{moves},{...over,sweepUntil});
   const wave=threat(set,{...set.opts,...over});
   const income=[],hits=[],ledger={};
   const trace=!!over.trace;
@@ -435,6 +537,7 @@ function battle(set,deploy,over={}){
   function log(t,p,type,amount,f){
     wave.notify(t,p,type,amount,f);
     if(f.index){
+      if(f.path.counter)p.counterHits=(p.counterHits||0)+1;
       p.sideDamage=(p.sideDamage||0)+amount;
       return;
     }
@@ -446,11 +549,13 @@ function battle(set,deploy,over={}){
   }
   const shot=L.focus(moves,ctx.enemy,road.active,[],{
     board:ctx.board,mod:ctx.view.m,tactics:true,deploy,changes:[],support:[],ground,rules,
-    prelude,cold:true,record:trace,steps,output:over.output??1,seed:over.seed,
+    prelude,cold:true,record:trace,steps,sweepUntil,output:over.output??1,seed:over.seed,
     frameTime:over.roundUp||set.opts.roundUp?x=>Math.ceil(x-EPS):null,
     command:calls.press,castDelay:0,second:false,once:true,wards:scene,wave,earn,log
   });
-  return {...shot,deploy,income,hits,ledger,commands:calls.events,lights:scene.report(),threat:wave.report(),trace};
+  const lights=scene.report();
+  if(shot.fall!=null)lights.patients=lights.patients.filter(p=>p.born<=fr(shot.fall));
+  return {...shot,deploy,income,hits,ledger,commands:calls.events,lights,threat:wave.report(),trace};
 }
 function sameTiming(a,b){
   return a.moves.length===b.moves.length&&a.moves.every((q,i)=>
@@ -737,8 +842,8 @@ function variations(set,order){
 
 // Keep worker output small and structured-cloneable. Every shot is
 // replayed from its selected, ordered deployment plan before display.
-function show(set,line){
-  const w=run(set,line.order,{trace:true});
+function show(set,line,raw){
+  const w=raw||run(set,line.order,{trace:true});
   const rows=w.party.map(p=>{
     const m=w.deploy.moves.find(m=>m.spec.u.name===p.u.name);
     const {at,bank,price,name,label,pos,dir,key,idle,active}=m;
@@ -764,16 +869,23 @@ function show(set,line){
     return {...e,i,skill:rows[i].skill,manual:true};
   });
   const actions=moves.concat(commands).sort((a,b)=>a.t-b.t);
-  const until=w.fall!=null?fr(w.fall):set.steps;
-  const patients=w.lights.patients.filter(p=>p.born<=until).map(p=>({t:p.t,pos:p.pos,key:p.key,stop:p.stop,
+  const until=w.ended,fall=w.fall==null?null:fr(w.fall);
+  const stopsAt=fall??until;
+  const patients=w.lights.patients.filter(p=>p.born<=stopsAt).map(p=>({t:p.t,pos:p.pos,key:p.key,stop:p.stop,
     healed:p.healed,heals:p.heals,saved:p.saved,splash:p.splash}));
-  const limit=set.z.k.debut;
+  const interval=fr(D.phases[2].interval);
+  const released=stopsAt>=interval;
   const rest=w.threat.units.filter(q=>q.remaining>EPS&&q.at<=until);
-  const possible=set.z.k.spawns.filter(p=>p.phase===2&&p.at<=limit+until&&
-    (!w.threat.units.length||p.shift!==limit+fr(D.phases[2].interval))).length;
+  // A carrier is queued at +40 even when the spawn animation starts
+  // later. Count the whole triggered group, including its pending units.
+  const sequence=set.ctx.branches[2];
+  let possible=0;
+  for(let n=w.threat.units.length?2:1;n*interval<=stopsAt;n++)
+    possible+=set.ctx.sets[sequence[(n-1)%sequence.length]].routes.length;
+  const waiting=released?w.threat.units.filter(q=>q.at>until).length:0;
   return {rows,actions,life:w.life.map(v=>[v.t,v.remaining]),cost:w.deploy.cost,
     income:w.income.map(o=>({t:fr(o.at)-set.prelude,amount:o.amount,name:o.name})),
-    left:w.remaining,damage:w.damage,fall:w.fall==null?null:until,until,patients,
+    left:w.remaining,damage:w.damage,fall,until,patients,released,waiting,
     times:w.lights.times,harm:w.lights.harm,clear:w.lights.clear,threat:w.threat,rest:rest.length,possible,
     ignored:w.deploy.dropped.map(m=>m.name),conservative:!!w.conservative};
 }
@@ -787,11 +899,12 @@ function report(set,opts={},progress=()=>{}){
   progress({stage:'24 组独立复测',damage:plan.best.damage,visits:plan.visits});
   const scenarios=variations(set,plan.best.order);
   const pairs=paired(set,plan.basic.order,plan.best.order);
-  return {rows,labels,pairs,scenarios,visits:plan.visits,tested:plan.tested||0,
+  const outline=plan.best.order.map(q=>({name:q.name,key:q.key,dir:q.dir,core:q.core?.key,hold:q.hold||0}));
+  return {rows,labels,pairs,scenarios,outline,visits:plan.visits,tested:plan.tested||0,
     initial:set.dp,seconds:sec(set.steps+1),prelude:set.prelude,slots:set.slots,rate:set.rate};
 }
 
-const api={path,prepare,menu,escorts,threat,timeline,location,signature,tag,wallet,pay,conflict,book,wards,battle,validPayments,run,geometric,brief,solve,scenario,paired,variations,probes,compactTrial,show,report};
+const api={path,prepare,menu,escorts,spearRoute,spearAt,threat,timeline,location,signature,tag,wallet,pay,conflict,book,wards,battle,validPayments,run,geometric,brief,solve,scenario,paired,variations,probes,compactTrial,show,report};
 if(node)module.exports=api;
 else root.LensSermonRun=api;
 })(globalThis);

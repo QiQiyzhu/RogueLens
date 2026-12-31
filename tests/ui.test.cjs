@@ -1035,3 +1035,51 @@ scenario('授法火力按真实费用和操作间隔复算，可切换队形、�
   assert.match(await text('#sPanel .sStats'),/联排击倒\s*0 \/ 24/);
   await cmd('close');
 });
+
+scenario('无忧觉收尾 · 四种安排、击倒后地图与按敌人核对，离线可用',async({page,$,text})=>{
+  page.setDefaultTimeout(55000);
+  await page.goto(url+'#demo=sweep');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const cmd=(k,v)=>b(k,v).click();
+  await $('#sermonBoard[data-computing=false] [data-sact=fBranch]').first().waitFor();
+  assert.equal(await $('#sPanel [data-sact=fBranch]').count(),4);
+  assert.match(await text('#sPanel'),/5人改排[\s\S]*40\.27 秒 清掉首批[\s\S]*29\.73 秒/);
+  assert.match(await text('#sPanel'),/127 费/);
+  assert.equal(await $('#sPanel [data-sact=fAction]').count(),11);
+  await cmd('fBranch',1);
+  assert.match(await text('#sMessage'),/26\.87/);
+  await cmd('fBranch',2);
+  assert.match(await text('#sMessage'),/56\.8/);
+  assert.equal(await $('#sPanel [data-sact=fAction]').count(),4);
+  assert.match(await text('#sPanel'),/阿米娅\s*E18→[\s\S]*伊内丝\s*F21←/);
+  await cmd('fAction','5/1415');
+  assert.match(await text('#sMode'),/47\.17 秒/);
+  assert.match(await text('#sfNext'),/阿米娅 开技/);
+  assert.equal(await $('#sMap .mMob').count(),1);
+  assert.equal(await $('#sMap .mBoss').count(),0);
+  await cmd('fDetail','units');
+  assert.equal(await $('#sPanel [data-sact=fEnemy]').count(),4);
+  assert.match(await text('#sPanel'),/4\.97 秒[\s\S]*1\.4 秒/);
+  await cmd('fEnemy',1);
+  assert.match(await text('#sMode'),/56\.77 秒/);
+  assert.equal(await $('#sMap .mMob').count(),1);
+  await cmd('fTime','1704');
+  assert.equal(await $('#sMap .mMob').count(),0);
+  await cmd('fDetail','checks');
+  assert.match(await text('#sPanel'),/两项都关闭\s*首批漏 1 个/);
+  await cmd('fBranch',3);await cmd('fDetail','steps');
+  assert.match(await text('#sPanel'),/163,863/);
+  assert.match(await text('#sMessage'),/扣 1 点/);
+  await page.setViewportSize({width:335,height:740});
+  for(const v of ['steps','units','checks']){
+    await cmd('fDetail',v);
+    for(const k of ['#sermonBoard','#sPanel','#sTabs','.sChart'])
+      assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),v+' '+k);
+  }
+  await cmd('fPanel','moves');
+  assert.equal(await $('#sPanel [data-sact=fAction]').count(),9);
+  assert.match(await text('#sMessage'),/尚有 2 个增援/);
+  await cmd('fPanel','tail');
+  assert.match(await text('#sMessage'),/首批漏 1 个/);
+  await cmd('close');
+});

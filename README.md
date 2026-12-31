@@ -8,6 +8,7 @@
 
 | 现在遇到的问题 | 打开对应的独立示例 |
 | --- | --- |
+| 奎隆倒下后左路要不要补人 | [无忧觉 · 改排或补位](https://qiqiyzhu.github.io/RogueLens/#demo=sweep) |
 | 无忧觉费用够不够，哪一秒按技能 | [奎隆 · 部署、伤害与容错](https://qiqiyzhu.github.io/RogueLens/#demo=quilon) |
 | 第四结局带谁上船，决战该面向哪里 | [授法 · 送船、清火与决战](https://qiqiyzhu.github.io/RogueLens/#demo=sermon) |
 | 第一刀摆哪里，前三球谁接 | [开局 · 挥砍与挡球](https://qiqiyzhu.github.io/RogueLens/#demo=guard) |
@@ -17,11 +18,22 @@
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
 
+[试试无忧觉的两路收尾](https://qiqiyzhu.github.io/RogueLens/#demo=sweep)。若还没转场，选「5人改排」看完整顺序。若已照「联合排位」摆完四人，选「补位」，等奎隆倒下再按余费加阿米娅和伊内丝。点「逐个看敌人」，可以查 B20 出发的「盛怒」在何处被束缚、还剩多少生命、最后一击来自谁。
+
+**满练 95 锭示例**中，原队漏了左路 1 人。五人改排在 +29.73 秒击倒奎隆，+40.27 秒清掉首批。开「思维混乱」会把「盛怒」换成新硎，击倒新硎还要处理铁矛头。没有把上述结果计作实战通关。[条件、操作表和压力测试](METHODS.md#无忧觉收尾)
+
+![无忧觉左路接敌与延后时间，伊内丝在 F21 朝左](media/sweep.png)
+
+<details>
+<summary>展开看首领输出与开技顺序</summary>
+
 打开[奎隆示例](https://qiqiyzhu.github.io/RogueLens/#demo=quilon)，点每一步看格子、朝向和余费。以奎隆在无忧觉现身为零点。示例先放玛恩纳、维娜、Mon3tr 与重构体，到 +2 秒才有 34 费放维什戴尔。+2.33、+2.87、+3.17、+7 秒依次开维什戴尔、维娜、Mon3tr、玛恩纳。先在「队伍」核对到场名单，再按自己本局的藏品、源石锭和操作间隔重新试算。
 
 **示例在 +25.57 秒打空第二条生命，仍有两名增援。** 这是满练、95 源石锭、多件指定藏品的演算。改成 80 锭重新搜索，原条件下能在 +34.63 秒击倒，但 24 组额外复测全部失败。看「容错」再决定是否跟这套操作。[假设、数据和验证](METHODS.md#无忧觉火力)
 
 ![无忧觉中奎隆的位置、四人决战费用和开技时间表](media/quilon.png)
+
+</details>
 
 <details>
 <summary>展开看授法送船与清火</summary>

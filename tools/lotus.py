@@ -27,7 +27,7 @@ SPECS = {
     "伊内丝": {0: "steal_atk duration", 1: "move_speed"},
     "Mon3tr": {0: "atk attack@chain.extra_cnt", 1: "attack_speed buff_duration",
               "gear": "attack@chain.atk_scale attack@chain.max_target"},
-    "阿米娅": {0: "amiya_t_1[atk].sp", "gear": "sp"},
+    "阿米娅": {0: "amiya_t_1[atk].sp amiya_t_1[kill].sp", "gear": "sp"},
     "维娜·维多利亚": {0: "atk damage_resistance", 1: "not_combat", "gear": "attack_speed"},
     "安洁莉娜": {0: "attack_speed", 1: "hp_recovery_per_sec"},
     "歌蕾蒂娅": {0: "hp_recovery_per_sec_by_max_hp_ratio damage_resistance"},
