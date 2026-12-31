@@ -93,8 +93,97 @@ function modifiers(d,state,mode){
   if(extraCap)details.push('重构与分队共增加 '+extraCap+' 个同时部署位。');
   return {age,phase:['成型期','扩张期','鼎盛期'][i],cost,cap,burden,hp,power,thorns,thornBonus,details};
 }
+const CommonJS=typeof module==='object'&&module.exports;
+const Schedule=CommonJS?require('./schedule.js'):root.LensSchedule;
+const Atlas=CommonJS?require('./atlas.js'):root.RLAtlas;
+const RANKS=['普通','精英','领袖'];
+function localStat(ctx,id,key,initial){
+  if(initial==null)return null;
+  const {board,hard}=ctx;
+  let add=0,scale=1;
+  for(const [op,target,delta] of board?.modes[+hard].factors||[]){
+    if((target!==-1&&target!==id)||!(key in delta))continue;
+    if(op==='+')add+=delta[key];
+    else scale*=delta[key];
+  }
+  // A few references (e.g. a summoned branch) aren't in the level's queues.
+  if(hard&&ctx.s.name==='幽灵城'&&id==null&&ctx.name==='“汲营枯枝”'&&key==='hp')scale*=2;
+  return (initial+add)*scale;
+}
+function scaleEnemy(e,ctx){
+  const {s,d,g,m,fx,board}=ctx;
+  const elite=e.rank==='领袖'||e.rank==='精英';
+  const layer=['诗画卷轴','红木瑞印','红木镇纸','黄铜镜','铁矛头','铁灯盘'].includes(e.name)?1:g;
+  const special=d>=14&&['朝谒','魂灵朝谒'].includes(s.name)&&e.name==='特雷西斯，黑冠尊主'?1.5:
+    d>=15&&e.name.includes('放逐的黑棺')?2:1;
+  const thorns=['饮泣之刺','年代之刺'].includes(e.name)?(1+(d>=3 ? .2:0))*(1+fx.thornBonus/100):1;
+  const raw=board?.units[e.index];
+  const read=(key,v)=>localStat({...ctx,name:e.name},e.index,key,v);
+  const hp=read('hp',e.hp),atk=read('atk',e.attack),def=read('def',e.defense);
+  const aspd=read('aspd',raw?.aspd);
+  const speed=read('speed',raw?.speed);
+  return {...e,
+    health:hp==null?null:Math.round(hp*layer*fx.hp*thorns*([.8,.85,.9][d]??1)*m.hp*special*(elite?m.elite*m.strong*(d>=4?1.2:1):1)),
+    power:atk==null?null:Math.round(atk*layer*(e.sarkaz?fx.power:1)*m.atk*(elite?m.strong*(d>=7?1.1:1):1)),
+    armor:def==null?null:Math.round(def*m.def*(elite?m.strong:1))+m.armorStart,
+    resistance:read('res',e.resistance),
+    armorStart:m.armorStart,rangeGuard:s.name==='圣城'&&e.name==='博卓卡斯替，圣卫铳骑',
+    mitigation:(d>=10&&elite ? .9:1)*m.cut*(s.name==='不容拒绝'&&e.name==='特雷西斯，黑冠尊主' ? .5:1),
+    move:speed==null?null:speed*board.move*(1+m.faster/100),
+    interval:aspd&&raw?.interval>0?raw.interval*100/aspd:null,
+    minor:!!e.optional||e.lifeCost===0
+  };
+}
+// Prefer the exact id/level and any per-stage overrides. Handbook facts such
+// as conditional flight, minimum block and targeting complement these values.
+function unitStats(ctx,index,reference){
+  const u=ctx.board?.units[index];
+  if(!u)return null;
+  const ref=reference||ctx.s.enemies.find(e=>e.name===u.name&&e.level===u.level)||
+    ctx.s.enemies.find(e=>e.name===u.name)||{};
+  return scaleEnemy({...ref,index,name:u.name,level:u.level,rank:RANKS[u.rank],
+    hp:u.hp??ref.hp,attack:u.atk??ref.attack,defense:u.defense??ref.defense,resistance:u.res??ref.resistance,
+    lifeCost:u.cost,sarkaz:!!u.sarkaz,flying:!!(u.air||ref.flying),minBlock:Math.max(1,u.block??1,ref.minBlock||1)
+  },ctx);
+}
+function roster(ctx,clock){
+  const {s,hard,board}=ctx;
+  const references=s.enemies.filter(e=>e.variant!==(hard?'normal':'emergency'));
+  const actual=new Map(),out=[],added=new Set();
+  for(const e of clock?.events||[]){
+    if(e.friendly||e.pen)continue;
+    let r=actual.get(e.id);
+    if(!r){r={count:0,conditional:true};actual.set(e.id,r);}
+    r.count++;if(!e.optional)r.conditional=false;
+  }
+  function append(index,ref){
+    const row=unitStats(ctx,index,ref),found=actual.get(index);
+    if(found){
+      row.count=String(found.count);
+      row.minor=found.conditional||row.lifeCost===0;
+    }
+    added.add(index);
+    out.push(row);
+  }
+  for(const ref of references){
+    const ids=[];
+    for(const [i,u] of (board?.units||[]).entries()){
+      if(u.name===ref.name&&!added.has(i))ids.push(i);
+    }
+    const score=i=>Number(actual.has(i))*8+Number(board.units[i].level===ref.level)*4+
+      Number(board.units[i].hp===ref.hp)*2+Number(RANKS[board.units[i].rank]===ref.rank);
+    ids.sort((i,j)=>score(j)-score(i));
+    if(ids.length)append(ids[0],ref);
+    else out.push(scaleEnemy(ref,ctx));
+  }
+  for(const id of actual.keys())if(!added.has(id))append(id);
+  if(['思维矫正','紧急授课'].includes(s.name)&&!out.some(e=>e.name.includes('放逐的黑棺')))
+    out.push(scaleEnemy({name:'“放逐的黑棺”',rank:'普通',hp:8000,attack:0,defense:500,resistance:50,lifeCost:0,optional:true,variant:'shared'},ctx));
+  return out;
+}
 function advise(s,card,state,db,log){
-  const d=clamp(state.d,0,18),hard=!!(state.hard&&s.hasEmergency), mode=hard?s.emergency:s;
+  const d=clamp(state.d,0,18),hard=!!(state.hard&&s.hasEmergency);
+  let mode=hard?s.emergency:s;
   const depth=state.depth||parseInt(s.floor,10)||0;
   const fx=modifiers(d,state,mode);
   const g=Math.pow(1+GROWTH[d]/100,depth);
@@ -105,31 +194,11 @@ function advise(s,card,state,db,log){
     if(state.relics.includes('宁静之谜'))m.atk*=.75;
     if(state.relics.includes('惧傲之谜'))m.dp+=50;
   }
-  const mult=key=>hard?(mode[key+'Pct']??100)/100:1;
-  const units=s.enemies.slice();
-  if(['思维矫正','紧急授课'].includes(s.name)&&!units.some(e=>e.name.includes('放逐的黑棺')))
-    units.push({name:'“放逐的黑棺”',rank:'普通',hp:8000,attack:0,defense:500,resistance:50,lifeCost:0,optional:true,variant:'shared'});
-  const levelMod=s.name==='不容拒绝'?1.2:1;
-  const enemies=units.filter(e=>e.variant!==(hard?'normal':'emergency')).map(e=>{
-    const elite=['领袖','精英'].includes(e.rank);
-    const layerMod=['诗画卷轴','红木瑞印','红木镇纸','黄铜镜','铁矛头','铁灯盘'].includes(e.name)?1:g;
-    const pair=s.name+' / '+e.name;
-    const attackMod=hard&&['争议频发 / 爆破攻坚手组长','遮天蔽日 / 枯朽之种'].includes(pair)?1.5:1;
-    const hpMod=!hard?1:pair==='“外道” / 竞赛级沙滩车'?1.5:['安全检查 / 萨卡兹迷宫归乡者','信号灯 / 鸭爵'].includes(pair)?1.3:pair==='幽灵城 / “汲营枯枝”'?2:1;
-    const defMod=!hard?1:pair==='“外道” / 竞赛级沙滩车'?1.5:pair==='信号灯 / 鸭爵'?1.4:1;
-    const flatDef=hard&&pair==='谋求共识 / 魂灵涡流'?400:0;
-    const special=(d>=14 && ['朝谒','魂灵朝谒'].includes(s.name) && e.name==='特雷西斯，黑冠尊主')?1.5:(d>=15&&e.name.includes('放逐的黑棺'))?2:1;
-    const alt=hard&&pair==='假想对冲 / 圣卫自动机';
-    const thorns=['饮泣之刺','年代之刺'].includes(e.name)?(1+(d>=3 ? .2 : 0))*(1+fx.thornBonus/100):1;
-    return {...e,
-      health:e.hp==null?null:Math.round(e.hp*fx.hp*thorns*layerMod*levelMod*hpMod*([.8,.85,.9][d]??1)*mult('hp')*m.hp*special*(elite?m.elite*m.strong*(d>=4?1.2:1):1)),
-      power:e.attack==null?null:Math.round((alt?600:e.attack)*(e.sarkaz?fx.power:1)*layerMod*levelMod*attackMod*mult('attack')*m.atk*(elite?m.strong*(d>=7?1.1:1):1)),
-      armor:e.defense==null?null:Math.round(((alt?600:e.defense)+flatDef)*defMod*levelMod*mult('defense')*m.def*(elite?m.strong:1))+m.armorStart,
-      armorStart:m.armorStart,rangeGuard:s.name==='圣城'&&e.name==='博卓卡斯替，圣卫铳骑',
-      mitigation:(d>=10&&elite ? .9 : 1)*m.cut*(pair==='不容拒绝 / 特雷西斯，黑冠尊主'?0.5:1),
-      minor:e.optional||e.lifeCost===0
-    };
-  });
+  const board=Schedule.pick(Atlas,s,state.relics);
+  const clock=board?Schedule.follow(board,{hard,relics:state.relics,extra:fx.age==='天灾'?['calamity']:[]}):null;
+  if(board?.karma)mode={...mode,enemyCount:String(clock.events.filter(x=>!x.friendly).length)};
+  const ctx={d,g,fx,m,board,hard,s};
+  const enemies=roster(ctx,clock);
   const core=enemies.filter(e=>!e.minor);
   const flying=core.filter(e=>e.flying||e.airPhase);
   const shield=core.filter(e=>e.minBlock>=3).sort((a,b)=>b.minBlock-a.minBlock)[0];
@@ -177,7 +246,8 @@ function advise(s,card,state,db,log){
   if(s.name==='圣城')alerts.unshift('圣卫铳骑与伤害来源距离超过 2 格时，物法伤害减少 80%。N'+d+' 的圣卫坚盾持续 '+(d>=13?80:120)+' 秒。');
   if(m.armorStart)alerts.unshift('戈渎不语使敌人开场额外增加 3000 防御。试算按每次受伤降 100，最多 30 次。');
   if(m.faster)alerts.push('滚动先祖加快敌方进攻，提前安排拦截与爆发。');
-  if(state.relics.includes('阿纳萨羯磨')&&s.karmaPrts)alerts.unshift('阿纳萨羯磨改变本关分支。请打开变体资料，面板只按原关估算。');
+  if(board?.karma)alerts.unshift('阿纳萨羯磨变体 · 已计关卡生命、攻击、防御 ×'+localStat(ctx,-1,'hp',1)+' 和藏品对精英、领袖的生命加成。留意托生莲座。');
+  if(s.name==='授法')alerts.unshift('已计关卡生命、攻击、防御 ×1.2。无忧觉决战仅可部署提前由托生莲座送达的干员。');
   if(['卫士不语功','奉献'].includes(s.name))alerts.unshift('指挥终端手动激活要 20 费，激活后部署位 +1。守住终端，别把增量当起手位。');
   if(['紧急授课','思维矫正'].includes(s.name))alerts.unshift('再部署时间减半。'+(d>=15?'黑棺血量翻倍，可在下方其他单位中估算击破时间。':'留好第二轮回转。'));
   if(s.name==='年代断层')alerts.unshift('起手费用上限 30。处理街头应急储备后再安排高费干员。');
@@ -186,7 +256,7 @@ function advise(s,card,state,db,log){
   if(d>=17&&depth===3&&!state.relics.some(n=>['戈渎不语','奎萨图什塔允诺','霸迩萨狂言','以勒什呓语','未叙魔王残片'].includes(n)))alerts.unshift('进入灰铸迷城时会随机获得遭诅古物，请在收藏品里选中实际拿到的那件。');
   if(state.confusion&&depth>=5&&s.category==='险路恶敌')alerts.unshift('思维混乱会触发首领额外机制，尽量先处理负荷。');
   const rows=log.filter(x=>x.name===s.name&&x.d===d&&x.hard===hard&&x.depth===depth);
-  return {s,card,fx,level,label,blockers,tags,roles,requiredBlock:shield?.minBlock||0,missing,confirmed,unknown,alerts,cap,dp,cost,gap,mode,hard,d,depth,g,m,enemies,priority,history:history(rows),relics};
+  return {s,card,fx,board,clock,level,label,blockers,tags,roles,requiredBlock:shield?.minBlock||0,missing,confirmed,unknown,alerts,cap,dp,cost,gap,mode,hard,d,depth,g,m,enemies,priority,history:history(rows),relics};
 }
 function trial(e,a,o){
   const physical=o.kind==='phys',arts=o.kind==='arts',raw=o.kind==='true';
@@ -251,7 +321,7 @@ function briefing(wave,advice){
   });
 }
 
-const api={ERAS,modifiers,briefing,pressure,ROLES,GUIDE,GROWTH,modLabel,clamp,normalize,detect,history,mods,advise,trial};
+const api={unitStats,ERAS,modifiers,briefing,pressure,ROLES,GUIDE,GROWTH,modLabel,clamp,normalize,detect,history,mods,advise,trial};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.Engine=api;
 })(globalThis);

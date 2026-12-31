@@ -95,7 +95,7 @@
         "unblockable": null,
         "minBlock": null,
         "optional": false,
-        "variant": "emergency"
+        "variant": "shared"
       },
       {
         "name": "鸭爵",

@@ -1,0 +1,176 @@
+/* Route viewer uses a private coordinate grid independent from the catalog. */
+#routes{overflow:hidden}
+.lanePreview{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(183px,1fr);gap:18px;align-items:center;margin-top:10px}
+button.laneLaunch{background:#12171a;border:1px solid #343d43;padding:7px 9px;display:flex;align-items:center;justify-content:center;border-radius:10px;min-height:120px}
+button.laneLaunch:hover{background:#151b1f;border-color:var(--accent)}
+.laneMap{display:block;width:100%;max-height:min(51vh,535px);font:600 14px var(--mono);user-select:none}
+.laneMap.smallMap{max-height:152px}
+.laneMap .cell rect{stroke:#3b464d;fill:#252e34;stroke-width:1}
+.laneMap .cell.ground rect{fill:#334047;stroke:#49555c}
+.laneMap .cell.high rect{fill:#525d68;stroke:#83909c}
+.laneMap .cell.high path{stroke:#99a5b2;stroke-width:1.6}
+.laneMap .cell.src rect{fill:#543437;stroke:#eb8079;stroke-width:2}
+.laneMap .cell.dest rect{fill:#253f55;stroke:#78bff7;stroke-width:2}
+.laneMap .cell.gate rect{fill:#3d3655;stroke:#b69bdd}
+.laneMap .cell.cross:where(:not(.src,.dest,.gate,.high)) rect{fill:#423a30;stroke:#69523b}
+.laneMap .cell.cover rect{fill:#21534c;stroke:#4adcb1;stroke-width:1.7}
+.laneMap .cell.chosen rect{fill:#59401d;stroke:#efc074;stroke-width:2.7}
+.laneMap .traces path{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke:#ffaf71}
+.laneMap .traces .flight{stroke-dasharray:5 6}
+.laneMap .traces .arrow{stroke:#ffd399;stroke-width:3.4}
+.laneMap .axis{font-weight:500;fill:#98a5ae}
+.laneMap .stamp{fill:#d7d3df;font:bold 17px system-ui,sans-serif;stroke:#1a2024;stroke-width:4;paint-order:stroke}
+.laneMap .stamp.blue{fill:#90cef7}.laneMap .stamp.coral{fill:#ffaba1}
+.laneMap .pin circle,.laneMap .pin path{fill:#95f0cc;stroke:#122d28;stroke-width:1.5}
+.laneMap .pin text{fill:#10231e;font-weight:700;font-size:16px}
+.laneMap .pin.lost circle,.laneMap .pin.lost path{fill:#f7ada1}
+.laneMap .pin.focused circle{stroke:#f1fff6;stroke-width:3}
+.laneMap .hitbox rect{cursor:pointer;outline:none}
+.laneMap .hitbox rect:hover,.laneMap .hitbox rect:focus-visible{stroke:#fff;stroke-width:2.2;fill:#fff1}
+.laneLead{display:flex;flex-direction:column;gap:7px;min-width:0}
+.laneLead>b{font-size:17px;overflow-wrap:anywhere}.laneLead small{color:var(--muted)}
+.laneActions,.tileLine,.laneTitle>div,.laneLegend,.moveInspect{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.laneActions{margin-top:4px}.laneActions button{font-size:13px}
+.laneSmall{font-size:12px;letter-spacing:.05em;color:var(--accent)}
+#atlasDialog{width:min(1220px,97vw);max-width:97vw;height:min(930px,94dvh);max-height:94dvh;overflow:hidden;overscroll-behavior:contain}
+#atlasDialog[open]{display:flex;flex-direction:column}
+#atlasDialog small,.laneAssume,.moveInspect{font-size:12px;color:var(--muted);line-height:1.6}
+#atlasDialog button,#atlasDialog select,#atlasDialog input{font-size:13px}
+#atlasDialog .selected{color:#ffbc8d;border-color:#8d5a39;background:#493123}
+#atlasDialog small.danger{color:#eda39e}
+.atlasHead,.atlasLabel,#atlasTools,.laneChoices,.budgetLine,.pinForm{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.atlasHead{padding:12px 20px;justify-content:space-between;border-bottom:1px solid var(--line);flex-shrink:0}
+.atlasLabel{min-width:0;flex:1}
+.atlasLabel span{font-size:12px;color:var(--muted)}
+.atlasLabel span:first-child{color:var(--accent);letter-spacing:.12em;padding-right:13px;border-right:1px solid #616366}
+#atlasDialog .atlasHead button{font-size:22px;line-height:24px;width:32px;height:32px;padding:0;background:transparent}
+#atlasTools{padding:9px 20px;gap:10px;background:#171b1e;border-bottom:1px solid var(--line)}
+#atlasTools label,.laneChoices label,.pinForm label,.budgetLine label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}
+#atlasTools label{max-width:100%}
+#atlasTools select{max-width:min(72vw,320px);min-width:0;color:var(--f);padding:7px 8px}
+#atlasTools button[data-map="clear"]{margin-left:auto}
+#atlasOptions{padding:10px 20px 12px;background:#1b2328;max-height:26dvh;overflow:auto;border-bottom:1px solid var(--line);flex-shrink:0}
+.laneChoices{margin:10px 0}
+.laneChoices select{max-width:200px}
+.laneChoices input{max-width:107px}
+.laneChoices select,.laneChoices input,.budgetLine input,.budgetLine select,.pinForm input,.pinForm select{color:var(--f);padding:6px}
+.laneCheck{display:flex;align-items:center;gap:5px;line-height:1.6;font-size:12px;color:#c0c9ce}
+.laneCheck input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.atlasShell{display:grid;grid-template-columns:minmax(0,1fr) minmax(323px,36%);min-height:0;flex:1}
+#routeView,#planResult{overflow-y:auto;overscroll-behavior:contain;min-width:0;scrollbar-gutter:stable}
+#routeView{padding:17px 18px 23px}
+.laneTitle{flex-wrap:wrap;min-height:31px;gap:5px}
+.laneTitle b{font-size:16px}
+#atlasDialog .laneTitle button{font-size:12px;padding:5px 9px}
+.laneTag{display:inline-flex;align-items:center;color:#ade3cd;font-size:11px;padding:2px 6px;background:#213e34;border-radius:4px}
+.laneTag.caution{color:#fac18e;background:#433529}
+.laneSvg{background:#111619;padding:12px 14px 14px;border:1px solid #343d43;border-radius:11px;margin:12px 0}
+.laneLegend{gap:8px 14px;font-size:12px;color:var(--muted);margin:0 0 13px}
+.laneLegend span:before{content:"";display:inline-block;width:9px;height:9px;background:var(--chip);border:1px solid #ffffff40;border-radius:2px;margin-right:5px}
+.laneLegend .red{--chip:#dc726a}.laneLegend .blue{--chip:#78bff7}.laneLegend .grey{--chip:#77828e}.laneLegend .low{--chip:#334047}
+.laneLegend .tan{--chip:#e2ac84}.laneLegend .mint{--chip:#4adcb1}
+.laneReadout{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin:11px 0}
+.laneReadout div{padding:9px 11px;border-radius:8px;background:#12171a}
+.laneReadout strong{display:block;font:600 clamp(14px,1.55vw,20px)/1.6 var(--mono);letter-spacing:-.035em}
+.laneReadout div:first-child strong{color:#ffbc8d}
+.laneNotes,.tileInfo,.manifest,.provisional{padding:12px 14px;margin:10px 0;background:#242b30;font-size:13px;line-height:1.6;border-radius:8px}
+.laneNotes p,.manifest p{color:#c4cdd3;margin-top:4px}.laneNotes .row,.manifest .row,.tileInfo .row{margin-top:8px;gap:5px}
+.laneDetails{margin-top:12px;font-size:12px;line-height:1.7;color:var(--muted)}
+.routeChips{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}
+#atlasDialog button.miniLink{font:12px var(--mono);padding:5px 7px}
+.provisional{background:#1f3531;color:#a6eacc;padding:8px 10px}
+.pinForm{align-items:end;margin-top:12px}
+.pinForm label{align-items:start;flex-direction:column}
+.pinForm input{max-width:86px}
+.atlasRail{min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:#191e23}
+#atlasTabs{display:flex;align-items:stretch;gap:22px;padding:0 18px;border-bottom:1px solid var(--line)}
+#atlasDialog #atlasTabs button{flex:1;background:none;padding:14px 2px;color:var(--muted);font-size:15px;border:0;border-bottom:2px solid transparent;border-radius:0}
+#atlasDialog #atlasTabs button.on{color:#ffb981;border-color:#ffb981;font-weight:650}
+#planResult{flex:1;padding:0 15px 17px}
+.waveHead{position:sticky;top:0;z-index:1;background:#191e23;border-bottom:1px solid #464d54;padding:12px 0 7px}
+.waveHead input{max-width:42%;padding:6px 9px}.waveHead p{margin:6px 0}
+.filterWaves{gap:4px;margin-top:10px}
+#atlasDialog .filterWaves button{font-size:12px;padding:5px 7px}
+.laneCols,#atlasDialog .eventRow{display:grid;grid-template-columns:80px 1fr 80px;align-items:center;gap:5px}
+.laneCols{color:var(--muted);font-size:12px;padding:3px 7px}
+#atlasDialog .eventRow{background:transparent;width:100%;border:0;border-bottom:1px solid #353c43;text-align:left;padding:10px 7px;border-radius:0}
+#atlasDialog .eventRow[hidden]{display:none}
+#atlasDialog .eventRow:hover{background:#262d33}
+#atlasDialog .eventRow.current{background:#362f2a;box-shadow:inset 3px 0 var(--accent)}
+.eventName{display:grid;gap:2px;min-width:0;white-space:normal;line-height:1.5;overflow-wrap:anywhere}
+.eventRow>span:not(.eventName){font:500 13px var(--mono);letter-spacing:-.025em}
+.laneCols span:last-child,.eventRow>span:last-child{text-align:right}
+.eventRow.current>span:first-child{color:#ffb981}
+#eventList{margin-bottom:12px}
+.laneBlank{padding:20px 15px;text-align:left;color:var(--muted);font-size:13px;line-height:1.7;background:var(--elev);border-radius:10px;margin:12px 0}
+.laneBlank b{display:block;color:var(--f);font-size:16px;margin-bottom:6px}
+.laneBlank .row,.specialCrew .row{margin-top:9px}
+.lineupHead{padding:11px 0 12px;border-bottom:1px solid var(--line)}
+.crewStrip{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}
+.crewStrip span{padding:3px 6px;font-size:11px;border-radius:4px;background:#262d34;color:#d4dbe1}
+.budgetLine{gap:8px 17px;margin:12px 0}
+.budgetLine input{max-width:54px}
+.budgetLine strong{color:#e8edeb}
+.capacity{margin:12px 0;background:#20342f;padding:12px;border-radius:8px}
+.capacity b{color:var(--mint)}.capacity.bad{background:#392c2b}.capacity.bad b{color:#ffb099}
+.capacity p{margin-top:5px;font-size:13px}
+.capacity .tiny{margin-top:5px}
+.laneAssume{margin:10px 2px}
+.planMove{border:1px solid #363f46;border-radius:8px;margin:7px 0;padding:10px;background:#20262c}
+.planMove.focus{background:#232f32;border-color:#558c7f}
+.planMove>small{display:block;padding-left:35px}
+#atlasDialog .planMove>button{display:grid;width:100%;grid-template-columns:27px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;border:none;background:none;padding:0 0 6px}
+.planMove>button:hover b{color:var(--accent)}
+.moveIndex{width:25px;height:25px;border-radius:50%;background:#334848;color:var(--mint);display:grid;place-items:center;font:600 13px var(--mono)}
+.moveTime{text-align:right}
+.planMove>button span>small{display:block;color:var(--muted)}
+.planMove>button span>b{font-size:14px;font-weight:600}
+.moveInspect{justify-content:space-between;border-top:1px solid #37494c;margin:8px 0 0;padding:7px 0 0}
+#atlasDialog .moveInspect button{font-size:12px;padding:3px 4px}
+.specialCrew{margin-top:7px;color:#eac391;font-size:13px}
+@media(max-width:960px){
+ .lanePreview{gap:10px}
+ #routeView{padding:12px}
+ .laneSvg{padding:8px}
+ #planResult{padding:0 10px 12px}
+ .laneReadout div{padding:7px}
+ .laneReadout strong{font-size:14px}
+}
+@media(max-width:760px){
+ #atlasDialog{max-width:100vw;width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;overflow-y:auto}
+ #atlasDialog[open]{display:block}
+ .atlasHead{background:#1c2125;position:sticky;top:0;z-index:4;padding:9px 13px}
+ .atlasHead h2{font-size:15px}
+ .atlasLabel{gap:7px}
+ .atlasLabel span:first-child{display:none}
+ #atlasTools,#atlasOptions{padding:8px 12px;gap:6px}
+ .atlasShell{display:block}
+ .atlasRail{border:0}
+ #routeView,#planResult{overflow:visible;scrollbar-gutter:auto}
+ #planResult{padding:0 13px 15px}
+ #atlasTabs{position:sticky;top:49px;z-index:3;background:#191e23}
+ .waveHead{top:99px}
+ #atlasDialog .laneTitle{gap:0}
+ .laneReadout{gap:4px}
+ .laneReadout strong{font-size:clamp(12px,3.6vw,16px)}
+ #atlasDialog .laneReadout small{font-size:11px}
+ .laneReadout div{padding:5px 6px}
+ .laneLegend{gap:5px 9px}
+ .laneSvg{margin:7px 0}
+ .laneTitle b{font-size:14px}
+ #atlasDialog .laneTitle button{padding:4px 6px}
+ #atlasDialog .laneCols,#atlasDialog .eventRow{grid-template-columns:71px 1fr 71px}
+ .eventRow>span:not(.eventName){font-size:12px}
+ .laneChoices label{flex-wrap:wrap}
+ #atlasDialog .eventRow{scroll-margin-top:219px}
+}
+@media(max-width:530px){
+ .lanePreview{grid-template-columns:1fr}
+ .laneLead{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+ .laneSmall{display:none}
+ .laneLead b{font-size:14px}
+ .laneActions{grid-column:span 2;justify-content:space-between}
+ #routes .between{flex-wrap:wrap}
+ .laneLead small{font-size:12px}
+ .laneLaunch{max-height:145px}
+}

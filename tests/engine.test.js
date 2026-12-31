@@ -137,7 +137,8 @@ test('紧急替换专属敌人并叠加三围，普通版不受污染', () => {
   assert.equal(hard.hard, true);
   assert.equal(normal.mode.enemyCount, '21');
   assert.equal(hard.mode.enemyCount, '20');
-  assert.ok(!normal.enemies.some(e => e.name === '残党萨克斯手'));
+  assert.equal(enemy(normal,'残党萨克斯手').count,'1');
+  assert.equal(enemy(hard,'残党萨克斯手').count,'2');
   assert.ok(!hard.enemies.some(e => e.name === '萨卡兹狙击手'));
   const sax = enemy(hard, '残党萨克斯手');
   assert.deepEqual([sax.health, sax.power, sax.armor], [12000, 715, 220]);
@@ -226,7 +227,11 @@ test('器伥本体不叠加层数增幅，仍保留紧急作战倍率', () => {
     .map(name => ({name, rank: '普通', hp: 100, attack: 100, defense: 0, lifeCost: 0}));
   const a = advise(base.name, {d: 18, hard: true}, [], {...base, enemies});
   assert.ok(a.g > 1);
-  for (const e of a.enemies) assert.deepEqual([e.health, e.power], [200, 120], e.name);
+  for (const {name} of enemies) {
+    const e = enemy(a, name);
+    assert.deepEqual([e.health, e.power], [200, 120], e.name);
+  }
+  assert.ok(a.enemies.length > enemies.length, '排程中还有实际出场单位');
 });
 
 test('层数从一层起叠乘，N15、N18 影响攻击和生命，不影响防御', () => {
@@ -282,7 +287,7 @@ test('源石锭按每五锭一档，羯磨触发变体提醒', () => {
   }
   const a = advise('朝谒', {relics: ['阿纳萨羯磨']});
   assert.ok(a.alerts.some(t => t.includes('羯磨')));
-  assert.equal(enemy(a, '特雷西斯，黑冠尊主').health, 180000);
+  assert.equal(enemy(a, '特雷西斯，黑冠尊主').health, 225000);
 });
 
 test('伤害试算包含物法保底、首击时刻、多段攻击和缺失属性', () => {

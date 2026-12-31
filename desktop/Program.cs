@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -102,6 +102,21 @@ sealed class Lens : Form {
             string check=await view.CoreWebView2.ExecuteScriptAsync("document.body.dataset.ready === 'yes' && document.getElementById('stageName').innerText.length>0");
             if(check!="true")throw new Exception("UI not ready");
             using(var stream=new FileStream(test,FileMode.CreateNew,FileAccess.Write))await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            // A separate WebView profile is used for command-line self tests.
+            // Validate the shipped files and the local worker, not only the shell.
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const d=document.getElementById('difficulty');d.value='18';d.dispatchEvent(new Event('change',{bubbles:true}));" +
+                "document.querySelector('#routes [data-map=plan]').click();" +
+                "document.querySelector('#planResult [data-map=sample]').click()})()");
+            bool done=false;
+            for(int i=0;i<90 && !done;++i){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "document.querySelectorAll('#planAnswer .planMove').length>0 && document.querySelectorAll('#routeView .pin').length>0")=="true";
+            }
+            if(!done)throw new Exception("Route planner unavailable in packaged WebView");
+            using(var stream=new FileStream(test+".plan.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}
     }

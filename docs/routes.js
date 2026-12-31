@@ -1,0 +1,522 @@
+'use strict';
+window.LensAtlasUI=function({$,esc,stateOf,viewOf,lineup,roster}){
+const S=window.LensSchedule,T=window.LensTransit,P=window.LensPlanner,W=window.LensPressure;
+const chart=window.LensDiagram.map;
+const demoNames='山 维什戴尔 逻各斯 伊内丝 玛恩纳 桃金娘 安赛尔 黍'.split(' ');
+const duration=n=>Number.isFinite(n)?Number(n.toFixed(1))+' 秒':'待确认';
+const num=x=>x==null?'—':Math.round(x).toLocaleString('zh-CN');
+const opt=(v,n,sel)=>`<option value="${esc(v)}"${String(sel)===String(v)?' selected':''}>${esc(n)}</option>`;
+const btn=(act,txt,cls='',v='')=>`<button class="${cls}" data-map="${act}" data-key="${esc(v)}">${txt}</button>`;
+const pill=(txt,cls='')=>`<span class="laneTag ${cls}">${esc(txt)}</span>`;
+const dlg=$('atlasDialog'),main=$('routeView'),result=$('planResult');
+let status,scene,measures,crew,answer,worker,job=0,cycle=0;
+function reset(){
+  status={trigger:-1,duel:[],extra:[],pins:{},gates:{},sent:[],block:new Set(),open:new Set(),pickup:[],
+    dp:null,spread:false,placement:[],wave:-1,select:0,cell:-1,layer:'path',step:-1,tab:'wave',
+    demo:false,expanded:false,recent:null,source:null,extraShown:false,selectedName:'',brand:[],fires:0,
+    horizon:0,query:'',showFull:false,detail:false};
+}
+const isDuel=board=>board.id.startsWith('ro4_duel_');
+function initial(view){
+  const board=view.board;
+  if(!isDuel(board))return {};
+  // The fourth ending specifically needs both lotus seats. Do not turn
+  // a preview pen into an active enemy without labelling it as an example.
+  const id=board.units.findIndex(u=>u.name==='托生莲座');
+  return {duel:id<0?[]:[id,id]};
+}
+function featured(s){
+  return s.first||s.routes.find(r=>!r.event.friendly)||s.routes[0];
+}
+function preview(view){
+  if(dlg.open){
+    cancelJob();dlg.close();
+  }
+  reset();
+  const s=T.assemble(view,initial(view)),r=featured(s),node=$('routes');
+  if(!s){node.hidden=true;return;}
+  node.hidden=false;
+  const count=stateOf().squad.length;
+  const duel=isDuel(s.board);
+  const name=duel?(r?'双莲座路线示例':'先选实际敌组'):r?esc(r.enemy.name):'按触发条件选路';
+  const note=r?S.coord(r.start)+' → '+S.coord(r.end)+'　'+(r.goal?'约 '+S.title(r.eta)+' 到达':'特殊目标'):'选敌后查看进攻方向';
+  const link=btn('open',chart(s,r,{mini:true}),'laneLaunch');
+  node.innerHTML=`<div class="between"><h2>路线与站位</h2><span class="tiny">${duel?'狭路相逢':s.clock.waves.length+' 波'}　·　${s.board.extra.length} 段触发分支</span></div>
+    <div class="lanePreview">${link}<div class="laneLead">
+    <span class="laneSmall">${duel?'选择目标':r?.goal?'开局先看这一路':'首批出场'}</span>
+    <b>${name}</b><small>${esc(note)}</small>
+    <div class="laneActions">${btn('open','查看路线','bare')}${btn('plan',count?'用 '+count+' 人排站位':'试排站位','selected')}</div>
+    </div></div>`;
+}
+function cancelJob(){
+  if(worker){worker.terminate();worker=null;}
+  job++;clearTimeout(cycle);
+}
+function available(){
+  const v=viewOf();
+  if(status.demo)return window.LensField.roster(window.LensOps,window.RLProfiles,window.RLEffects,
+    {...stateOf(),squad:demoNames,details:{}},v);
+  return lineup.effective();
+}
+function selectRoute(r){
+  status.select=Math.max(0,scene.routes.indexOf(r));
+  status.cell=-1;
+}
+function sync(){
+  const v=viewOf();
+  scene=T.assemble(v,{trigger:status.trigger,duel:status.duel,pins:status.pins,gates:status.gates,extra:status.extra,
+    locked:[...status.block].map(T.cell),open:[...status.open].map(T.cell)});
+  crew=available();
+  status.sent=status.sent.filter(n=>crew.some(u=>u.name===n));
+  status.wave=-1;
+  status.step=-1;status.layer='path';
+  answer=null;
+  selectRoute(featured(scene));
+  cancelJob();
+  measures=null;
+}
+
+
+function branchName(i){
+  const board=scene.board;
+  if(i<0)return board.title==='授法'?'正面战场 · 主序列':'主序列';
+  const [code,k,[,items]]=board.extra[i];
+  const foe=items.map(r=>board.units[r[0]]?.name).find(Boolean);
+  const mark=code.endsWith('_hard')?' · 混乱':'';
+  if(code==='skzjkl_stage_2')return '无忧觉 · 奎隆决战';
+  if(code==='skzjkl_m1_summon_skzjbc')return '承三身 · '+[75,50,25][k]+'% · '+['D','C','D'][k]+' 行莲座';
+  if(code==='skzjkl_m0_summon_enemy')return '入定 · 增援';
+  if(code.startsWith('skzjkl_m1_'))return '自在 · 增援 '+(k+1)+mark;
+  if(code.startsWith('skzjkl_m3_'))return '无忧觉 · 增援 '+(k+1)+mark;
+  if(code.startsWith('branch_skztxy_'))return '黑冠圣贤 · '+(code.endsWith('normal')?'常规':'终局')+mark;
+  return '分支 '+(i+1)+' · '+(foe||'触发事件');
+}
+function toolbar(){
+  const v=scene.view;
+  const board=scene.board,duel=isDuel(board);
+  $('atlasTitle').textContent=v.s.name+'　N'+v.d;
+  $('atlasMode').textContent=board.karma?'阿纳萨羯磨':v.hard?'紧急作战':'普通作战';
+  let controls='';
+  if(duel){
+    const ids=T.duelIds(board);
+    controls=board.extra.map((_,i)=>`<label>目标 ${i+1}<select class="foePick" data-duel="${i}">${opt(-1,'待选',status.duel[i]??-1)}
+      ${ids.map(id=>opt(id,board.units[id].name+' Lv.'+board.units[id].level,status.duel[i])).join('')}</select></label>`).join('');
+  }else if(board.extra.length){
+    const options=[-1,...board.extra.keys()].map(i=>opt(i,branchName(i),status.trigger)).join('');
+    controls=`<label>事件<select id="triggerSelect">${options}</select></label>`;
+  }
+  const custom=Object.keys(status.pins).length||Object.keys(status.gates).length||status.extra.length;
+  $('atlasTools').innerHTML=controls+
+    (duel?'':btn('config',custom?'分支与校时 · 已改':'分支与校时',status.expanded?'selected':''))+
+    btn('roster','调整队伍','bare')+btn('clear','重置战术图','bare');
+  $('atlasOptions').hidden=!status.expanded||duel;
+  if(status.expanded&&!duel)alternates();
+}
+function alternates(){
+  const z=scene.clock;
+  const branches=z.groups.map((g,k)=>{
+    const choices=g.options.map((o,j)=>{
+      const chance=o.weight==null?'':' · 权重 '+Number((o.weight*100).toFixed(1))+'%';
+      return opt(o.i,(j+1)+' · '+o.label+chance,g.manual?g.chosen:-1);
+    }).join('');
+    const selected=g.options.find(o=>o.i===g.chosen);
+    return `<label>随机组 ${k+1} · ${esc(g.name)}<select data-choice="${esc(g.key)}">
+      ${opt(-1,'默认 · '+selected.label,g.manual?g.chosen:-1)}${choices}</select></label>`;
+  }).join('');
+  const waves=z.waves.slice(1).map(w=>`<label>${S.phaseName(w.index)}开门时刻（秒）<input data-gate="${w.index}" type="number" min="0" step="0.1" max="7200" placeholder="最早 ${Number((w.earliest/30).toFixed(1))}" value="${status.gates[w.index]??''}"></label>`).join('');
+  const visible={shadow:'终曲合声',cargo:'牧驮人的摇铃',calamity:'额外年代之刺',hidden_door:'门',hidden_window:'窗',box_1:'迷珍飞械 ×1',box_3:'迷珍飞械 ×3',normal_amiya:'普通终曲',hard_amiya:'强化终曲'};
+  const flags=new Set(scene.board.waves.flatMap(w=>w[2].flatMap(f=>f[1].map(r=>r[6]))).filter(n=>visible[n]));
+  const hidden=scene.clock.branch?'':[...flags].map(n=>{
+    const auto=z.active.includes(n)&&!status.extra.includes(n);
+    return `<label class="laneCheck"><input type="checkbox" data-hidden="${n}" ${auto?'disabled':''} ${z.active.includes(n)?'checked':''}>${visible[n]}${auto?'（随配置）':''}</label>`;
+  }).join('');
+  $('atlasOptions').innerHTML=`<div class="between"><b>仅修正当前预览</b>${btn('uncustom','重置分支','bare')}</div>
+    <p class="tiny">默认取权重最高的一项。权重来自关卡表，实际抽选还可能受其他条件影响。清场换波后，用开门时刻校准，早于下限的输入会被抬到下限。</p>
+    <div class="laneChoices">${branches+waves||'<small>本序列没有随机组或换波点。</small>'}</div>
+    <div class="row">${hidden}</div>`;
+}
+function mapDetail(){
+  const b=scene.board,r=scene.routes[status.select];
+  const moves=answer?.trial.moves||[],place=moves[status.step];
+  const pick=T.seatStops(scene,status.pickup);
+  const selected=scene.spaces.find(x=>x.key===status.cell);
+  const pos=status.cell>=0?T.cell(status.cell):null;
+  const legend=[['red','入口'],['blue','保护目标'],['grey','高台'],['low','地面'],['tan','占用'],['mint','射程']];
+  const info=pos?`<div class="tileLine"><b>${S.coord(pos)} · ${T.legend[b.grid[pos[1]][pos[0]]]}</b>
+    ${scene.blocked.has(status.cell)?pill('占用','caution'):''}
+    ${T.surface(b.grid[pos[1]][pos[0]])?btn('lock',scene.blocked.has(status.cell)?'设为可用':'标为占用','bare'):''}
+    ${viewOf().d>=14?btn('brand',status.brand.includes(status.cell)?'移除印痕':'设为印痕',status.brand.includes(status.cell)?'selected':'bare'):''}
+    ${selected&&status.tab==='plan'&&crew.length?btn('choose','指定干员','selected'):''}
+    ${btn('unselect','取消','bare')}</div>`:'';
+  const times=pos?scene.routes.flatMap((x,index)=>x.visits.filter(v=>v.key===status.cell).map(v=>({r:x,v,index}))).sort((a,b)=>a.v.start-b.v.start):[];
+  const hits=times.slice(0,5).map(({r,v,index})=>btn('linkRoute',esc(r.enemy.name)+' '+T.routeTime(r,v.start),'miniLink',index)).join('');
+  const pickInfo=pick.length?`<div class="manifest"><b>莲座可接人位置</b><p class="tiny">点选最多 3 格，时间从触发起算。装载第一人后按半速估计，提前部署。</p>
+    <div class="row">${pick.map(p=>btn('seat',S.coord(p.pos)+' '+S.title(p.contact),p.selected?'selected':'',p.key)).join('')}</div></div>`:'';
+  const layers=place?['路线','普攻','技能'].map((t,i)=>btn('layer',t,status.layer===['path','idle','skill'][i]?'selected':'bare',['path','idle','skill'][i])).join(''):'';
+  const mode=r?.event.conditional?'待清场 · 最早':scene.clock.branch?'触发后':'本局时钟';
+  const span=r?r.event.hi!==r.event.lo?`${S.frameText(r.event.lo)} – ${S.frameText(r.event.hi)}`:S.frameText(r.event.lo):'';
+  const wait=r?.waits.filter(x=>!x.hidden).map(w=>S.coord(w.pos)+' 停 '+duration(w.end-w.start))||[];
+  main.innerHTML=`<div class="between laneTitle"><div><b>${r?esc(r.enemy.name):isDuel(b)?'先选择对手':'未找到出场事件'}</b>
+    ${r?pill(r.air?'空中':'地面'):''}${r?.event.optional?pill('随机预览','caution'):''}</div><div class="row">${layers}</div></div>
+    <div class="laneSvg">${chart(scene,r,{layer:status.layer,selected:status.cell,place,moves,highlight:[...status.pickup,...status.brand],
+      passed:(answer?.team||[]).filter(x=>x.dead).map(p=>p.order)})}</div>
+    <div class="laneLegend">${legend.map(([c,t])=>`<span class="${c}">${t}</span>`).join('')}</div>
+    ${info?`<div class="tileInfo">${info}<div class="row">${hits||'<small>所选序列中没有经过该格的目标。</small>'}${times.length>5?'<small>另有 '+(times.length-5)+' 次经过</small>':''}</div><div id="placeEdit"></div></div>`:''}
+    ${place?`<div class="provisional">站位 ${status.step+1} · ${esc(place.spec.u.name)}　${S.coord(place.pos)} 朝${P.DIR[place.dir]}　${status.layer==='path'?'可切换至普攻或技能范围':status.layer==='idle'?'普攻范围':'技能范围估算'}</div>`:''}
+    ${r?`<div class="laneReadout">
+      <div><small>${mode} · 出场</small><strong>${S.title(r.spawn)}</strong></div>
+      <div><small>路径端点</small><strong>${S.coord(r.start)} → ${S.coord(r.end)}</strong></div>
+      <div><small>无阻挡到达估计</small><strong>${r.goal?T.routeTime(r,r.eta):'—'}</strong></div>
+      </div><p class="tiny">${span} · ${r.speed>0?Number(r.speed.toFixed(3))+' 格/秒':'静止或未建模'} · ${r.air?'飞行':'步行'} ${Number(r.distance.toFixed(1))} 格</p>
+      <p class="tiny">${[r.immunity?'入定 '+duration(r.immunity)+'，无敌且不移动':'',...wait,r.line.scatter?'出生有随机偏移':'',r.incomplete?'路线不完整，跳过到达估计':''].filter(Boolean).map(esc).join('　')}</p>
+      <details class="laneDetails"><summary>查看途经各格、属性与估算条件</summary>
+        <div class="routeChips">${r.visits.map(v=>btn('cell',S.coord(v.pos)+' '+S.title(v.start),'miniLink',v.key)).join('')}</div>
+        <p class="tiny">生命 ${num(r.enemy.health)}　攻击 ${num(r.enemy.power)}　防御 ${num(r.enemy.armor)}　法抗 ${num(r.enemy.resistance)}　${r.enemy.unblockable?'无法阻挡':'最低阻挡 '+(r.enemy.minBlock||1)}</p>
+        <p class="tiny">帧号表示同刻排队区间。路线按地形和检查点推算，格时刻取首次入格，到达取终点中心。传送不连线。实际会受出生偏移、攻击停顿、场景变化、控制和转阶段影响。</p></details>`:''}
+      ${pickInfo}${mechanics()}`;
+}
+
+
+function mechanics(){
+  const v=scene.view,b=scene.board;
+  let body='';
+  if(T.twin(b)){
+    const dist=T.sisters(b,[0,0]).base;
+    const target=S.coord([dist[0]+1,dist[1]]);
+    body=`<b>双生 · 圣贤在 ${S.coord(dist)}</b>
+      <p>先把尊主拉离圣贤。距离 ≤1、1.5、2.5、3.5 格和更远时，尊主分别只承受 10%、25%、40%、50%、65% 的物法伤害。</p>
+      <p>第一形态倒下后，约 3.95 秒重生至 ${target}，再有 7 秒无敌。第二形态不再移动，另计 500 秒。主序列按一阶段行进估计，后续波须校准。</p>
+      ${v.relics.some(x=>x.name==='十戒')?'<p>十戒降低尊主残影的生命。优先利用空出的地面格。</p>':''}`;
+  }else if(b.title==='授法'){
+    body=`<b>${scene.part==='final'?'无忧觉 · 只排已送达干员':'奎隆 · 先安排过图人选'}</b>
+      <p>入定 95 秒，约每 25 秒出现尼卢火，约 55 秒有增援。自在阶段每降到 75%、50%、25% 触发一次承三身。莲座退场后才继续输出。</p>
+      <div class="row">${[18,19,20].map((x,i)=>btn('jump','莲座 '+[75,50,25][i]+'%',status.trigger===x?'selected':'',x)).join('')}
+      ${btn('jump','决战',status.trigger===0?'selected':'',0)}</div>
+      <p>首次击倒后约 7.33 秒转场，敌我清场。只有被送达的干员能重新部署，先核对费用。阵雷约每 30 秒选格，5 秒后十字受伤，留出换位空间。</p>`;
+  }else if(b.title==='轻舟共渡'){
+    body='<b>第四结局 · 先核对双莲座</b><p>预览使用两个托生莲座。确认进场选中最难一组，再核对对空和法伤。它们显示目标价值 0，仍按击破任务计入。出场以选敌触发为零点。</p>';
+  }else if(b.title==='坏邻居'){
+    body='<b>注意正交弹道</b><p>萨克斯手全力吹奏会向上下左右发射弹道。先看它停在哪一格，避开同排同列。模型只提示这个风险。</p>';
+  }
+  return body?`<div class="laneNotes">${body}</div>`:'';
+}
+function waves(){
+  const q=scene.clock;
+  const phases=q.waves.filter(w=>w.end>w.begin);
+  const show=scene.routes.map((r,i)=>({r,i})).filter(({r})=>status.wave<0||r.event.wave===status.wave);
+  const visible=r=>!status.query||r.enemy.name.includes(status.query);
+  const tabs=phases.length>1?`<div class="row filterWaves">${btn('wave','全部',status.wave<0?'selected':'',-1)}
+    ${phases.map(w=>btn('wave',S.phaseName(w.index),w.index===status.wave?'selected':'',w.index)).join('')}</div>`:'';
+  const rows=show.map(({r,i})=>{
+    const e=r.event;
+    const tags=[r.objective?'指定目标':r.event.friendly?'友方':r.air?'空中':'',e.conditional?'待清场':'',e.optional?'随机项':'',r.immunity?'入定':''].filter(Boolean);
+    return `<button class="eventRow${status.select===i?' current':''}" ${visible(r)?'':'hidden'} data-map="pick" data-key="${i}" aria-pressed="${status.select===i}">
+      <span>${T.routeTime(r,r.spawn)}</span>
+      <span class="eventName"><b>${esc(r.enemy.name)}</b><small>${S.coord(r.start)} → ${S.coord(r.end)}　${tags.join(' · ')}</small></span>
+      <span>${r.goal?T.routeTime(r,r.eta):'—'}</span></button>`;
+  }).join('');
+  result.innerHTML=`<div class="waveHead"><div class="between"><strong>出场清单 · ${show.filter(x=>visible(x.r)).length}</strong>
+    <input id="enemyFilter" type="search" placeholder="筛选敌人" aria-label="筛选出场敌人" value="${esc(status.query)}"></div>
+    ${tabs}<p class="tiny">${q.duel?'选敌之后':q.branch?'触发之后，时间单独计算':'按当前分支计算'} · 1 倍速，≥ 表示待清场的时间下限。</p>
+    <div class="laneCols"><span>出场</span><span>敌人 / 路线</span><span>抵达估计</span></div></div>
+    <div id="eventList">${rows||'<div class="laneBlank">没有匹配的出场记录。请核对敌组选项或筛选词。</div>'}</div>
+    <p class="tiny">每项对应一次出场。独立触发的增援请从事件菜单切换，不与主序列直接相加。条件组和未抽中的随机项会改变队列。</p>`;
+}
+function comp(){
+  const message=!status.demo&&crew.length?crew.length+' 名干员':status.demo?'示例 · 8 人':'尚未选择干员';
+  const lead=status.demo?btn('original','回到我的队伍','bare'):btn('sample','试用示例队','bare');
+  const sent=scene.part==='final'?`<div class="specialCrew"><b>勾选已送达的干员</b>
+    <div class="row">${crew.map((u,i)=>btn('sent',esc(u.name),status.sent.includes(u.name)?'selected':'',i)).join('')}</div>
+    <small>转场后重新确认人数与当前费用。一次运输最多 3 人。</small></div>`:'';
+  const slots=scene.view.cap;
+  return `<div class="lineupHead"><div class="between"><b>${message}</b>${lead}</div>
+    ${status.demo?'<p class="tiny">示例仅在本窗口试用，沿用当前藏品和难度，不影响战绩。</p>':''}
+    ${crew.length&&scene.part!=='final'?`<div class="crewStrip">${crew.map(u=>`<span title="${esc(window.LensOps.describe(u))}">${esc(u.name)} · ${u.v.dp}</span>`).join('')}</div>`:''}
+    ${sent}${crew.length?`<div class="budgetLine">
+      <label>起手费<input id="mapDP" type="number" min="0" max="99" step="1" value="${status.dp??scene.view.dp??0}"></label>
+      <label>时长<select id="mapLimit">${[0,60,100,150,240,360].map(n=>opt(n,n?n+' 秒':'自动',status.horizon)).join('')}</select></label>
+      <label>可部署<strong>${slots??'—'} 人</strong></label>
+      ${scene.board.title==='授法'?`<label>尼卢火<input id="fires" type="number" min="0" max="30" value="${status.fires}"></label>`:''}
+    </div>
+    <label class="laneCheck"><input type="checkbox" id="mapSpread" ${status.spread?'checked':''}>持续回费按均匀到账估算</label>
+    ${status.placement.length?`<div class="between"><span class="tiny">固定前 ${status.placement.length} 步</span>${btn('unpin','清空指定站位','bare')}</div>`:''}`:''}
+    </div>`;
+}
+function planBody(){
+  const s=scene;
+  const empty=!crew.length?'<b>用你的阵容排一次</b><p>从队伍选择干员并核对练度，或先用示例队看落点、朝向和开技能时机。</p><div class="row">'+btn('roster','选择干员','selected')+btn('sample','使用示例队')+'</div>':
+    s.part==='final'&&!status.sent.length?'先勾选实际到达的干员，再进行决战试排。':
+    !s.targets.length?isDuel(s.board)?'先选定要迎战的敌人。':'这段序列没有可估算的进攻路线，仍可查看出场与途经格。':'';
+  result.innerHTML=comp()+`<div id="planAnswer" aria-live="polite">${empty?'<div class="laneBlank">'+empty+'</div>':''}</div>`;
+  if(!empty){
+    if(answer)showAnswer();
+    else compute();
+  }
+}
+
+
+function compute(){
+  cancelJob();
+  const run=job;
+  const opts={sent:status.sent,pins:status.placement,brand:scene.view.d>=14?status.brand:[],
+    fires:status.fires,spread:status.spread,dp:status.dp,horizon:status.horizon||undefined,
+    fps:30,width:5,probes:12};
+  const output=$('planAnswer');
+  output.innerHTML='<div class="laneBlank">正在核算费用、射程与第一处缺口…</div>';
+  function complete(data){
+    if(job!==run||!dlg.open||status.tab!=='plan')return;
+    cancelJob();
+    if(data.error){
+      output.innerHTML='<p class="laneBlank">未能完成本次计算，调整时长或重置战术图后可重试。</p>';return;
+    }
+    answer=data.answer;
+    measures={...data,answer:null};
+    status.step=answer.team.length?0:-1;
+    status.layer=answer.team.length?'idle':'path';
+    showAnswer();
+    mapDetail();
+  }
+  function local(){
+    if(run!==job)return;
+    if(worker)worker.terminate();worker=null;
+    cycle=setTimeout(()=>{
+      try{
+        const ranked=P.rank(scene,crew,opts);
+        const d=W.improve(ranked,opts);
+        complete({answer:d.best,probes:d.probes,accepted:d.accepted,checks:ranked.tests,conflict:ranked.conflict});
+      }catch{complete({error:true});}
+    },20);
+  }
+  if(location.protocol==='file:'||typeof Worker==='undefined'){local();return;}
+  try{
+    worker=new Worker('search-worker.js');
+    worker.onmessage=e=>e.data.error?local():complete(e.data);
+    worker.onerror=e=>{e.preventDefault();local();};
+    worker.postMessage({scene,crew,opts});
+  }catch{local();}
+}
+function tip(f){
+  if(!f)return '';
+  if(f.r.air&&!f.firstHitBy)return '这一路没有吃到对空伤害，先检查射程和技能是否已就绪。';
+  if(f.r.enemy.minBlock>1&&f.blockedAt==null)return '需空出 '+f.r.enemy.minBlock+' 阻挡，确认路上有能挡的单人地面位。';
+  if(f.r.enemy.unblockable)return '无法阻挡，延长沿路的伤害覆盖。';
+  if(f.r.enemy.rank==='领袖')return '按当前输出不足以在第一段路上处理领袖。先核对转阶段机制、练度与增伤。';
+  if(!f.firstHitBy)return '该路线没有吃到伤害，优先调整前两手的落点或朝向。';
+  if(f.r.enemy.armor>900&&f.r.enemy.resistance<50)return '高防低法抗，换法伤覆盖经过的路段。';
+  return f.blockedAt==null?'核对早期费用，尝试提前拦截。':'已经接敌，检查阻挡位生存与集火时机。';
+}
+function showAnswer(){
+  const w=answer;
+  const empty=!w.team.length,unpaid=w.team.find(x=>x.short),g=w.earliest;
+  const problem=unpaid?'费用缺口':g?'存在缺口':w.unfinished?'仍有目标在场':'此时段未见缺口';
+  const head=empty?'没有可行的首手':problem;
+  const first=g?scene.routes.findIndex(r=>r.event.key===g.r.event.key):-1;
+  const note=empty?'检查起手费用、可用格和选中时长。也可以点左侧地图指定人选。':
+    unpaid?esc(unpaid.u.name)+' 还差 '+unpaid.short+' 费。前面的回费未能兑现。':
+    g?`约 ${S.title(g.arrival)}　${esc(g.r.enemy.name)}　${S.coord(g.r.end)}<br>${tip(g)}`:
+    '简化压力检验，未覆盖隐藏波、特殊技能和所有战场机制。';
+  const cards=w.team.map((p,i)=>{
+    const m=p.m,u=p.u,s=m.spec,burst=m.cast!=null&&m.cast<w.until;
+    const grant=s.grant?(status.spread&&s.first>s.ready?'最晚 ':'约 ')+S.title(m.grantAt)+' 回 '+s.grant+' 费':'';
+    const press=s.conditional?'回技依赖接敌':!s.supports?'仅估普攻':burst?(s.manual?'建议开技 ':'自动 / 生效 ')+S.title(m.cast):'窗口外';
+    const bits=[press,grant,p.perHitDP?'命中回费约 '+p.perHitDP+'（未预支）':''].filter(Boolean).join(' · ');
+    const note=p.short?'费用不足':p.dead?`约 ${S.title(p.end)} 离场 · ${esc(p.fallsTo)}`:m.aoe?.length?'留意萨克斯手弹道':'';
+    return `<div class="planMove${i===status.step?' focus':''}">
+      <button data-map="step" data-key="${i}" aria-pressed="${i===status.step}">
+      <span class="moveIndex">${i+1}</span><span><b>${esc(u.name)} <small>· ${u.v.dp} 费</small></b>
+      <small>${esc(window.LensOps.describe(u))}</small></span><span class="moveTime"><b>${S.coord(m.pos)} ${P.ARROW[m.dir]}</b><small>${S.title(m.at)} 部署</small></span></button>
+      <small>${bits}</small>${note?`<small class="danger">${note}</small>`:''}
+      ${i===status.step?`<div class="moveInspect"><span>剩 ${Math.floor(m.wallet.dp+1e-6)} 费　${p.healed?'治疗 '+num(p.healed):'直接伤害 '+num(p.damage)}</span>
+        <div class="row">${btn('layer','普攻','bare','idle')}${btn('layer','技能','bare','skill')}${btn('pin','固定至此步','bare',i)}</div></div>`:''}</div>`;
+  }).join('');
+  const eligible=scene.part==='final'?crew.filter(u=>status.sent.includes(u.name)):crew;
+  const uncertain=eligible.filter(u=>!u.c.known).length;
+  const mixed=w.list.filter(x=>['mixed','unknown'].includes(x.r.event.unit.damage)).length;
+  const gapLife=g?Math.ceil(g.life):0;
+  const receives=g?.firstHitBy?'首次命中 '+S.title(g.firstHit)+' · '+esc(g.firstHitBy):'抵达前未被命中';
+  const danger=w.deaths.find(p=>!p.short);
+  const extra=g&&g.firstHit!=null&&g.arrival>g.firstHit+1?Math.ceil(gapLife/(g.arrival-g.firstHit)):0;
+  const reason=empty?'':(g?'<p class="tiny">'+receives+'。剩余约 '+num(gapLife)+' 生命。'+(extra?'按原接敌窗口，还缺约 '+num(extra)+' 点/秒有效伤害。':'')+'</p>':'')+
+    (danger?'<p class="tiny">首位离场 · '+S.title(danger.end)+' '+esc(danger.u.name)+' / '+esc(danger.fallsTo)+'</p>':'');
+  const report=`<div class="capacity ${g||unpaid||empty?'bad':''}"><div class="between"><b>${head}</b><small>前 ${duration(w.until)}</small></div>
+    <p>${note}</p>${reason}${first>=0?btn('linkRoute','定位第一处缺口 →','bare',first):''}
+    <div class="tiny">预计处理 ${w.cleared}　·　抵达 ${w.gaps.length}　·　仍在场 ${w.unfinished}</div></div>`;
+  $('planAnswer').innerHTML=`${measures.conflict?`<p class="danger">${esc(measures.conflict)}</p>`:''}
+    ${report}<div class="laneAssume">候选顺序 · 时间按游戏秒${uncertain?'　有 '+uncertain+' 人使用预设练度':''}</div>${cards}
+    <details class="laneDetails"><summary>怎么估算？　比较了 ${num(measures.checks)} 个落点与时机</summary>
+    <p class="tiny">以当前序列和费用进行有限搜索，按 30 次/秒复核攻击机会、阻挡和在场生命。额外比较 ${measures.probes} 次局部调整，采用 ${measures.accepted} 次。只排首轮部署与首轮技能。固定回费假设到点开技，击杀、命中回费不提前支取。</p>
+    <p class="tiny">条件波次是下限。未录入的技能仅计普攻。天赋、模组、召唤物、控制、特殊攻击与转场未完整建模。${mixed?'涉及 '+mixed+' 个混伤或伤害类型未知的目标，承伤估计误差可能较大。':''}结果不能换算成通关概率。</p></details>`;
+}
+function content(){
+  const plan=status.tab==='plan';
+  $('atlasTabs').innerHTML=btn('tab','出场表',plan?'':'on','wave')+btn('tab','站位试排',plan?'on':'','plan');
+  mapDetail();
+  if(plan)planBody();
+  else waves();
+}
+function repaint(){
+  sync();toolbar();content();
+}
+function open(tab){
+  const view=viewOf();
+  if(!dlg.open)dlg.showModal();
+  if(status.source!==view){
+    reset();
+    result.scrollTop=0;main.scrollTop=0;
+    status.source=view;
+    Object.assign(status,initial(view));
+    status.tab=tab;
+    repaint();
+  }else{
+    status.tab=tab;content();
+  }
+  dlg.scrollTop=0;
+}
+
+
+function configureCell(){
+  const place=scene.spaces.find(p=>p.key===status.cell);
+  const list=crew.map((u,i)=>({u,i})).filter(({u})=>u.op.high===(place.type==='high')&&
+    (scene.part!=='final'||status.sent.includes(u.name)));
+  const used=status.placement;
+  const placers=list.filter(({u})=>!used.some(p=>p.name===u.name));
+  const slot=used.length;
+  const taken=used.some(x=>x.key===place.key);
+  const disabled=taken||!placers.length||slot>=scene.view.cap;
+  $('placeEdit').innerHTML=disabled?'<p class="tiny">已固定、部署已满或队伍没有合适的人选。</p>':
+    `<div class="pinForm"><label>第 ${slot+1} 手<select id="pinUnit">${placers.map(({u,i})=>opt(i,u.name+' · '+u.v.dp+' 费',-1)).join('')}</select></label>
+      <label>朝向<select id="pinDir">${P.DIR.map((d,i)=>opt(i,P.ARROW[i]+d,0)).join('')}</select></label>
+      <label>最早部署秒数<input id="pinAt" type="number" min="0" max="599" value="0"></label>
+      ${btn('commit','固定并重算','selected')}</div>`;
+}
+function pick(index,stay=false){
+  if(!scene.routes[index])return;
+  status.select=index;status.layer='path';
+  if(!stay)status.cell=-1;
+  if(status.tab==='wave'){
+    for(const el of result.querySelectorAll('.eventRow')){
+      const val=+el.dataset.key===index;
+      el.classList.toggle('current',val);el.setAttribute('aria-pressed',String(val));
+    }
+  }
+  mapDetail();
+}
+function act(action,key){
+  const i=Number(key);
+  switch(action){
+    case 'open':open('wave');return;
+    case 'plan':open('plan');return;
+    case 'close':dlg.close();return;
+    case 'roster':dlg.close();roster();return;
+    case 'clear':status.source=null;open(status.tab);return;
+    case 'tab':
+      cancelJob();status.tab=key;status.cell=-1;
+      if(key==='wave')status.layer='path';
+      content();result.scrollTop=0;return;
+    case 'config':status.expanded=!status.expanded;toolbar();return;
+    case 'uncustom':status.pins={};status.gates={};status.extra=[];break;
+    case 'jump':
+      status.trigger=i;status.query='';status.gates={};main.scrollTop=0;result.scrollTop=0;status.pickup=[];status.placement=[];status.open.clear();status.block.clear();break;
+    case 'wave':status.wave=i;waves();result.scrollTop=0;return;
+    case 'pick':pick(i);return;
+    case 'linkRoute':pick(i,true);main.scrollTop=0;return;
+    case 'unselect':status.cell=-1;mapDetail();return;
+    case 'cell':status.cell=i;mapDetail();return;
+    case 'layer':status.layer=key;mapDetail();return;
+    case 'choose':configureCell();return;
+    case 'lock':{
+      const k=status.cell;
+      if(scene.blocked.has(k)){status.open.add(k);status.block.delete(k);}
+      else{status.open.delete(k);status.block.add(k);}
+      const index=status.placement.findIndex(p=>p.key===k);
+      if(index>=0)status.placement.length=index;
+      break;
+    }
+    case 'brand':{
+      const k=status.cell;
+      status.brand=status.brand.includes(k)?status.brand.filter(x=>x!==k):[...status.brand,k];
+      break;
+    }
+    case 'seat':
+      if(status.pickup.includes(i))status.pickup=status.pickup.filter(x=>x!==i);
+      else if(status.pickup.length<3)status.pickup.push(i);
+      status.cell=i;mapDetail();return;
+    case 'sample':case 'original':
+      status.demo=action==='sample';status.sent=[];status.placement=[];break;
+    case 'sent':{
+      const name=crew[i].name;
+      status.sent=status.sent.includes(name)?status.sent.filter(n=>n!==name):[...status.sent,name].slice(0,9);
+      status.placement=[];
+      break;
+    }
+    case 'step':
+      status.step=i;status.layer=answer.team[i].m.spec.supports?'skill':'idle';
+      status.cell=answer.team[i].m.key;
+      showAnswer();mapDetail();return;
+    case 'pin':
+      status.placement=answer.trial.moves.slice(0,i+1).map(m=>({name:m.spec.u.name,key:m.key,dir:m.dir,at:m.at,cast:m.cast}));
+      break;
+    case 'unpin':status.placement=[];break;
+    case 'commit':{
+      const u=crew[+$('pinUnit').value];
+      status.placement.push({name:u.name,key:status.cell,dir:+$('pinDir').value,at:Math.max(0,Math.min(599,+$('pinAt').value))});
+      break;
+    }
+    default:return;
+  }
+  repaint();
+}
+
+
+function onclick(ev){
+  const node=ev.target.closest('[data-map],[data-xy]');
+  if(!node)return;
+  if(node.hasAttribute('data-xy'))act('cell',node.dataset.xy);
+  else act(node.dataset.map,node.dataset.key);
+}
+$('routes').addEventListener('click',onclick);
+dlg.addEventListener('click',onclick);
+dlg.addEventListener('close',cancelJob);
+dlg.addEventListener('keydown',ev=>{
+  if((ev.key==='Enter'||ev.key===' ')&&ev.target.hasAttribute('data-xy')){
+    ev.preventDefault();act('cell',ev.target.dataset.xy);
+  }
+});
+dlg.addEventListener('change',ev=>{
+  const el=ev.target,meta=el.dataset,x=+el.value;
+  if(el.id==='triggerSelect'){act('jump',el.value);return;}
+  if(el.id==='mapLimit')status.horizon=x;
+  else if(el.id==='mapDP')status.dp=el.value===''?null:Math.min(99,Math.max(0,Math.round(x)));
+  else if(el.id==='fires')status.fires=Math.min(30,Math.max(0,Math.round(x)));
+  else if(el.id==='mapSpread')status.spread=el.checked;
+  else if('duel' in meta)status.duel[+meta.duel]=x;
+  else if(meta.choice){
+    if(x<0)delete status.pins[meta.choice];else status.pins[meta.choice]=x;
+    status.gates={};
+  }else if('gate' in meta){
+    if(el.value==='')delete status.gates[meta.gate];
+    else status.gates[meta.gate]=Math.max(0,Math.min(7200,x));
+  }else if(meta.hidden){
+    const forbidden=({normal_amiya:'hard_amiya',hard_amiya:'normal_amiya',box_1:'box_3',box_3:'box_1'})[meta.hidden];
+    status.extra=status.extra.filter(k=>k!==meta.hidden&&k!==forbidden);
+    const always=S.flags(scene.clock.mode,scene.view.relics.map(x=>x.name));
+    if(el.checked&&!always.has(forbidden))status.extra.push(meta.hidden);
+    status.pins={};status.gates={};
+  }else return;
+  repaint();
+});
+dlg.addEventListener('input',ev=>{
+  if(ev.target.id!=='enemyFilter')return;
+  status.query=ev.target.value.trim();
+  let count=0;
+  for(const row of $('eventList').querySelectorAll('button')){
+    const show=scene.routes[+row.dataset.key].enemy.name.includes(status.query);
+    row.hidden=!show;if(show)count++;
+  }
+  const title=result.querySelector('.waveHead strong');
+  if(title)title.textContent='出场清单 · '+count;
+});
+reset();
+return {preview,open};
+
+};

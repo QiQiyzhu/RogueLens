@@ -1,0 +1,126 @@
+/* Direct-damage, income and first-use rules, shared between the placement
+ * search and its independent capacity check. See METHODS.md for limits. */
+(function(root){
+'use strict';
+const common=typeof module==='object'&&module.exports;
+const M=common?require('./operators.js'):root.LensOps;
+const data=common?require('./tempo.js'):root.RLTempo;
+const EPS=1e-7;
+const tick=t=>Math.max(0,Math.ceil(t*30-EPS)/30);
+const id=u=>u.name+u.c.skill;
+function descriptor(u){
+  const p=data.info[id(u)],income=data.gain[id(u)];
+  const mode=p?.mode||'plain',a=p?.ranks[u.c.rank-1]||{};
+  const s=u.skill,t=u.trait||M.trait(u);
+  const amount=income?.amounts[u.c.rank-1]||0;
+  const fixed=amount>0&&s?.source==='time'&&s.delay!=null;
+  const grant=fixed?amount:0;
+  const ready=s?.delay==null?null:Math.max(s.delay,u.freeze||0);
+  const first=fixed?tick(ready+(income.timed?Math.max(0,s.duration):0)):null;
+  const idle={atk:u.v.atk,def:u.v.def,interval:u.interval,air:t.aerial,attack:!t.noAttack,
+    block:u.block,heal:t.healer,arts:t.arts,range:u.base,hits:u.op.branch==='sword'?2:1,
+    targets:u.op.branch==='centurion'?Math.max(1,u.block):1,regen:0,scale:1,
+    echo:u.op.branch==='bombarder' ? .5 :0};
+  const trained=u.baseValues||u.v;
+  const active={...idle,air:t.aerial||t.burstAir,range:u.active,
+    atk:Math.max(0,u.v.atk+trained.atk*(a.atk||0)),
+    def:Math.max(0,u.v.def+trained.def*(a.def||0)),
+    block:u.block+(a.block||0),regen:a.regen||0,
+    interval:Math.max(.1,u.v.seconds+(a.interval||0))*100/Math.min(600,u.v.speed+(a.speed||0)),
+    targets:a.targets||idle.targets,hits:a.hits||idle.hits,scale:a.scale||1};
+  let length=s?.duration||0;
+  if(mode==='twilight'){
+    // The HP drain and immortality talent are not constant. Count only a
+    // short opening window; do not assume permanent uptime or usual range.
+    active.range=[...u.base,...Array.from({length:a.extend||0},(_,i)=>[2+i,0])];
+    length=8;
+  }
+  if(mode==='ammo'){active.ammo=6;length=6*active.interval;}
+  if(mode==='liberator'){
+    active.attack=true;active.block=u.v.block;
+  }
+  if(mode==='slash'){
+    active.hits=1;active.interval=a.step;active.last=a.last;
+    length=10*a.step+.15;
+  }
+  if(mode==='rain'){
+    active.arts=true;active.first=a.first;active.interval=1;
+  }
+  if(mode==='lance')active.hits=3;
+  if(mode==='salvo')active.hits=2;
+  if(mode==='arrows')active.targets=2;
+  if(mode==='wolf'){active.arts=true;active.targets=2;}
+  if(mode==='stance'){length=Infinity;active.targets=active.block;}
+  if(mode==='permanent')length=Infinity;
+  if(mode==='aid'){active.heal=true;active.attack=false;}
+  if(mode==='guard')active.attack=false;
+  const flag=u.op.branch==='bearer';
+  if(flag){active.block=0;active.attack=false;}
+  if(mode==='plain'&&!flag){active.range=idle.range;active.air=idle.air;}
+  const supports=!!p||flag||fixed;
+  return {u,mode,id:id(u),a,flag,grant,first,ready,idle,active,length:Math.max(0,length),
+    supports,canPress:supports&&ready!=null,conditional:ready==null&&!!s,manual:s?.type==='manual'};
+}
+function power(spec,time){
+  const a=spec.active;
+  if(spec.mode!=='liberator')return a;
+  // Charge at the moment of activation. Use the opening strike multiplier,
+  // with an explicit further reduction when kills are known in a replay.
+  const up=2*Math.min(1,Math.max(0,time)/40);
+  return {...a,atk:a.atk+up*spec.a.ramp*spec.u.v.atk,stack:up*spec.u.v.atk};
+}
+function harm(skill,r,hits=0,far=false,brand=false,scale=skill.scale){
+  if(!skill.attack||r.air&&!skill.air)return 0;
+  const e=r.enemy,atk=skill.atk*scale;
+  const bonus=brand ? .5 :1,guard=e.rangeGuard&&far ? .2 :1;
+  const mitigation=(e.mitigation??1)*bonus*guard;
+  const typed=skill.arts?r.arts:r.phys;
+  const damage=(a,n)=>skill.arts?a*Math.max(.05,1-(e.resistance||0)/100):
+    Math.max(.05*a,a-Math.max(0,(e.armor||0)-Math.min((e.armorStart||0),n*100)));
+  let sum=0;
+  for(let j=0;j<skill.hits;j++)sum+=damage(atk,hits+j);
+  if(skill.echo)sum+=damage(atk*skill.echo,hits+skill.hits);
+  return Math.max(0,sum*mitigation*(typed??1));
+}
+function budget(view,team,options={}){
+  const cap=view.board?.modes[+view.hard].dpLimit||team[0]?.capCost||99;
+  const rate=options.rate??team[0]?.dpRate??1;
+  const dp=Math.min(cap,Math.max(0,options.dp??view.dp??0));
+  return {cap,dp,rate:Math.max(0,rate),spread:options.spread===true,at:0,available:0,credits:[]};
+}
+function pay(wallet,spec,after=0,spacing=.8){
+  const cost=spec.u.v.dp;
+  if(cost>wallet.cap)return null;
+  let {dp,at}=wallet;
+  const {cap,rate}=wallet;
+  let i=0;
+  const credits=wallet.credits.slice();
+  function roll(t){
+    while(i<credits.length&&credits[i].at<=t+EPS){
+      dp=Math.min(cap,dp+Math.max(0,credits[i].at-at)*rate+credits[i].amount);
+      at=credits[i++].at;
+    }
+    dp=Math.min(cap,dp+Math.max(0,t-at)*rate);at=t;
+  }
+  roll(tick(Math.max(wallet.available,after)));
+  while(dp+EPS<cost){
+    const time=rate>0?tick(at+(cost-dp)/rate):Infinity;
+    const next=Math.min(time,credits[i]?.at??Infinity);
+    if(!Number.isFinite(next)||next<=at+EPS)return null;
+    roll(next);
+  }
+  const pending=credits.slice(i);
+  if(spec.grant){
+    if(wallet.spread&&spec.first>spec.ready+EPS){
+      for(let k=1;k<=spec.grant;k++){
+        pending.push({at:tick(at+spec.ready+(spec.first-spec.ready)*k/spec.grant),amount:1,name:spec.u.name});
+      }
+    }else pending.push({at:tick(at+spec.first),amount:spec.grant,name:spec.u.name});
+    pending.sort((x,y)=>x.at-y.at);
+  }
+  return {cap,rate,spread:wallet.spread,dp:Math.max(0,dp-cost),at,available:at+spacing,credits:pending};
+}
+const api={descriptor,power,harm,budget,pay,tick};
+if(common)module.exports=api;
+else root.LensCombat=api;
+})(globalThis);

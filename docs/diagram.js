@@ -1,0 +1,60 @@
+(function(root){
+'use strict';
+const T=root.LensTransit,S=root.LensSchedule;
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const glyph={A:'空',S:'入',U:'出',I:'传',G:'守',O:'◎',x:'║',d:'−',i:'♦',v:'▲',b:'➚',t:'∴',T:'∴',z:'×',M:'〰',m:'〰',X:'〰'};
+function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[],highlight=[],passed=[]}={}){
+  const {board,region,blocked}=scene;
+  const tile=40,pad=24,wide=region.width*tile+pad+5,tall=region.height*tile+pad+5;
+  const x=i=>pad+(i-region.min+.5)*tile,y=j=>pad+(j+.5)*tile;
+  const label=(a,b,txt,cls)=>`<text class="${cls}" x="${a}" y="${b}" text-anchor="middle" dominant-baseline="central">${esc(txt)}</text>`;
+  const fills=[],notes=[],line=[],badges=[],hot=[];
+  const keys=new Set(highlight),path=new Set(route?.visits.map(v=>v.key)||[]);
+  const occupied=new Map(moves.map((m,i)=>[m.key,i]));
+  for(let i=region.min;i<region.max;i++)notes.push(label(x(i),11,i+1,'axis'));
+  for(let j=0;j<region.height;j++){
+    notes.push(label(11,y(j),String.fromCharCode(j+65),'axis'));
+    for(let i=region.min;i<region.max;i++){
+      const ch=board.grid[j][i],pos=[i,j],key=T.tileKey(pos),type=T.surface(ch);
+      if(ch==='#')continue;
+      const c=x(i),r=y(j),name=S.coord(pos),title=name+' · '+T.legend[ch]+(blocked.has(key)?' · 已占用':'');
+      const isRange=layer==='skill'?place?.active.has(key):layer==='idle'?place?.idle.has(key):false;
+      const cls=[type||'road',ch==='G'?'dest':'',ch==='S'||ch==='A'?'src':'',ch==='U'||ch==='I'?'gate':'',
+        path.has(key)?'cross':'',isRange?'cover':'',keys.has(key)?'chosen':''].join(' ');
+      fills.push(`<g class="cell ${cls}" transform="translate(${c} ${r})">
+        <rect x="-18.5" y="-18.5" width="37" height="37" rx="4"/>${type==='high'?'<path d="M-11,-11H11M-11,11H11"/>':''}
+        ${type==='ground'&&!glyph[ch]?'<circle cy="0" r="1.4" fill="#a3b7c3" opacity=".35"/>':''}</g>`);
+      if(blocked.has(key))notes.push(`<path d="M${c-7},${r-7}l14,14m-14,0l14,-14" stroke="#e2ac84" opacity=".87" stroke-width="2.8"/>`);
+      else if(glyph[ch])notes.push(label(c,r,glyph[ch],'stamp '+(ch==='G'?'blue':'SA'.includes(ch)?'coral':'')));
+      if(key===selected)badges.push(`<rect x="${c-18}" y="${r-18}" width="36" height="36" rx="4" fill="none" stroke="#fff" stroke-width="2"/>`);
+      if(occupied.has(key)){
+        const order=occupied.get(key),m=moves[order];
+        badges.push(`<g transform="translate(${c} ${r})" class="pin ${m===place?'focused':''}${passed.includes(order)?' lost':''}">
+          <circle r="13"/><path d="M12,-6L20,0L12,6Z" transform="rotate(${m.dir*90})"/><text text-anchor="middle" dominant-baseline="central">${order+1}</text></g>`);
+      }
+      if(!mini)hot.push(`<rect role="button" tabindex="0" x="${c-19}" y="${r-19}" width="38" height="38" rx="5" fill="transparent" data-xy="${key}" aria-label="${title}"><title>${title}</title></rect>`);
+    }
+  }
+  if(route){
+    for(const v of route.segments){
+      const a=x(v.a[0]),b=y(v.a[1]),u=x(v.b[0]),w=y(v.b[1]),len=Math.hypot(u-a,w-b);
+      const deg=Math.atan2(w-b,u-a)*180/Math.PI;
+      line.push(`<path d="M${a} ${b}L${u} ${w}" class="trace${route.air?' flight':''}"/>`);
+      if(len>=28)line.push(`<path class="arrow" d="M-4-5L2 0L-4 5" transform="translate(${(a+u)/2} ${(b+w)/2}) rotate(${deg})"/>`);
+    }
+    for(const p of route.waits){
+      if(p.hidden)continue;
+      line.push(`<circle cx="${x(p.pos[0])}" cy="${y(p.pos[1])}" r="6" fill="#18212a" stroke="#ffd78a" stroke-width="2.9"/>`);
+    }
+    const start=route.start;
+    if(!'AS'.includes(board.grid[Math.round(start[1])]?.[Math.round(start[0])])){
+      line.push(`<circle cx="${x(start[0])}" cy="${y(start[1])}" r="5.6" fill="#ffa46e" stroke="#30241c" stroke-width="2"/>`);
+    }
+  }
+  const desc=route?route.enemy.name+' · '+S.coord(route.start)+' 到 '+S.coord(route.end):'未选敌人';
+  return `<svg class="laneMap${mini?' smallMap':''}" viewBox="0 0 ${wide} ${tall}" role="${mini?'img':'group'}" aria-label="${esc(desc)}">
+    <g>${fills.join('')}</g><g class="traces" opacity="${layer==='path'?'1':'.43'}">${line.join('')}</g>
+    <g>${notes.join('')}</g><g>${badges.join('')}</g><g class="hitbox">${hot.join('')}</g></svg>`;
+}
+root.LensDiagram={map};
+})(globalThis);

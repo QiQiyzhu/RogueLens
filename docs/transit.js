@@ -1,0 +1,225 @@
+/* Geometry for static route diagrams and exposure estimates. Coordinates
+ * refer to tile centres in the viewer, with (0,0) at the upper left. */
+(function(root){
+'use strict';
+const common=typeof module==='object'&&module.exports;
+const S=common?require('./schedule.js'):root.LensSchedule;
+const E=common?require('./engine.js'):root.Engine;
+const GROUND='.xtdivbmX', HIGH='^TM', EPS=1e-7;
+const tileKey=([x,y])=>Math.floor(y+.5)*64+Math.floor(x+.5);
+const cell=k=>[k%64,Math.floor(k/64)];
+const center=p=>p.map(v=>Math.floor(v+.5));
+const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+const surface=letter=>GROUND.includes(letter)?'ground':HIGH.includes(letter)?'high':null;
+const legend={
+  '#':'区域外','_':'不可部署通道','.':'地面','^':'高台',S:'入口',G:'保护目标',A:'空中入口',
+  I:'传送入口',U:'传送出口',O:'地穴',x:'围栏',t:'特殊地面',T:'特殊高台',p:'选敌区',
+  d:'防御降低',i:'源石地面',v:'火山地面',z:'环境伤害',b:'力度增强',
+  m:'烟雾地面',M:'烟雾高台',X:'烟雾围栏'
+};
+function split(a,b,from,until,visit){
+  // Split a line exactly at every tile boundary. Using only checkpoint cells
+  // would miss interior intersections, especially on long straight lanes.
+  const cuts=[0,1];
+  for(let k=0;k<2;k++){
+    const d=b[k]-a[k];
+    if(Math.abs(d)<EPS)continue;
+    const first=Math.floor(Math.min(a[k],b[k])+.5)+.5;
+    for(let p=first;p<Math.max(a[k],b[k])-EPS;p++){
+      const u=(p-a[k])/d;
+      if(u>EPS&&u<1-EPS)cuts.push(u);
+    }
+  }
+  cuts.sort((a,b)=>a-b);
+  for(let i=1;i<cuts.length;i++){
+    const u=cuts[i-1],v=cuts[i];
+    if(v-u<=EPS)continue;
+    const pos=a.map((x,k)=>x+(b[k]-x)*(u+v)/2);
+    visit(center(pos),from+(until-from)*u,from+(until-from)*v);
+  }
+}
+function travel(board,e,enemy,{speedFactor=1,emerge=true,late=false}={}){
+  const line=board.paths[e.path],spawn=late?e.latest:e.sec;
+  const speed=enemy.move*Math.max(.01,speedFactor);
+  const air=line.air||!!enemy.flying;
+  // The 95-second stationary, invulnerable phase is not part of any
+  // targetable visit. The final arena uses its own entry time instead.
+  const immunity=board.id==='ro4_b_7'&&enemy.name==='奎隆，摩诃萨埵权化'&&line.steps[0][0]<14?95:0;
+  const enter=spawn+immunity+(emerge?(e.unit.early||0)/30000:0);
+  const visits=[],segments=[],points=[],waits=[];
+  let at=line.steps[0],now=enter,hidden=false,incomplete=false,distance=0,leg=0;
+  const start=at;
+  const save=(pos,t0,t1)=>{
+    const prev=visits.at(-1);
+    if(prev&&same(pos,prev.pos)&&prev.leg===leg&&Math.abs(t0-prev.end)<EPS){
+      prev.end=t1;return;
+    }
+    visits.push({pos,key:tileKey(pos),start:t0,end:t1,leg});
+  };
+  points.push({pos:at,time:now,leg});
+  if(!line.pen)save(center(at),now,now);
+  for(const step of line.steps.slice(1)){
+    const [key,arg]=step;
+    if(key==='D'){hidden=true;leg++;continue;}
+    if(key==='A'){
+      if(!hidden)leg++;
+      at=step.slice(1);
+      hidden=false;
+      points.push({pos:at,time:now,leg});
+      save(center(at),now,now);
+      continue;
+    }
+    if(['S','F','W'].includes(key)){
+      const end=Math.max(now,(key==='S'?now:key==='F'?e.fragment:e.since)+arg);
+      if(end-now>EPS){
+        waits.push({pos:at,start:now,end,hidden,kind:key});
+        if(!hidden)save(center(at),now,end);
+      }
+      now=end;
+      continue;
+    }
+    if(key==='?'||hidden||!(speed>0)){
+      incomplete=true;
+      break;
+    }
+    const d=Math.hypot(at[0]-step[0],at[1]-step[1]);
+    const end=now+d/speed;
+    split(at,step,now,end,save);
+    distance+=d;
+    segments.push({a:at,b:step,start:now,end,leg});
+    points.push({pos:step,time:end,leg});
+    now=end;at=step;
+  }
+  const goal=!!line.goal&&!hidden&&!incomplete&&!line.pen;
+  const objective=!!e.duel&&goal&&!e.friendly;
+  const threat=goal&&!e.friendly&&(enemy.lifeCost>0||objective);
+  return {event:e,enemy,line,immunity,start,end:at,goal,threat,objective,spawn,enter,air,speed,
+    eta:goal?now:null,finish:now,distance,visits,segments,points,waits,incomplete};
+}
+function routeTime(r,time){
+  if(time==null)return '—';
+  return (r.event.conditional?'≥ ':'')+S.title(time);
+}
+function classify(board,branch){
+  if(board.id==='ro4_b_7'){
+    if(!branch)return 'main';
+    return /^skzjkl_(?:stage_2|m3_)/.test(branch[0])?'final':'main';
+  }
+  if(board.id.startsWith('ro4_duel_'))return 'duel';
+  return 'field';
+}
+function bounds(board,part){
+  const width=board.grid[0].length;
+  const min=part==='final'?16:part==='duel'?10:0;
+  const max=part==='main'?14:width;
+  return {min,max,width:max-min,height:board.grid.length};
+}
+function duelIds(board){
+  const ids=new Set();
+  for(const [,,sections] of board.waves)for(const [,rows] of sections)
+    for(const [i,path] of rows)if(i>=0&&board.paths[path].pen)ids.add(i);
+  return [...ids];
+}
+function duelQueue(board,config){
+  // Branch action keys on the duel board are placeholders. Only substitute
+  // identities explicitly chosen by the user, never all the display pens.
+  const ids=duelIds(board),events=[];
+  const base=S.follow(board,{...config,trigger:0});
+  for(const [i,id] of (config.duel||[]).entries()){
+    if(i>=board.extra.length||!ids.includes(id))continue;
+    const q=i?S.follow(board,{...config,trigger:i}):base;
+    for(const e of q.events)events.push({...e,id,duel:true,key:'pair-'+i+'-'+e.key,unit:board.units[id]});
+  }
+  return {...base,events,waves:base.waves.map(w=>({...w,end:events.length})),duel:true};
+}
+function assemble(view,config={}){
+  const board=view.board;
+  if(!board)return null;
+  const extra=[...new Set([...(config.extra||[]),...(view.fx.age==='天灾'?['calamity']:[])])];
+  const args={...config,hard:view.hard,relics:view.relics.map(x=>x.name),extra};
+  const clock=board.id.startsWith('ro4_duel_')?duelQueue(board,args):S.follow(board,args);
+  const part=classify(board,clock.branch),region=bounds(board,part);
+  const units=new Map();
+  const routes=clock.events.map(e=>{
+    if(!units.has(e.id))units.set(e.id,E.unitStats(view,e.id));
+    return travel(board,e,units.get(e.id),config);
+  });
+  const targets=routes.filter(r=>r.threat);
+  const first=targets.slice().sort((a,b)=>Number(a.event.conditional)-Number(b.event.conditional)||a.eta-b.eta)[0]||null;
+  const blocked=new Set(clock.mode.occupied.map(tileKey));
+  for(const {cell} of clock.devices)blocked.add(tileKey(cell));
+  for(const p of config.locked||[])if(Array.isArray(p))blocked.add(tileKey(p));
+  // "Open" is a manual override for a removed obstacle. Terrain restrictions
+  // still apply, as does the area boundary after switching phases.
+  for(const p of config.open||[])if(Array.isArray(p))blocked.delete(tileKey(p));
+  const spaces=[];
+  for(let y=0;y<region.height;y++)for(let x=region.min;x<region.max;x++){
+    const terrain=board.grid[y][x],type=surface(terrain);
+    const pos=[x,y],key=tileKey(pos);
+    if(type&&!blocked.has(key))spaces.push({pos,key,terrain,type});
+  }
+  return {view,board,part,region,clock,routes,targets,first,blocked,spaces,units};
+}
+function groupByPath(routes){
+  const groups=new Map();
+  for(const r of routes){
+    const e=r.event;
+    const id=[e.wave,e.frag,e.id,e.path,Number(!!e.friendly)].join(':');
+    if(!groups.has(id))groups.set(id,{id,route:r,members:[]});
+    groups.get(id).members.push(r);
+  }
+  return [...groups.values()];
+}
+function twin(board){
+  return ['朝谒','魂灵朝谒'].includes(board.title);
+}
+function sisters(board,pos,anchor){
+  const base=anchor||board.modes[0].occupied[0];
+  const distance=Math.hypot(pos[0]-base[0],pos[1]-base[1]);
+  const i=[1,1.5,2.5,3.5,Infinity].findIndex(limit=>distance<=limit);
+  return {base,distance,dealt:[3,2.5,2,1.5,1][i],taken:[.1,.25,.4,.5,.65][i]};
+}
+function duoStep(board,enemy,point){
+  if(!twin(board)||enemy.name!=='特雷西斯，黑冠尊主')return null;
+  return sisters(board,point);
+}
+function seatStops(scene,picks=[]){
+  if(scene.board.title!=='授法')return [];
+  const bus=scene.routes.find(r=>r.enemy.name==='托生莲座'&&r.end[0]===13);
+  if(!bus||!bus.speed)return [];
+  const output=[];
+  let loaded=0,first=null;
+  const stops=new Set(picks);
+  for(const v of bus.visits){
+    const place=scene.spaces.find(p=>p.key===v.key);
+    if(!place)continue;
+    // All three transports fly horizontally from the left. Waiting at the
+    // second tile is fixed, so only *distance* after loading costs extra time.
+    const x=v.pos[0],contactX=x-.3;
+    const chosen=loaded<3&&stops.has(v.key);
+    const entry=v.start+(first==null?0:Math.max(0,x-.5-first)/bus.speed);
+    const contact=entry+.2*(loaded?2:1)/bus.speed;
+    output.push({...place,entry,contact,selected:chosen,full:loaded>=3});
+    if(chosen){if(!loaded)first=contactX;loaded++;}
+  }
+  return output;
+}
+function aoeRisk(scene,loc){
+  // The saxophonist's orthogonal projectile is independent of melee contact.
+  const lines=[];
+  for(const r of scene.routes){
+    if(r.enemy.name!=='残党萨克斯手')continue;
+    for(const hold of r.waits){
+      if(hold.hidden||hold.end-hold.start<10)continue;
+      const delta=loc.pos.map((x,i)=>Math.abs(x-hold.pos[i]));
+      if(Math.min(...delta)>.2)continue;
+      const per=Math.max(r.enemy.power*1.5*.05,r.enemy.power*1.5-loc.spec.u.v.def);
+      lines.push({source:r,start:r.enter+10,until:hold.end,per:Math.round(per)});
+    }
+  }
+  return lines;
+}
+const api={twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,duelIds,assemble,groupByPath};
+if(common)module.exports=api;
+else root.LensTransit=api;
+})(globalThis);

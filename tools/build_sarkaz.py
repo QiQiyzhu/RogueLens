@@ -176,7 +176,7 @@ def enrich(rows):
             e['optional']=e['count'].startswith('0') or row['category']=='狭路相逢'
             e['variant']='shared'
             if n=='坏邻居' and name=='萨卡兹狙击手':e['variant']='normal'
-            if n=='坏邻居' and name=='残党萨克斯手':e['variant']='emergency'
+            # One saxophonist is present on both modes. The emergency round adds a second.
             if n=='信号灯':e['variant']='normal' if i<7 else 'emergency'
         assert row['initialDP'] is not None and row['deployLimit'] is not None and row['enemies'] and row['enemyCount']
     dump('sarkaz.json',rows)

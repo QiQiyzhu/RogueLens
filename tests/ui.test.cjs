@@ -47,6 +47,82 @@ function scenario(name, check) {
   });
 }
 
+scenario('战术图可切换波次和校时，清空筛选后恢复完整列表',async({page,$,text})=>{
+  await $('#routes [data-map="open"]').first().click();
+  assert.match(await text('#atlasTitle'),/坏邻居/);
+  const rows=$('#eventList .eventRow');
+  assert.equal(await rows.count(),21);
+  await $('#enemyFilter').fill('萨克斯');
+  assert.equal(await $('#eventList .eventRow:visible').count(),1);
+  await $('#eventList .eventRow:visible').click();
+  assert.match(await text('#routeView'),/停 50 秒/);
+  await $('#atlasTools [data-map="config"]').click();
+  await $('#atlasOptions select').last().selectOption({label:await $('#atlasOptions select').last().locator('option').filter({hasText:'鸭爵'}).innerText()});
+  await $('#enemyFilter').fill('');
+  assert.equal(await $('#eventList .eventRow:visible').count(),22);
+  const gate=$('#atlasOptions [data-gate="1"]');
+  await gate.fill('190');await gate.press('Tab');
+  assert.match(await rows.last().innerText(),/鸭爵/);
+  assert.doesNotMatch(await rows.last().innerText(),/待清场/);
+  await $('#enemyFilter').fill('猎狗');
+  await $('#planResult [data-map="wave"][data-key="0"]').click();
+  await $('#enemyFilter').fill('');
+  assert.equal(await $('#eventList .eventRow:visible').count(),21);
+  await page.keyboard.press('Escape');
+  await $('#atlasDialog').waitFor({state:'hidden'});
+});
+scenario('离线示例队、手动占格、指定落点不覆盖个人队伍',async({$,page,text})=>{
+  const key='rl2:state',value=()=>page.evaluate(k=>localStorage.getItem(k),key);
+  const before=await value();
+  await $('#routes [data-map="plan"]').click();
+  await $('#planResult [data-map="sample"]').first().click();
+  await $('#planAnswer .planMove').first().waitFor({timeout:12000});
+  assert.ok(await $('#routeView .pin').count()>0);
+  await $('#routeView [data-xy="130"]').click();
+  await $('#routeView [data-map="lock"]').click();
+  await $('#planAnswer .planMove').first().waitFor({timeout:12000});
+  await $('#routeView [data-xy="130"]').click();
+  assert.match(await text('.tileLine'),/设为可用/);
+  await $('#routeView [data-xy="131"]').click();
+  await $('#routeView [data-map="choose"]').click();
+  await $('#pinUnit').selectOption('3');
+  await $('#pinDir').selectOption('2');
+  await $('#pinAt').fill('4');
+  await $('#routeView [data-map="commit"]').click();
+  await $('#planAnswer .planMove').first().waitFor({timeout:12000});
+  assert.match(await $('#planAnswer .planMove').first().innerText(),/伊内丝/);
+  assert.match(await $('#planAnswer .planMove').first().innerText(),/C4 ←/);
+  assert.match(await $('#planAnswer .planMove').first().innerText(),/00:04.0/);
+  assert.equal(await value(),before);
+  await page.keyboard.press('Escape');
+  assert.equal(await value(),before);
+});
+scenario('授法转场按送达名单，莲座和多个常见屏宽不超出视口',async({page,$,text})=>{
+  await page.goto(url+'#stage='+encodeURIComponent('授法')+'&n=18');
+  await page.waitForFunction(()=>document.getElementById('stageName').textContent==='授法');
+  await $('#routes [data-map="open"]').first().click();
+  await $('#triggerSelect').selectOption('19');
+  const seats=$('#routeView [data-map="seat"]');
+  assert.equal(await seats.count(),4);
+  for(let i=0;i<4;i++)await seats.nth(i).click();
+  assert.equal(await $('#routeView .manifest .selected').count(),3);
+  assert.match(await seats.nth(1).innerText(),/00:34.8/);
+  await $('#triggerSelect').selectOption('0');
+  await $('#atlasTabs [data-key="plan"]').click();
+  await $('#planResult [data-map="sample"]').first().click();
+  assert.match(await text('#planAnswer'),/勾选实际/);
+  await $('#planResult [data-map="sent"][data-key="2"]').click();
+  await $('#planAnswer .planMove').first().waitFor({timeout:10000});
+  assert.equal(await $('.planMove').count(),1);
+  assert.match(await text('.planMove'),/逻各斯/);
+  for(const width of [1366,1024,961,800,760,480,390,360,320]){
+    await page.setViewportSize({width,height:780});
+    const fails=await page.evaluate(()=>['#atlasDialog','#routeView','#planResult'].filter(sel=>{
+      const a=document.querySelector(sel);return a.scrollWidth>a.clientWidth+1;
+    }));
+    assert.deepEqual(fails,[],'宽 '+width);
+  }
+});
 scenario('局内年代影响费用，复盘可还原，新局只保留重构常驻加成',async ({page,$,click,text,metrics,change})=>{
   await $('#difficulty').selectOption('18');await change('#cost','10');await click('environment');
   await $('#run_age').selectOption('金融');await $('#run_confusion').check();
@@ -127,7 +203,8 @@ scenario('搜索关名与敌人、楼层筛选、普通和紧急的敌人及时�
   assert.equal((await metrics())[2], '20');
   assert.match(await text('#intel'), /残党萨克斯手/);
   assert.match(await text('#tactics'), /紧急变化/);
-  assert.ok(await $('#timing').isHidden());
+  assert.ok(await $('#timing').isVisible());
+  assert.match(await text('#timing'), /紧急/);
   await click('mode', 'normal', '#brief');
   assert.ok(await $('#timing').isVisible());
   await $('#query').fill('');
@@ -211,7 +288,8 @@ scenario('分别选择两关的模式、交换路线与收起', async ({$, click
   await click('swap');
   assert.equal(await text('#stageName'), '公害');
   assert.ok(await $('#brief.hard').isVisible());
-  assert.ok(await $('#timing').isHidden());
+  assert.ok(await $('#timing').isVisible());
+  assert.match(await text('#timing'), /紧急/);
   assert.deepEqual(await $('#comparison .item > b').allTextContents(), ['公害', '坏邻居']);
   await click('clearOther');
   assert.ok(await $('#comparison').isHidden());

@@ -173,15 +173,15 @@ function compare(a){
   box.innerHTML=`<div class="between"><h2>路线比较</h2>${b('clearOther','收起 ×','bare')}</div><div class="grid2">${compareCard(a,0)}${compareCard(c,1)}</div><p class="note">${esc(conclusion)}${a.unknown.length+c.unknown.length?' 有未确认项，结论可能变化。':''}</p><details><summary class="tiny">比较依据</summary><p class="tiny">只排已知缺口。每个硬缺口 10 分、每项缺失 3 分，起手费用不够加 1 分。硬缺口指明确缺对空且有飞行威胁、遇到高阻挡要求但缺阻挡、费用不足又缺回费。分数越低越优先，不代表通关概率。</p></details>`;
 }
 function wave(a){
-  const w=D.waves[a.s.name],node=$('timing');node.hidden=!w||a.hard;
+  const w=window.LensSchedule.opening(a.clock),node=$('timing');node.hidden=!w;
   if(node.hidden)return;
   const top=Math.max(...w.bins),i=w.bins.indexOf(top);
   const bars=w.bins.map((n,j)=>`<div class="bar ${n===top?'peak':''}" title="${j*5}–${j*5+5} 秒 · ${n} 条" style="height:${n?n/top*72:0}%">${n?'<span>'+n+'</span>':''}</div>`).join('');
-  node.innerHTML=`<div class="between"><h2>开局 90 秒</h2><span class="tiny">普通 · ${w.partial?'部分事件':'参考节奏'}</span></div>
+  node.innerHTML=`<div class="between"><h2>开局 90 秒</h2><span class="tiny">${a.hard?'紧急':a.board?.karma?'羯磨变体':'普通'} · ${w.partial?'待清场部分省略':'参考节奏'}</span></div>
     <div class="tip">首个参考事件约 ${w.firstSec} 秒　·　${5*i}–${5*i+5} 秒最密集，${top} 条</div>
     <div class="wave" role="img" aria-label="每五秒参考出怪数 ${w.bins.join(', ')}">${bars}</div>
     <div class="scale">${range(7).map(x=>'<span>'+x*15+'s</span>').join('')}</div>
-    <div class="between" style="margin-top:10px">${b('clock','出怪计时 →')}${b('sandbox','试算爆发时机','selected')}</div><details><summary class="tiny">以出场时刻计，不是接敌时间</summary><p class="tiny">每格 5 秒，仅统计普通参考时间表。随机、条件分支、清场速度和年代会改变结果。该表不计入胜率。${link('https://github.com/SusieGlitter/arknights-timeline','时间表来源')}</p></details>`;
+    <div class="between" style="margin-top:10px">${b('clock','出怪计时 →')}${b('sandbox','试算爆发时机','selected')}</div><details><summary class="tiny">以出场时刻计，不是接敌时间</summary><p class="tiny">每格 5 秒，按当前变体的默认分支统计。需等待清场的后续波次已省略。随机、条件分支、清场速度和年代会改变结果。该表不计入胜率。${link('https://github.com/SusieGlitter/arknights-timeline','时间表来源')}</p></details>`;
 }
 
 let clockTimer,clockState;
@@ -199,7 +199,7 @@ function clockSeek(at,paused=clockState.paused,speed=clockState.speed){
   renderClock();
 }
 function clockPanel(){
-  const w=D.waves[state.name];if(!w||state.hard)return;
+  const w=window.LensSchedule.opening(view.clock);if(!w)return;
   stopClock();
   clockState={at:0,anchor:performance.now(),paused:true,speed:1,last:-1,plan:E.briefing(w,view)};
   dialog(state.name+' · 前 90 秒',`<div class="between clockHead">
@@ -238,7 +238,7 @@ function renderClock(){
 
 let budget=load('budget',{ready:10,rate:2,extra:3,duration:15});
 function sandbox(){
-  const w=D.waves[state.name];if(!w||state.hard)return;
+  const w=window.LensSchedule.opening(view.clock);if(!w)return;
   const slider=(id,title,min,max,step)=>`<label class="pair" for="p${id}">${title}<b id="pv${id}" class="num"></b></label><input type="range" class="wide" min="${min}" max="${max}" step="${step}" id="p${id}" value="${budget[id]}">`;
   dialog(state.name+' · 开局压力试算',`<p>从你的阵容估一下，每 5 秒能处理几名普通敌人？让工具帮你比较不同的爆发起点。</p>
     <div class="note" id="pResult"></div>
@@ -247,7 +247,7 @@ function sandbox(){
     ${slider('extra','技能期间额外清杂量 / 5 秒',0,12,1)}
     ${slider('duration','技能持续时间（秒）',5,40,5)}
     <details><summary>这个结果怎么读？</summary><p class="tiny">以 5 秒为一段，把每条出怪事件当成同样的工作量。各段积压 = 上一段积压 + 本段事件 − 可处理量，下限为 0。就绪前无输出，首段按实际时长折算。尝试所有完整的单次技能窗口，先最小化最高积压，再比较累计积压和最后一格积压。并列时选最早起点。</p>
-    <p class="tiny">这是排队压力的假设实验，只看普通版的统计出场节奏。没有地图行走时间、个体血量、技能冷却、阻挡与随机事件。请按路线延迟调整，结果不代表漏怪或胜率。</p></details>${b('close','完成','primary wide')}`);
+    <p class="tiny">这是排队压力的假设实验，只看当前分支的统计出场节奏。没有地图行走时间、个体血量、技能冷却、阻挡与随机事件。请按路线延迟调整，结果不代表漏怪或胜率。</p></details>${b('close','完成','primary wide')}`);
   function calc(){
     for(const k of ['ready','rate','extra','duration']){
       budget[k]=+$('p'+k).value;$('pv'+k).textContent=budget[k];
@@ -308,6 +308,7 @@ const crew=window.LensCrew({book:Book,M:Ops,presets:D.roster,E,$,dialog,b,esc,op
 function roster(openFromScan=false){crew.open(state,openFromScan?seenRoster:[]);}
 
 const lineup=window.LensLineup({stateOf:()=>state,viewOf:()=>view,book:Book,Ops,FX,db:EffectData,dialog,$,opts,esc,b});
+const atlasUI=window.LensAtlasUI({$,esc,stateOf:()=>state,viewOf:()=>view,lineup,roster});
 function fxLoad(x){
   return {field:FX.config(x.field,EffectData),age:E.ERAS.includes(x.age)?x.age:'',confusion:x.confusion===true,cluster:x.cluster===true,tech:x.tech===true};
 }
@@ -418,7 +419,7 @@ function main(){
   state.relics=Array.isArray(state.relics)?[...new Set(state.relics.filter(n=>RELIC.has(n)))]:[];
   state.field=FX.battle(state.field,EffectData,state.relics);
   view=E.advise(s,CARD.get(s.name),state,D,records);
-  list();hero(view);compare(view);tactics(view);wave(view);intel(view);team(view);relicView(view);recordPanel(view);
+  list();hero(view);compare(view);atlasUI.preview(view);tactics(view);wave(view);intel(view);team(view);relicView(view);recordPanel(view);
   $('nlog').textContent=records.length||'';save('state',state);
 }
 function historyRow(x,i){
@@ -475,7 +476,7 @@ function about(){
   <p>3. 查敌人面板、点击敌人名试算输出。打完点「通过」或「失利」，下次能看到相同关名、难度、层数和模式下的战绩。普通开局图下可点「出怪计时」，同步暂停或变速要手动操作。按 / 搜索，按 Esc 退出弹层。</p>
   <p>Windows 版只查已选窗口。连续模式约每 3.4 秒采样，未匹配时会保留上一关并提示，暂停后不再读屏。读屏默认只给候选关名，点击确认。连接窗口后可点「手动确认」切到自动切关，仅对唯一匹配生效。紧急状态请自行确认，识别到的收藏品需要逐件点选。切勿根据识别内容盲目进关。</p></section>
   <section><h2>判断边界</h2>
-  <p>现有 ${D.stages.length} 关，${D.cards.length} 张按关卡编写的提示卡，${Object.keys(D.waves).length} 关有普通版开局节奏。能力清单来自关卡机制和候选敌人；「覆盖」只代表已勾选，不代表通关。敌方名单可能混有变体、随机或友方单位。请结合下方原始资料核实。</p>
+  <p>现有 ${D.stages.length} 关，${D.cards.length} 张按关卡编写的提示卡，支持 78 份关卡表、49 种紧急变体，开局图按当前难度和变体计算。能力清单来自关卡机制和候选敌人；「覆盖」只代表已勾选，不代表通关。敌方名单可能混有变体、随机或友方单位。请结合下方原始资料核实。</p>
   <p>干员面板按公开等级端点、信赖与固定潜能近似计算，技能范围与暖机取当前选择。未确认的练度沿用预设。部分天赋、模组和条件属性需要手动修正。仅计入收藏品面板明示的数值。敌方修正按独立倍率相乘简化，我方同类百分比、部署位和开局费按加算处理。N18 思维混乱下我方攻击与自然回技各按 80% 估算。更换关卡会清空本次使用灵感与断章条件。仅计入主动勾选的重构、集群分队和主要年代变化。未计入其他分队、部分动态减益、关卡内特殊技、部分部署费用上限与多效果冲突。状态或分支切换后请复核。</p>
   <p>N5–18 的每层增幅依次为 1、2、3、5、6、7、8、10、13、16、20、21、22、22%。从第 1 层计，诡谲断章不增加层数。N4 起精英和领袖生命增 20%，N7 起攻击增 10%，N10 起物法减伤 10% 且我方少一个部署位。N14 起印痕内物法减伤 50% 仅在试算中按选项启用。</p>
   <p>同条件战斗满 10 次才显示个人历史比例及 Wilson 95% 区间。记录由你手动选择，不控制队伍、操作、藏品和重复样本的差异。没有训练出覆盖全部玩家的胜率模型。</p></section>
@@ -559,7 +560,7 @@ if(bridge){
 }
 $('query').oninput=()=>{if($('query').value)floor='全';list();$('list').scrollTop=0};
 window.addEventListener('keydown',ev=>{
-  if(['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName)||$('modal').open||$('reader').open)return;
+  if(['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName)||$('modal').open||$('reader').open||$('atlasDialog').open)return;
   if(ev.key==='/'&&screen==='play'){ev.preventDefault();if(innerWidth<=960)stagePicker(false);else $('query').focus();}
   if(bridge&&ev.ctrlKey&&ev.key.toLowerCase()==='v'){ev.preventDefault();bridge.postMessage('paste');}
 });
@@ -568,6 +569,7 @@ document.addEventListener('input',ev=>{
     const k=ev.target.id;
     state[k]=Math.round(E.clamp(ev.target.value,0,k==='cost'?99:999));
     view=E.advise(STAGE.get(state.name),CARD.get(state.name),state,D,records);
+    if(k==='ore')atlasUI.preview(view);
     if(k==='cost'){hero(view);tactics(view);compare(view);}
     $('deploymentReady').innerHTML=lineup.hint();
     save('state',state);

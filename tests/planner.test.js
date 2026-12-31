@@ -1,0 +1,162 @@
+'use strict';
+const assert=require('node:assert/strict');
+const test=require('node:test');
+global.window={};
+for(const name of ['facts','profiles','unit-effects'])require('../docs/'+name+'.js');
+const E=require('../docs/engine.js');
+const S=require('../docs/schedule.js');
+const T=require('../docs/transit.js');
+const M=require('../docs/operators.js');
+const F=require('../docs/field.js');
+const Z=require('../docs/tempo.js');
+const C=require('../docs/combat.js');
+const P=require('../docs/planner.js');
+const W=require('../docs/pressure.js');
+const db=window.FACTS;
+const common='山 维什戴尔 逻各斯 伊内丝 玛恩纳 桃金娘 安赛尔 黍';
+const setup=(name='坏邻居',names=common,conf={},stage={})=>{
+  const state={d:18,roles:{},relics:[],squad:names.split(' '),...conf};
+  const view=E.advise(db.stages.find(s=>s.name===name),null,state,db,[]);
+  const crew=F.roster(M,window.RLProfiles,window.RLEffects,state,view);
+  const scene=T.assemble(view,stage);
+  return {view,crew,scene,specs:crew.map(C.descriptor)};
+};
+test('first use facts resolve for every skill, with no phantom conditional DP',()=>{
+  assert.equal(Object.keys(Z.info).length,26);
+  assert.equal(Object.keys(Z.gain).length,33);
+  for(const name of Object.keys(window.RLProfiles.units)){
+    const op=window.RLProfiles.units[name];
+    for(let skill=1;skill<=Math.max(1,op.skills.length);skill++){
+      const u=M.profile(window.RLProfiles,name,{skill});
+      const s=C.descriptor(u);
+      assert.ok(s.active.interval>0&&s.active.atk>=0&&s.idle.range,name);
+      if(s.grant)assert.ok(s.first>=0&&u.skill.source==='time');
+    }
+  }
+  const {specs}=setup('坏邻居','伊内丝 桃金娘 玛恩纳 维什戴尔 山');
+  assert.equal(specs[0].grant,0);
+  assert.equal(specs[0].a.perHit,1);
+  assert.ok(specs[1].idle.block&&!specs[1].active.block);
+  assert.equal(specs[2].idle.attack,false);
+  assert.ok(specs[2].active.air&&!specs[2].idle.air);
+  assert.ok(C.power(specs[2],40).atk>C.power(specs[2],20).atk);
+  assert.equal(specs[3].active.ammo,6);
+  assert.ok(!specs[3].idle.air&&specs[3].active.air);
+  assert.equal(specs[4].active.block,2);
+});
+test('one shared wallet, conservative or spread income, no infinite waits',()=>{
+  const {view,crew,specs}=setup('坏邻居','桃金娘 维什戴尔 逻各斯 黍');
+  for(const [spread,times] of [[false,[0,23,32,54]],[true,[0,19,32,54]]]){
+    let w=C.budget(view,crew,{spread});
+    assert.deepEqual(specs.map(s=>(w=C.pay(w,s)).at),times);
+    assert.ok(w.dp>=0);
+  }
+  assert.equal(C.pay(C.budget(view,crew,{rate:0}),specs[1]),null);
+  assert.equal(C.pay({...C.budget(view,crew),cap:5},specs[1]),null);
+  const pinned=C.pay(C.budget(view,crew),specs[0],14);
+  assert.equal(pinned.at,14);
+  assert.equal(pinned.dp,14);
+});
+test('a defeated flag holder cannot finance later deployments',()=>{
+  const {crew,view,specs}=setup('坏邻居','桃金娘 维什戴尔');
+  const bank=C.budget(view,crew);
+  let w=bank;
+  const rows=specs.map((s,i)=>{
+    w=C.pay(w,s);
+    return {m:{wallet:w,at:w.at},u:crew[i],dead:false};
+  });
+  const pay=W.cashier(rows,bank);
+  pay(0);rows[0].dead=true;pay(23);
+  assert.equal(rows[1].short,2);
+});
+test('no double charging of ASPD or armor floors, phase and anti-air checks',()=>{
+  const a=setup('坏邻居','维什戴尔 逻各斯');
+  const [bomb,arts]=a.specs;
+  const r={air:true,enemy:{armor:99999,resistance:90,mitigation:.9},arts:1.2,phys:1};
+  assert.equal(C.harm(bomb.idle,r),0);
+  assert.ok(C.harm(bomb.active,r)>0);
+  assert.ok(Math.abs(C.harm(arts.idle,r)-arts.idle.atk*.1*.9*1.2)<1e-7);
+  assert.ok(Math.abs(C.harm(arts.idle,r,0,false,true)-C.harm(arts.idle,r)/2)<1e-7);
+});
+test('sweep-line optimum agrees with a direct scan of independent windows',()=>{
+  for(let n=1;n<24;n++){
+    const ts=Array.from({length:n},(_,i)=>[i%6,i%6+2+i%4,1+i%3]);
+    const calc=x=>ts.reduce((z,[a,b,w])=>z+w*Math.max(0,Math.min(x+4,b)-Math.max(x,a)),0);
+    const choice=P.bestWindow(ts,2,4);
+    assert.equal(calc(choice),Math.max(...Array.from({length:12},(_,i)=>calc(2+i/2))));
+  }
+});
+test('invulnerability, independent arena, and lotus loading speed are respected',()=>{
+  const {scene}=setup('授法');
+  const q=scene.routes.find(r=>r.enemy.rank==='领袖');
+  assert.equal(q.immunity,95);
+  assert.ok(q.visits.every(v=>v.start>=q.spawn+95));
+  const final=setup('授法',common,{},{trigger:0});
+  assert.equal(final.scene.targets[0].immunity,0);
+  assert.equal(P.rank(final.scene,final.crew).best.moves.length,0);
+  const one=P.rank(final.scene,final.crew,{sent:['逻各斯','不存在的队员']});
+  assert.deepEqual(one.team.map(u=>u.name),['逻各斯']);
+  const first=setup('授法',common,{},{trigger:18}).scene;
+  const stops=T.seatStops(first),carried=T.seatStops(first,stops.map(x=>x.key));
+  assert.deepEqual(stops.map(x=>S.coord(x.pos)),['D3','D5','D7','D9','D11','D12']);
+  assert.equal(carried.filter(x=>x.selected).length,3);
+  assert.equal(carried[1].contact-carried[0].contact,10);
+  const second=setup('授法',common,{},{trigger:19}).scene;
+  const c=T.seatStops(second);
+  assert.equal(S.coord(c[0].pos),'C2');
+  const loaded=T.seatStops(second,[c[0].key]);
+  assert.ok(Math.abs(loaded[1].contact-loaded[0].contact-30)<1e-7,'wait of ten seconds is not doubled');
+});
+test('twin separation changes mitigation and prevents interleaving gated waves',()=>{
+  const a=setup('朝谒',common,{relics:[S.KARMA]});
+  const z=P.demands(a.scene,160);
+  assert.equal(z.rows.length,1);
+  const boss=z.rows[0];
+  assert.equal(T.sisters(boss.twin,boss.start).taken,.1);
+  assert.equal(T.sisters(boss.twin,[0,0]).taken,.65);
+  assert.ok(P.demands(setup('朝谒',common,{},{gates:{1:70}}).scene,150).rows.length>1);
+});
+test('locks, fixed cells, earliest drop and skill timing are immutable in a replay',()=>{
+  const a=setup(),blocked=T.tileKey([2,2]);
+  const forbidden=setup('坏邻居',common,{},{locked:[[2,2]]});
+  const pins=[{name:'伊内丝',key:blocked,dir:2,at:4,cast:18}];
+  const conflict=P.rank(forbidden.scene,forbidden.crew,{pins});
+  assert.match(conflict.conflict,/第 1 步/);
+  assert.equal(conflict.best.moves.length,0);
+  const planned=P.rank(a.scene,a.crew,{pins});
+  const winner=W.improve(planned,{probes:4}).best;
+  const first=winner.trial.moves[0];
+  assert.equal(first.spec.u.name,'伊内丝');
+  assert.deepEqual([first.key,first.dir,first.at,first.cast],[blocked,2,4,18]);
+});
+test('scenario search preserves funds, unique slots, air eligibility and first breach',()=>{
+  for(const name of ['坏邻居','通道封锁','轻舟共渡','授法','朝谒','魂灵朝谒']){
+    const b=setup(name).scene.board;
+    const seat=b.units.findIndex(u=>u.name==='托生莲座');
+    const {scene,crew,view}=setup(name,common,{relics:['授法','朝谒','魂灵朝谒'].includes(name)?[S.KARMA,'巴别塔誓言']:[]},{duel:[seat,seat]});
+    const search=P.rank(scene,crew,{width:4});
+    const {best,baseline}=W.improve(search,{fps:15,probes:5});
+    const a=W.harmBudget(best),z=W.harmBudget(baseline);
+    assert.ok(a.critical<=z.critical&&a.life<=z.life&&a.first>=z.first&&a.short<=z.short,name);
+    const m=best.trial.moves;
+    assert.ok(m.length>0&&m.length<=view.cap);
+    assert.equal(new Set(m.map(x=>x.key)).size,m.length);
+    assert.equal(new Set(m.map(x=>x.spec.u.name)).size,m.length);
+    for(const step of m){
+      assert.equal(T.surface(scene.board.grid[step.pos[1]][step.pos[0]]),step.spec.u.op.high?'high':'ground');
+      assert.ok(!scene.blocked.has(step.key)&&step.wallet.dp>=0);
+      assert.ok(step.cast==null||step.cast>=step.at+step.spec.ready-1e-5);
+    }
+    assert.equal(best.cleared+best.gaps.length+best.unfinished,best.list.length);
+    if(name==='轻舟共渡')assert.equal(best.list.length,2);
+  }
+});
+test('arming the anti-air burst after both flyers leave gives zero damage',()=>{
+  const b=setup('轻舟共渡').scene.board;
+  const seat=b.units.findIndex(x=>x.name==='托生莲座');
+  const a=setup('轻舟共渡','维什戴尔',{depth:3},{duel:[seat,seat]});
+  const p=P.rank(a.scene,a.crew,{pins:[{name:'维什戴尔',cast:200}]});
+  const report=W.choose(p).best;
+  assert.equal(report.touched,0);
+  assert.equal(report.gaps.length,2);
+});
