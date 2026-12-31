@@ -14,7 +14,7 @@ const GUIDE={
   回费:'先上低费位，保证下一位能在漏怪前落地。检查本关是否限制自然回费。'
 };
 const GROWTH=[0,0,0,0,0,1,2,3,5,6,7,8,10,13,16,20,21,22,22];
-const LABELS={cap:'部署位 +',dp:'初始费 +',hp:'敌生命 -',atk:'敌攻击 -',def:'敌防御 -',phys:'物理易伤 +',arts:'法术易伤 +',true:'真实易伤 +',speed:'每 5 锭攻速 +',elite:'精英及领袖生命 +',strong:'精英及领袖三围 +',cost:'单人费用 +',cut:'物法减伤 +',armorStart:'初始敌防 +',faster:'敌移速 +'};
+const LABELS={cap:'部署位 +',dp:'初始费 +',hp:'敌生命 -',atk:'敌攻击 -',def:'敌防御 -',phys:'物理易伤 +',arts:'法术易伤 +',true:'真实易伤 +',speed:'每 5 锭攻速 +',elite:'精英及领袖生命 +',strong:'精英及领袖三围 +',cost:'单人费用 +',cut:'物法减伤 +',armorStart:'初始敌防 +',faster:'敌移速 +',slow:'敌移速 -',slowSarkaz:'萨卡兹移速 -'};
 const modLabel=m=>Object.entries(m).map(([k,v])=>(v<0?LABELS[k].replace('-','+'):LABELS[k])+Math.abs(v)+(['dp','cap','cost','speed','armorStart'].includes(k)?'':k==='faster'?'%，敌攻速 +'+v:'%')).join('，');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+v)?+v:a));
 const normalize=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s·\-=：:「」『』"'“”‘’《》()，。,.!?【】]/gu,'');
@@ -53,7 +53,7 @@ function history(rows){
   return {n,win,ci,failures:Object.entries(failed).sort((a,b)=>b[1]-a[1])};
 }
 function mods(relics,ore){
-  const m={hp:1,atk:1,def:1,phys:1,arts:1,true:1,elite:1,strong:1,cap:0,dp:0,cost:0,cut:1,speed:0,faster:0,armorStart:0};
+  const m={hp:1,atk:1,def:1,phys:1,arts:1,true:1,elite:1,strong:1,cap:0,dp:0,cost:0,cut:1,speed:0,faster:0,slow:0,slowSarkaz:0,armorStart:0};
   for(const item of relics)for(const [k,v] of Object.entries(item.m)){
     if(['hp','atk','def','cut'].includes(k))m[k]*=1-v/100;
     else if(['elite','strong','phys','arts','true'].includes(k))m[k]*=1+v/100;
@@ -122,6 +122,9 @@ function scaleEnemy(e,ctx){
   const hp=read('hp',e.hp),atk=read('atk',e.attack),def=read('def',e.defense);
   const aspd=read('aspd',raw?.aspd);
   const speed=read('speed',raw?.speed);
+  // Apply permanent move modifiers to walking segments only. Stationary
+  // entries stay stationary, and all positive speeds have a 0.1 stat floor.
+  const movement=(1+m.faster/100)*(1-m.slow/100)*(e.sarkaz?1-m.slowSarkaz/100:1);
   return {...e,
     health:hp==null?null:Math.round(hp*layer*fx.hp*thorns*([.8,.85,.9][d]??1)*m.hp*special*(elite?m.elite*m.strong*(d>=4?1.2:1):1)),
     power:atk==null?null:Math.round(atk*layer*(e.sarkaz?fx.power:1)*m.atk*(elite?m.strong*(d>=7?1.1:1):1)),
@@ -129,8 +132,8 @@ function scaleEnemy(e,ctx){
     resistance:read('res',e.resistance),
     armorStart:m.armorStart,rangeGuard:s.name==='圣城'&&e.name==='博卓卡斯替，圣卫铳骑',
     mitigation:(d>=10&&elite ? .9:1)*m.cut*(s.name==='不容拒绝'&&e.name==='特雷西斯，黑冠尊主' ? .5:1),
-    move:speed==null?null:speed*board.move*(1+m.faster/100),
-    interval:aspd&&raw?.interval>0?raw.interval*100/aspd:null,
+    move:speed==null?null:speed<=0?0:Math.max(.1,speed*movement)*board.move,
+    interval:aspd&&raw?.interval>0?raw.interval*100/(aspd+m.faster):null,
     minor:!!e.optional||e.lifeCost===0
   };
 }

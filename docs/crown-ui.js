@@ -16,10 +16,20 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   const maps=['朝谒','魂灵朝谒'];
   let source,demo,name,settings,ctx,plan,side,view,job=0,worker=null,timer,tab,frame,watch=0;
   const finishUI=window.LensCrownEndUI({$,esc,box,num,sec,fmt,place,clamp});
+  const guardUI=window.LensCrownGuardUI({$,esc,box,num,sec,fmt,place,clamp,apply(k,v){
+    if(k==='sp'){settings.sp=v.sp;settings.previous=v.previous;tab='waves';}
+    if(k==='killed')settings.killed=v;
+    if(k==='speed'){
+      const slots=settings.motion;
+      settings.motion=slots.includes(v)?slots.filter(n=>n!==v):[...slots,v];
+      guardUI.drop();
+    }
+    run();
+  }});
   let pick=null;
   const selected=()=>plan[side].variants?.[pick]?.row||plan[side];
   function reset(data){
-    return {dp:40,reserve:1,tactics:true,protect:demo==='relay'?6:2,allowExit:true,charged:false,hit:1,angel:true,until:160,previous:0,sp:0,clear:0,
+    return {motion:data.relics.filter(n=>window.LensCrownGuard.speedItems.includes(n)),dp:40,reserve:1,tactics:true,protect:demo==='relay'?6:2,allowExit:true,charged:false,hit:1,angel:true,until:160,previous:0,sp:0,clear:0,
       recover:0,count:12,carriers:true,evade:demo==='truth',second:true,karma:demo==='relay'||demo==='truth'||data.relics.includes('阿纳萨羯磨'),pull:'',tile:'',wait:0,killed:80,
       growth:data.field?.growth?.atk||0,ore:data.ore||0,confusion:!!data.confusion};
   }
@@ -29,19 +39,19 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   }
   function clear(){
     stop();
-    source=ctx=plan=view=settings=null;finishUI.drop();
+    source=ctx=plan=view=settings=null;finishUI.drop();guardUI.drop();
     box.replaceChildren();
   }
   function open(sample=false){
     const end=sample==='finish';
     if(end)sample='truth';
-    const state=read();
+    const state=read();guardUI.drop();
     name=maps.includes(state.name)&&!sample?state.name:maps[sample==='truth'?1:0];
     demo=sample;
     source=sample?example(sample):structuredClone(state);
     settings=reset(source);
     if(demo)settings.clear=6;
-    plan=null;side='base';tab=end?'finish':'moves';watch=0;
+    plan=null;side='base';tab=end?'finish':sample==='guard'?'guard':'moves';watch=0;
     shell();
     if(!box.open)box.showModal();
     run(true);
@@ -65,6 +75,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
             <div id="cMarks"></div></div>
           <div class="cJump" id="cJump"></div>
         </div>
+        <section class="cVisual" id="gVisual" hidden aria-label="双王开局"></section>
         <section class="cVisual" id="eVisual" hidden aria-label="增援路线"></section>
         <div class="cSide">
           <div class="cNav" id="cNav"></div>
@@ -79,18 +90,20 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
   function selectTab(next,rebuild=false){
     const changed=tab!==next;
     tab=next;
-    $('cNav').innerHTML=[['moves','部署'],...(ctx.crew.some(window.LensCrownTruth.who)?[['truth','真伤']]:[]),
+    $('cNav').innerHTML=[['guard','开局'],['moves','部署'],...(ctx.crew.some(window.LensCrownTruth.who)?[['truth','真伤']]:[]),
       ['shift','拉位'],['waves','震荡'],['finish','清场'],['opts','条件']]
       .map(([k,t])=>btn('tab',k,t,k===tab)).join('');
     const scroll=$('cPage');
     const top=changed||rebuild?0:scroll.scrollTop;
-    $('cVisual').hidden=tab==='finish';
+    $('cVisual').hidden=tab==='finish'||tab==='guard';
+    $('gVisual').hidden=tab!=='guard';
     $('eVisual').hidden=tab!=='finish';
-    $('cLimit').textContent=tab==='finish'?'仅算所选一波。假设未阻挡、未提前击杀，技能范围单独比较。':
+    $('cLimit').textContent=tab==='guard'?'开局仅作条件估计。未计阻挡停步、替身与击杀，标记请按实况更新。':tab==='finish'?'仅算所选一波。假设未阻挡、未提前击杀，技能范围单独比较。':
       '只算第二条血。假设对准尊主，未计小怪分火和伤害。';
-    scroll.innerHTML=tab==='finish'?finishUI.read(ctx,selected(),rebuild):
+    scroll.innerHTML=tab==='guard'?guardUI.read(ctx,selected(),settings,rebuild):tab==='finish'?finishUI.read(ctx,selected(),rebuild):
       ({moves:deployment,truth:truthPage,shift:shiftPage,waves:pulses,opts:controls})[tab]();
     if(tab==='finish')finishUI.paint();
+    if(tab==='guard')guardUI.paint();
     if(changed&&window.innerWidth<=860)$('eVisual').parentElement.scrollTop=0;
     scroll.scrollTop=top;
   }
@@ -98,7 +111,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
     stop();
     const local=job;
     const values={...source,name,depth:5,hard:false,confusion:settings.confusion,ore:settings.ore};
-    values.relics=[...source.relics.filter(n=>n!=='阿纳萨羯磨'),...(settings.karma?['阿纳萨羯磨']:[])];
+    values.relics=[...source.relics.filter(n=>n!=='阿纳萨羯磨'&&!window.LensCrownGuard.speedItems.includes(n)),...settings.motion,...(settings.karma?['阿纳萨羯磨']:[])];
     if(demo)values.field={...source.field,growth:Object.fromEntries(['hp','atk','def'].map(k=>[k,settings.growth]))};
     view=make(values);
     const scene=T.assemble(view),crew=roster(values,view);
@@ -530,6 +543,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
         ${input('recover','每人每秒额外治疗量',0,1500)}
         ${demo?input('growth','重构攻防生命（%）',0,30):''}
       </div>
+      ${settings.motion.length?note('开局变速藏品 · '+settings.motion.map(esc).join('、')):''}
       ${check('charged','已部署且首轮就绪，忽略转场费用')}
       ${settings.charged?'':check('allowExit','拉稳后允许撤人换输出')}
       ${ctx.crew.some(window.LensCrownTruth.medic)?check('second','熔毁期间尝试补重构体')+
@@ -545,6 +559,7 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
       ${note('治疗量按每人在场时每秒实际收到的数值计算。预留位仅扣格数，队友消耗的费用请先扣除。默认不计额外治疗。')}`;
   }
   function action(e){
+    if(tab==='guard'&&box.dataset.busy==='false'&&guardUI.act(e))return;
     if(tab==='finish'&&box.dataset.busy==='false'&&finishUI.act(e))return;
     const marker=e.target.closest('[data-person]');
     if(marker&&box.dataset.busy==='false'){
@@ -575,11 +590,12 @@ window.LensCrownUI=function({$,esc,opts,read,example,make,roster}){
     }
     if(cmd==='jump'){frame=clamp(+value,0,selected().set.line.until);paint();return;}
     if(cmd==='reset'){
-      settings=reset(source);if(demo)settings.clear=6;run(true);
+      guardUI.drop();settings=reset(source);if(demo)settings.clear=6;run(true);
     }
   }
   box.addEventListener('click',action);
   box.addEventListener('change',e=>{
+    if(tab==='guard'&&box.dataset.busy==='false'&&e.target.dataset.gfield){guardUI.edit(e);return;}
     if(tab==='finish'&&box.dataset.busy==='false'&&e.target.dataset.scope){finishUI.edit(e);return;}
     const el=e.target,key=el.dataset.param;
     if(!key||!Object.hasOwn(settings,key))return;

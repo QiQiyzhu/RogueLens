@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.12.0.0")]
+[assembly: AssemblyVersion("0.13.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -215,6 +215,27 @@ sealed class Lens : Form {
             if(finish!="true")throw new Exception("Crown reinforcement forecast mismatch");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".finish.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('#crownBoard [data-cmd=close]').click();" +
+                "document.querySelector('[data-action=crownLab][data-v=guard]').click()");
+            done=false;
+            for(int i=0;i<240 && !done;++i){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "document.querySelector('#crownBoard[open]')?.dataset.busy==='false' && " +
+                    "!!document.querySelector('#gMap .ball') && document.querySelector('.gSummary')?.textContent.includes('砾 · C7')")=="true";
+            }
+            if(!done)throw new Exception("Opening guard layout unavailable");
+            string guard=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector('#crownBoard '+x);" +
+                "q('[data-guard=page][data-gv=schedule]').click();" +
+                "if(document.querySelectorAll('.gTrade button').length!==4)return false;" +
+                "q('[data-guard=step]').click();" +
+                "return document.querySelectorAll('#gMap .cut').length===11 && q('#g_cell').value==='H6'})()");
+            if(guard!="true")throw new Exception("Opening guard schedule mismatch");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".guard.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

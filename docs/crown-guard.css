@@ -1,0 +1,78 @@
+/* First-bar tactical map. Tiles are interactive; overlays ignore taps. */
+#gVisual{gap:12px}
+.gStepper,.gModes,.gTurns,.gTitle,.gDetail,.gPick,.gMark>div,.gRows>div{
+  display:flex;align-items:center;gap:7px;min-width:0;font-size:13px}
+.gStepper{flex-wrap:wrap}
+.gModes,.gTurns{flex-wrap:wrap;margin:7px 0}
+.gModes{margin:0}
+.gHelp{font-size:12px;line-height:1.5;color:#aebec7;min-height:19px}
+#crownBoard .gTabs{margin:0 0 14px}
+#crownBoard .gTabs button{padding-inline:2px;white-space:nowrap}
+#crownBoard .gModes button,#crownBoard .gTurns button{padding:7px 10px;font-size:12px}
+#crownBoard .gModes [aria-pressed=true],#crownBoard .gTurns [aria-pressed=true]{
+  background:#25443c;color:#a9f5dc;border-color:#599883}
+#crownBoard [data-gfield]:not([type=checkbox]){background:#10161b;border:1px solid #394550;
+  font-size:13px;border-radius:8px;color:#f0f3f6;min-width:0;min-height:36px;padding:8px}
+.gPick{margin:12px 0}
+.gPick select:first-child{flex:1}
+.gTitle,.gDetail{justify-content:space-between;flex-wrap:wrap;margin:10px 0}
+.gTitle>span,.gDetail>span{color:#b4c1cb;font-size:12px}
+.gDetail b{color:var(--mint)}
+.gSummary>div:first-child{flex:1.25}
+.gInput{display:grid;gap:8px;margin:10px 0;font-size:12px;color:#b8c9d2}
+.gMark>div{margin:6px 0}
+.gMark>div>*{flex:1}
+.gInputs{margin:15px 0}
+.gRows{display:grid;gap:4px;margin:10px 0}
+#crownBoard .gRows>button,.gRows>div{width:100%;text-align:left;display:grid;align-items:center;
+  grid-template-columns:1fr 1.15fr 1fr;gap:5px;font-size:12px;padding:9px 10px;line-height:1.3}
+.gRows>div{border-bottom:1px solid #343d44}
+.gRows span:last-child{text-align:right;font-family:var(--mono)}
+#crownBoard .gRows>button[aria-pressed=true]{background:#23413a;border-color:#599e85}
+.gRows b{color:#e4ede9}
+#gMap{position:absolute;inset:0;display:flex;flex-direction:column;background:#101518;
+  padding:10px;border:1px solid #35434b;border-radius:12px;gap:6px}
+#gMap svg{min-height:0;width:100%;flex:1;user-select:none}
+#gMap text{fill:#cbd6d9;font:600 .34px var(--mono);text-anchor:middle;dominant-baseline:central}
+#gMap .axis{font-size:.32px;fill:#95a6af}
+#gMap rect{stroke-width:.018;stroke:#39424a;fill:#283238}
+#gMap rect.off{fill:#1e252a}
+#gMap rect.high{fill:#48505c}
+#gMap rect.pad{fill:#56472e}
+#gMap rect.exit{fill:#254765}
+#gMap rect.entrance{fill:#573234}
+#gMap rect.reach{fill:#224d47;stroke:#418a73}
+#gMap rect.edge{fill:#554636}
+#gMap rect.best{fill:#20634e;stroke:#6ad4ad;stroke-width:.052}
+#gMap rect.risk{fill:#533b2d}
+#gMap rect.fatal{fill:#652f37}
+#gMap rect.focus{stroke-width:.06;stroke:#f5f7f7}
+#gMap line{stroke-linecap:round;stroke-width:.05}
+#gMap line.cut{stroke:#ffbf7b;stroke-width:.036;opacity:.68;stroke-dasharray:.11 .1}
+#gMap line.bossCut{stroke:#ff7d6c;stroke-width:.088;stroke-dasharray:none;opacity:.97}
+#gMap line.bodyAxis{stroke:#96a6b6;stroke-dasharray:.1 .1;stroke-width:.038}
+#gMap line.ball{stroke:#ffda89;stroke-width:.074}
+#gMap circle{stroke:#101b21;stroke-width:.05}
+#gMap circle+text{fill:#141b1d;font-size:.36px;font-weight:bold}
+#gMap .ghost circle{fill:#f6b985}
+#gMap .side circle{fill:#d2a5e9}
+#gMap .lord circle{fill:#ff886e}
+#gMap .saint circle{fill:#f9e2ba}
+#gMap .target circle{fill:#8aefc7;stroke:white}
+#gMap .friend circle{fill:#93cbff}
+#gMap .gTarget{fill:transparent;stroke:none;cursor:pointer}
+#gMap .gTarget:hover{fill:#ffffff20}
+#crownBoard .cNav button{min-width:0}
+#crownBoard .cNav{padding-inline:11px}
+@media(max-width:510px){
+  #crownBoard .cNav button{font-size:12px;padding-inline:1px}
+  #crownBoard .cNav{padding-inline:6px;gap:1px}
+  #crownBoard .gStepper button{font-size:11px;padding-inline:6px}
+  #g_event{max-width:140px}
+  .gSummary b,#gVisual .cReading span{font-size:12px}
+  #gVisual .cMapBox{min-height:247px}
+  .gPick select{max-width:58%}
+  .gMark>div select{width:0}
+  #crownBoard .gTabs button{font-size:12px}
+  #crownBoard .gRows>button{padding:8px 6px}
+}

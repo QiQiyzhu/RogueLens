@@ -892,3 +892,53 @@ scenario('收尾示例包含 38 项、限时布防、拾取顺序和混乱时的
   assert.match(await text('#cCompare'),/优先试/);
   await $('#crownBoard [data-cmd=close]').click();
 });
+
+scenario('开局挡球与剑气能校正站位、切换预算并将逐球实况带入转场',async({page,$,text,change})=>{
+  page.setDefaultTimeout(30000);
+  await page.goto(url+'#demo=guard');
+  const ready=()=>$('#crownBoard[open][data-busy=false]').waitFor();
+  const g=(k,v)=>$('[data-guard="'+k+'"]'+(v==null?'':'[data-gv="'+v+'"]')).first().click();
+  const tab=k=>$('#cNav [data-value="'+k+'"]').click();
+  await ready();await $('#g_event').waitFor();
+  assert.match(await text('#gReading'),/18 秒 起手/);
+  assert.match(await text('.gSummary'),/砾 · C7/);
+  assert.equal(await $('#gMap .ghost').count(),10);
+  assert.equal(await $('#gMap .side').count(),1);
+  await g('step',-1);
+  assert.match(await text('#gReading'),/12 秒 斩出/);
+  assert.equal(await $('#gMap .cut').count(),11);
+  assert.equal(await $('#g_cell').inputValue(),'H6');
+  await g('mode','place');await g('at','H6');
+  assert.equal(await $('#gMap .friend').count(),1);
+  await g('mode','clear');await g('at','C9');
+  assert.equal(await $('#gMap .cut').count(),10);
+  await g('mode','inspect');await g('at','C7');
+  assert.match(await text('#cPage'),/2 道/);
+  await g('mode','boss');await g('at','C8');await g('dir',1);await g('step',1);
+  assert.match(await text('#gVisual .eHead'),/几何估计/);
+  await g('undo');await g('page','schedule');
+  assert.match(await text('#cPage'),/22 \/ 32/);
+  assert.equal(await $('.gTrade button').count(),4);
+  await g('choice','1100');assert.match(await text('#cPage'),/13 \/ 32/);
+  await g('choice','1110');
+  await g('page','relay');await $('#g_orb0').selectOption('no');
+  await change('#g_exitsText','25×2, 22×3');
+  assert.ok(await $('#gApply').isDisabled());
+  await change('#g_exitsText','25×2, 51.5×3');
+  assert.match(await text('#gApply'),/50 技力和 0 次/);
+  await g('apply');await ready();await tab('opts');
+  assert.equal(await $('[data-param=sp]').inputValue(),'50');
+  assert.equal(await $('[data-param=previous]').inputValue(),'0');
+  await tab('guard');await g('page','params');await g('speed','光环');await ready();
+  await g('page','params');assert.match(await text('.gTitle'),/0.1225 格/);
+  await change('#g_killed','2');await ready();assert.match(await text('#gVisual'),/没有完整/);
+  await tab('opts');await $('[data-cmd=reset]').click();await ready();await tab('guard');
+  await g('page','params');assert.match(await text('.gTitle'),/0.175 格/);
+  await page.setViewportSize({width:335,height:680});
+  for(const sub of ['field','params','relay','schedule']){
+    await g('page',sub);
+    for(const k of ['#crownBoard','.cBody','#gVisual','#cPage','#cNav'])
+      assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),sub+' '+k);
+  }
+  await $('#crownBoard [data-cmd=close]').click();
+});

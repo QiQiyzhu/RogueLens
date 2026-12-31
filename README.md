@@ -4,6 +4,24 @@
 
 **[打开在线作战台](https://qiqiyzhu.github.io/RogueLens/)**　·　**[下载 Windows x64 版](https://github.com/QiQiyzhu/RogueLens/releases/latest)**　·　[试比「坏邻居」和「公害」](https://qiqiyzhu.github.io/RogueLens/#stage=坏邻居&n=15&vs=公害)　·　[计算方法](DATA.md)
 
+## N18 双王实战速查
+
+| 现在遇到的问题 | 打开对应的独立示例 |
+| --- | --- |
+| 第一刀摆哪里，前三球谁接 | [开局 · 挥砍与挡球](https://qiqiyzhu.github.io/RogueLens/#demo=guard) |
+| 刚打空第一条血，怎么拉开双王 | [朝谒 · 拉位与开技](https://qiqiyzhu.github.io/RogueLens/#demo=crown) |
+| 手里有羯磨，莲座要带走谁 | [二转四 · 撤退与换人](https://qiqiyzhu.github.io/RogueLens/#demo=relay) |
+| 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
+| 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
+| 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+打开[开局示例](https://qiqiyzhu.github.io/RogueLens/#demo=guard)，点「上一招」看第一刀。逻各斯在 H6 朝上能避开这次剑气，范围内有三处残影。「排班」可比较挡两球与三球的费用，漏球就到「转场技力」修正。实战中请先核对地图、移动速度与阻挡情况。[计算与验证](METHODS.md#双王开局)
+
+![普通朝谒第一刀的叠线与逻各斯朝向建议](media/guard.png)
+
+<details>
+<summary>展开看转场、清场和双莲座的操作示例</summary>
+
 **[试 N18 魂灵朝谒的 38 人收尾](https://qiqiyzhu.github.io/RogueLens/#demo=finish)**　·　[看完整假设与校验](METHODS.md#双王清场)
 
 选「清场」里的殉亡魂灵圣杯，先看地图上的紫圈。用 3×4 对空范围比较 G6 朝上和 G4 朝右，两个站位能打到它的时长相差约 67.5 秒。再换成逻各斯三技能，核对上一轮离场后还要多久才能再部署。切到「朝谒」可以点带标记的敌人，查看在不同位置击倒时，哪些格子会被恐卡兹波及。
@@ -27,6 +45,8 @@
 在时间轴上找到两座交会的时刻，看礼炮的内外圈分别覆盖了谁。把历史重构从 30% 切到 0%，或提前第一轮开技，再看每路还剩多少血。独立示例只使用内置数值，不会改动个人队伍和战绩。
 
 ![双莲座推演，按时刻查看两路位置、礼炮内外圈、剩余生命与落点建议](media/lotus.png)
+
+</details>
 
 ## 第一分钟
 

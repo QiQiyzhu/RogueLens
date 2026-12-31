@@ -179,3 +179,27 @@ test('full views conserve walking, holding and invisible time for every active r
   }
   assert.ok(total>3700);
 });
+
+test('relic movement distinguishes tags and walking from waiting, emergence and spawn times',()=>{
+  const check=(names,royal,normal,aspd,life)=>{
+    const raw=inspect('朝谒');
+    const sc=inspect('朝谒',{relics:names});
+    assert.deepEqual(sc.routes.map(r=>r.spawn),raw.routes.map(r=>r.spawn));
+    const [king,touch]=sc.routes;
+    assert.equal(king.enemy.sarkaz,true);
+    assert.equal(touch.enemy.sarkaz,false);
+    near(king.speed,.175*royal);
+    near(king.waits[0].end,3);
+    near(king.segments[0].end,3+1/king.speed);
+    near(touch.speed,.5*normal);
+    near(touch.enter,raw.routes[1].enter);
+    near(king.enemy.interval,380/aspd);
+    near(touch.enemy.interval,250/aspd);
+    assert.ok(Math.abs(touch.enemy.health-raw.routes[1].enemy.health*life)<1);
+    for(const item of sc.view.relics)assert.ok(!E.modLabel(item.m).includes('undefined'));
+  };
+  check(['光环'],.7,1,100,1);
+  check(['“苦痛的快乐”'],.85,.85,100,.85);
+  check(['光环','“苦痛的快乐”'],.7*.85,.85,100,.85);
+  check(['光环','“苦痛的快乐”','滚动先祖'],.7*.85*1.3,.85*1.3,130,.85*1.3);
+});

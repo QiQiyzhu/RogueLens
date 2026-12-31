@@ -38,6 +38,12 @@ for item in data["items"].values():
     if name=="阿纳萨羯磨":modifiers.update(elite=50)
     if name=="霸迩萨狂言":modifiers.update(strong=20)
     if name=="滚动先祖":modifiers.update(hp=-30,faster=30)
+    for buff in data['relics'][item['id']]['buffs']:
+        bb = {row['key']:row['valueStr'] or row['value'] for row in buff['blackboard']}
+        if buff['key']=='global_buff_normal' and bb.get('key')=='enemy_move_speed_down' and bb['move_speed']<0:
+            assert bb.get('selector.tag') in (None, 'sarkaz')
+            key='slowSarkaz' if bb.get('selector.tag') else 'slow'
+            modifiers[key]=round(-100*bb['move_speed'])
     labels = [k for k in ["希望","源石锭","部署","技力","生命","防御","攻击","伤害","护盾","诡谲断章","招募","阻挡","目标生命","灵感","构想","思绪","负荷","眩晕","治疗","先锋","近卫","狙击","术师","特种","重装","医疗","辅助"] if k in text]
     facts.append(dict(name=name,t=labels[:4],m=modifiers))
 assert len(set(v['name'] for v in facts))==len(facts)
