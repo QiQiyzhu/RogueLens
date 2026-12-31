@@ -91,7 +91,11 @@ def modifier(name, category, args):
             return
     elif category.startswith('global_buff'):
         what = args.get('key')
-        if what in ('modify_sp[born]', 'modify_sp[pioneer]'):
+        if what == 'rogue_4_finalDefense[end_tile]' and args.get('tile') == 'tile_end':
+            # Apply only after choosing a tile. This percentage shares
+            # the pool with normal run bonuses, not a second multiplier.
+            result.update(endTile=True, hpPct=args['max_hp'], block=int(args['block_cnt']))
+        elif what in ('modify_sp[born]', 'modify_sp[pioneer]'):
             result['initial'] = args['sp']
         elif what in ('modify_sp_recover[normal]', 'modify_sp_recover[medic]', 'modify_sp_recover[caster]'):
             if what.endswith('[caster]'):

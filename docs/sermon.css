@@ -354,3 +354,37 @@
 .rpRisk .rpTarget small{display:block;color:#bec5cb;font-size:12px}
 .rpRisk.hot .rpTarget small{color:#ffb298}
 .rpRisk button:last-child{font-size:12px;padding:4px 8px;max-width:94px}
+
+.bhPanel,.bhTop{display:grid;gap:11px;grid-template-columns:minmax(0,1fr)}
+.bhPanel .sSwitch button{flex:1;padding-inline:3px}
+.bhTop{background:#142e2b;border:1px solid #396057;border-radius:10px;padding:12px 14px;gap:9px;color:#c9ddd7}
+.bhTop.bad{background:#342522;border-color:#77483c;color:#eacbc5}
+.bhTop>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.bhTop strong{font-size:18px;color:#95e8cd}
+.bhTop.bad strong{color:#ffb798}
+.bhTop small{font-size:13px;line-height:1.6}
+.bhTop button{font-family:var(--mono);font-size:14px;background:#192421;border-color:#497468;color:#acf6dc}
+.bhTop.bad button{background:#2c231e;border-color:#765440;color:#ffdfb0}
+.bhPanel .sPart{flex-wrap:wrap}
+.bhPanel .sLine>span:first-child{text-align:left}
+.bhPanel .sLine>span:last-child{font:600 14px/1.4 var(--mono)}
+.bhPanel .sLine small{font:400 12px/1.6 var(--sans,system-ui)}
+.bhGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));font-size:13px;align-items:center;text-align:center;gap:5px}
+.bhGrid>span{color:#aebbc4;font:12px var(--mono)}
+.bhGrid .bhFit{padding-inline:3px;font-family:var(--mono);font-weight:700}
+.bhFit.ok{color:#97e7ce!important}.bhFit.mid{color:#ffd098!important}.bhFit.bad{color:#fdada1!important}
+.bhGrid .ok{background:#1d3834;border-color:#34584f}
+.bhGrid .mid{background:#3a2d21;border-color:#66503d}
+.bhGrid .bad{background:#362526;border-color:#6b4240}
+.bhTimeline .sLine.bhcatch,.bhTimeline .sLine.bhplace{border-color:#488071}
+.bhTimeline .sLine.bhdead,.bhTimeline .sLine.bhleak{border-color:#96544e;color:#ffb69b}
+.sTile.bhHere rect{fill:#23433d;stroke:#99ecd9;stroke-width:2}
+.sTile.bhOption rect{stroke:#6d9990;stroke-dasharray:3 2;stroke-width:1.7}
+.sMap .mHold circle,.sMap .mGhost circle{fill:#153a34;stroke:#a0ebd9;stroke-width:2}
+.sMap .mHold text,.sMap .mGhost text{fill:#ccfff5}
+.sMap .mGhost circle{stroke-dasharray:3 2;opacity:.88}
+@media(max-width:500px){
+ #sTabs button{font-size:12px;min-width:0}
+ .bhTop{padding:9px}.bhTop strong{font-size:16px}
+ .bhPanel .sLine>span:last-child,.bhTop button{font-size:12px}
+}

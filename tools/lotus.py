@@ -9,6 +9,46 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPECS = {
+    # Defensive talents used for the timed first-board hold test.
+    "煌": {
+        0: "hp_ratio huang_t_1[heal].hp_ratio huang_t_1[lock].min_hp_ratio huang_t_1[lock].duration",
+        "gear": "hp_ratio damage_resistance huang_e_003[lock].check_hp_ratio huang_e_003[lock].duration huang_e_003[lock].hp_ratio",
+    },
+    "史尔特尔": {
+        1: "surtr_t_2[withdraw].interval",
+    },
+    "泥岩": {
+        0: "interval times max_times hp_ratio",
+        1: "damage_resistance",
+        "gear": "damage_scale",
+    },
+    "年": {
+        0: "max_hp",
+        1: "times def max_stack_cnt",
+        "gear": "def",
+    },
+    "斥罪": {
+        0: "born_hp_ratio",
+        "gear": "damage_scale",
+    },
+    "幽灵鲨": {
+        0: "max_hp hp_recovery_per_sec_by_max_hp_ratio",
+    },
+    "归溟幽灵鲨": {
+        1: "max_hp sp_recovery_per_sec",
+    },
+    "黍": {
+        0: "damage_resistance hp_recovery_per_sec born_range_id",
+        1: "max_hp",
+        "gear": "damage_resistance",
+    },
+    "塞雷娅": {
+        0: "interval max_stack_cnt def",
+        "gear": "damage_resistance",
+    },
+    "森蚺": {
+        0: "hp_ratio damage_resistance",
+    },
     "蕾缪安": {
         0: "interval damage_scale damage_scale_add",
         1: "interval atk add_count ex_add_count",

@@ -360,7 +360,7 @@ function doctors(ctx,plan,zone,opts={}){
       const signature=[u.name,site.key,...[...shape].sort((a,b)=>a-b)].join('.');
       if(seen.has(signature))continue;
       seen.add(signature);
-      out.push({...site,u,dir,shape,id,...info});
+      out.push({...site,u,placed:C.atTile(u,ctx.board,site.pos),dir,shape,id,...info});
     }
   }
   return out;
@@ -378,6 +378,7 @@ function fireTest(ctx,k,zone,medic,opts={}){
     reached:!!medic?.shape.has(q.key),splash:false,bursts:0,saved:false}));
   const loss=Math.ceil(ctx.enemy.power*Math.max(.05,1-def.res/100)-EPS);
   const days=zone===2?[]:k.checks.slice();
+  if(zone!==2&&opts.impacts)days.push(...opts.impacts);
   const every=fr(valid(opts.every,0,30,0));
   if(every>0){
     // Optional incoming scenario: regular contact only while the caster
@@ -621,7 +622,7 @@ function deploy(ctx,result,opts={}){
   return {squad,cap,medic,list,match};
 }
 
-const api={D,prepare,formation,settings,paths,loads,combine,keep,materialize,schedule,gates,where,walk,advance,limits,endCrew,reserve,mains,healing,healTargets,doctors,fireTest,clinic,touches,countAt,ratio,demand,hazards,pass,faces,position,assign,deploy};
+const api={D,atTile:C.atTile,prepare,formation,settings,paths,loads,combine,keep,materialize,schedule,gates,where,walk,advance,limits,endCrew,reserve,mains,healing,healTargets,doctors,fireTest,clinic,touches,countAt,ratio,demand,hazards,pass,faces,position,assign,deploy};
 if(node)module.exports=api;
 else root.LensSermon=api;
 })(globalThis);

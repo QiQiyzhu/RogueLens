@@ -8,6 +8,40 @@ const data=common?require('./tempo.js'):root.RLTempo;
 const EPS=1e-7;
 const tick=t=>Math.max(0,Math.ceil(t*30-EPS)/30);
 const id=u=>u.name+u.c.skill;
+
+// Only the eight neighbours of a real blue objective count. Two adjacent
+// objectives are still one conditional bonus. Never mutate the roster
+// object: subsequent candidates can place the same person elsewhere.
+function nearGoal(board,[x,y]){
+  const grid=board?.grid;
+  if(!grid?.[y]?.[x]||grid[y][x]==='G')return false;
+  for(let j=y-1;j<=y+1;j++)for(let i=x-1;i<=x+1;i++)
+    if(grid[j]?.[i]==='G')return true;
+  return false;
+}
+function atTile(u,board,pos){
+  if(u?.homeBase)u=u.homeBase;
+  const wall=u?.field?.endTile;
+  if(!wall||!nearGoal(board,pos))return u;
+  const v={...u.v,hp:wall.hp,block:u.v.block+(u.op.high?0:wall.block)};
+  const zero=u.op.high||u.op.branch==='librator';
+  return {...u,homeBase:u,v,start:wall.start,block:zero?0:u.block+wall.block};
+}
+function placeSpec(spec,board,pos){
+  const base=spec.origin||spec;
+  const placed=atTile(base.u,board,pos);
+  if(placed===base.u)return base;
+  const bonus=placed.field.endTile.block;
+  function apply(form,on){
+    if(placed.op.high||on&&base.flag||placed.op.branch==='librator'&&(!on||base.mode!=='liberator'))return form;
+    const block=form.block+bonus;
+    const targets=placed.op.branch==='centurion'||on&&base.mode==='stance'?Math.max(1,block):form.targets;
+    return {...form,block,targets};
+  }
+  // spec.u remains the identity for payments, duplicate checks and pins.
+  return {...base,origin:base,placed,idle:apply(base.idle,false),active:apply(base.active,true)};
+}
+
 function descriptor(u){
   const p=data.info[id(u)],income=data.gain[id(u)];
   const mode=p?.mode||'plain',a=p?.ranks[u.c.rank-1]||{};
@@ -151,7 +185,7 @@ function delayed(s,at,desired,bursts,until){
   }
   return press;
 }
-const api={delayed,recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
+const api={nearGoal,atTile,placeSpec,delayed,recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
 if(common)module.exports=api;
 else root.LensCombat=api;
 })(globalThis);

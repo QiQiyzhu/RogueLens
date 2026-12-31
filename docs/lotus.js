@@ -100,7 +100,7 @@ function unit(m,order,h){
   // Replays start charging at deployment, independently of that decision.
   const charge=m.chargeAt??m.cast;
   const first=charge==null?Infinity:step(charge,fps);
-  return {m,u:s.u,order,kit:s.kit,kind:s.kind,at:step(m.at,fps),start:step(m.start,fps),
+  return {m,u:s.placed||s.u,order,kit:s.kit,kind:s.kind,at:step(m.at,fps),start:step(m.start,fps),
     dead:false,end:null,fallsTo:null,damage:0,first:null,attacks:0,kills:0,skillHits:0,
     perHitDP:0,ready:step(m.start,fps),cover:m.idle,form:s.idle,up:false,
     using:false,next:first,off:Infinity,casts:[],ammo:0,shots:0,locks:[],pending:null,
@@ -1026,7 +1026,8 @@ function protocolCheck(w,opts,roster,context){
     v.atk=Math.round((u.baseValues.atk+(f.atk||0))*(1+(f.atkPct||0))*(u.collapse?.8:1));
     v.def=Math.round((u.baseValues.def+(f.def||0))*(1+(f.defPct||0)));
     v.speed=clamp(u.baseValues.speed+(f.speed||0),10,600);
-    const spec=describe({...u,v,field:f,interval:v.seconds*100/v.speed});
+    let spec=describe({...u,v,field:f,interval:v.seconds*100/v.speed});
+    if(s.placed)spec=C.placeSpec(spec,context.board||context.scene?.board,m.pos);
     return {...m,spec,form:spec.active};
   });
   if(!records.size)return null;

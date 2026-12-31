@@ -9,7 +9,7 @@ const T=common?require('./transit.js'):root.LensTransit;
 const P=common?require('./planner.js'):root.LensPlanner;
 const EPS=1e-6;
 function ally(m,order){
-  const u=m.spec.u,life=u.start??u.v.hp;
+  const u=m.spec.placed||m.spec.u,life=u.start??u.v.hp;
   return {m,u,order,life,cap:u.v.hp,initial:life,ready:m.start,up:false,dead:false,
     form:m.spec.idle,cover:m.idle,used:0,held:0,healed:0,kills:0,attacks:0,
     skillHits:0,perHitDP:0,damage:0,taken:0,first:null,end:null,fallsTo:null};
@@ -333,7 +333,7 @@ function improve(search,opts={}){
   const count=Math.max(0,Math.min(30,opts.probes??12));
   if(count)for(let i=0;i<best.trial.moves.length;i++){
     const moves=best.trial.moves,p=moves[i],pin=search.pins[i];
-    const group=search.pools.find(x=>x.spec===p.spec);
+    const group=search.pools.find(x=>x.spec===(p.spec.origin||p.spec));
     const occupied=new Set(moves.filter(x=>x!==p).map(x=>x.key));
     const choices=[],tried=new Set();
     const gap=best.earliest||best.missed[0];

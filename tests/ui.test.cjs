@@ -1684,3 +1684,31 @@ scenario('授法重排 · 虚拟部署栏读数需确认，撤销后恢复默认
   assert.match(await text('.rpClocks'),/估算 73 费/);
   await click('close');
 });
+
+scenario('正面阻挡 · 核算漏送后的缺口，复看迟放后能回到原条件，并核对可用保护',async({page,$,text})=>{
+  const snapshot=()=>page.evaluate(()=>JSON.stringify({...localStorage}));
+  const initial=await snapshot();
+  await page.goto(url+'#demo=hold');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const click=(k,v)=>b(k,v).click();
+  assert.match(await text('.bhPanel'),/煌\s+F10↑[\s\S]*7\.03 秒[\s\S]*8\.17 秒[\s\S]*余 40 费/);
+  await click('bhTab',2);
+  assert.match(await text('.bhTop'),/29 \/ 36[\s\S]*166\.67 秒 放 · 36 \/ 36/);
+  await click('bhCell','2/60');
+  assert.match(await text('.bhPanel'),/晚放 2 秒[\s\S]*6\.97 秒[\s\S]*惩五戒 1 · 紧急除颤/);
+  assert.equal(await b('bhBand',0).getAttribute('aria-pressed'),'true');
+  await click('bhRestore');
+  await click('bhLead',5000);
+  assert.match(await text('.bhTop'),/离场前 0\.17 秒[\s\S]*75% 血线后 53\.6 秒[\s\S]*182\.67 秒 退场/);
+  assert.equal(await b('bhBand',1).getAttribute('aria-pressed'),'true');
+  await click('cell','F8');
+  assert.match(await text('.bhPanel'),/煌\s+F8→[\s\S]*6\.73 秒[\s\S]*0\.3 秒/);
+  await click('bhTab',3);await click('bhFlag','spent');await click('bhTab',1);await click('bhBand',0);
+  assert.match(await text('.bhPanel'),/挡住首领\s+0 秒[\s\S]*惩五戒 1 使干员退场/);
+  await page.setViewportSize({width:335,height:760});
+  assert.ok(await $('.bhPanel').evaluate(e=>e.scrollWidth<=e.clientWidth));
+  await click('bhAt');await click('tab','ride');
+  await $('.rpPanel [data-sact=tab][data-sv=block]').click();
+  assert.match(await text('.bhPanel'),/煌\s+F8→/);
+  await click('close');assert.equal(await snapshot(),initial);
+});

@@ -111,6 +111,10 @@ window.LensLineup=function makePanel({stateOf,viewOf,book,Ops,FX,db,dialog,$,opt
     if(m.everySP)details.push('每 '+m.everySP+' 秒补 1 技力');
     if(m.everyHP)details.push('每 '+m.everyHP+' 秒回复约 '+Math.round(v.hp*m.hpTick)+' 生命');
     if(m.pulses)details.push(m.pulses.map(t=>'每 '+t+' 秒补 1 技力').join('、'));
+    if(m.endTile){
+      const wall=m.endTile,gains=!a.op.high&&a.op.branch!=='librator';
+      details.push(wall.name+' · 蓝门周围八格生命 '+wall.hp+(gains?'，常态挡 '+(a.block+wall.block):''));
+    }
     if(a.start!==v.hp)details.push('落地生命约 '+a.start);
     const skillLabel=!s?'无技能':s.type==='passive'?'被动':s.source==='time'?s.initial+'/'+s.sp+' · 每秒 '+s.rate+' 技力':Ops.readiness(s);
     const eta=s&&s.type!=='passive'&&a.ready!=null?' · 最早约 '+time(a.ready)+' 可用':'';

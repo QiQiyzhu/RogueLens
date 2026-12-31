@@ -2,7 +2,7 @@
 'use strict';
 const clamp=(v,lo,hi)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):lo;
 const round=v=>Math.round(v*1000)/1000;
-const names={atkPct:'攻击',defPct:'防御',hpPct:'生命',redeployPct:'再部署',dp:'部署费',def:'防御',res:'法抗',speed:'攻速',regen:'每秒生命',regenPct:'每秒生命',healPct:'治疗倍率',initial:'初始技力',spRatio:'技力消耗',charge:'自然回技 / 秒',chargePct:'自然回技',spHit:'每次攻击回技',spHurt:'每次受击回技',pulse:'攻回与受回被动补技',haste:'限时攻速',pen:'忽略防御'};
+const names={block:'阻挡',atkPct:'攻击',defPct:'防御',hpPct:'生命',redeployPct:'再部署',dp:'部署费',def:'防御',res:'法抗',speed:'攻速',regen:'每秒生命',regenPct:'每秒生命',healPct:'治疗倍率',initial:'初始技力',spRatio:'技力消耗',charge:'自然回技 / 秒',chargePct:'自然回技',spHit:'每次攻击回技',spHurt:'每次受击回技',pulse:'攻回与受回被动补技',haste:'限时攻速',pen:'忽略防御'};
 const sign=x=>(x>0?'+':'')+round(x);
 // Current objective life and maximum life are different counters. The
 // shield condition is sampled at battle start and is independent of both.
@@ -44,6 +44,7 @@ function label(rule){
   if(rule.jobs)parts.push(rule.jobs);
   if(rule.branches)parts.push('收割者 / 武者 / 斗士');
   if(rule.tile)parts.push(rule.tile);
+  if(rule.endTile)parts.push('仅蓝门周围八格');
   if(rule.episode)parts.push('仅诡谲断章');
   if(rule.event)parts.push(rule.event);
   if(rule.inspiration)parts.push(rule.inspiration==='yes'?'用过灵感':'未用灵感');
@@ -146,6 +147,10 @@ function effective(M,db,u,list,cfg,state,a){
         ignored.push(name+' · '+reason+gates[rule.when]);
         continue;
       }
+      if(rule.endTile){
+        m.endTile={name,hpPct:rule.hpPct,block:rule.block};
+        continue;
+      }
       if(rule.charge&&s?.source!=='time'||rule.pulse&&!['hit','hurt'].includes(s?.source))continue;
       const stack=rule.stack?({gold:Math.floor(clamp(state.ore,0,999)/5),team:rule.jobs?sameJob(rule.jobs):0,jobs:distinct,
         count:cfg.counts[name]||0,thought:cfg.thought,mysteries:countMystery})[rule.stack]:1;
@@ -189,7 +194,12 @@ function effective(M,db,u,list,cfg,state,a){
     }else s.delay=s.need?null:0;
   }
   const freeze=cfg.episode&&!u.op.high&&state.relics.includes('结晶之谜')?15:0;
-  const start=a.fx.age==='苦难'?Math.max(1,Math.round(v.hp*[.75,.5,.3][a.d<6?0:a.d<12?1:2])):v.hp;
+  const fraction=a.fx.age==='苦难'?[.75,.5,.3][a.d<6?0:a.d<12?1:2]:1;
+  const start=Math.max(1,Math.round(v.hp*fraction));
+  if(m.endTile){
+    const hp=Math.max(1,Math.round((u.v.hp+(m.hp||0))*(1+((m.hpPct||0)+m.endTile.hpPct))));
+    Object.assign(m.endTile,{hp,start:Math.max(1,Math.round(hp*fraction))});
+  }
   const max=a.s.name==='年代断层'?30:99;
   const dpRate=cfg.episode&&state.relics.includes('惧傲之谜')?.5:1;
   const entry=v.dp>max||a.dp==null?null:Math.max(0,(v.dp-a.dp)/dpRate);

@@ -5,7 +5,7 @@
 const clip=(v,max=1)=>Math.max(0,Math.min(max,v));
 const safe=v=>Number.isFinite(v)?v:0;
 function extract(m,state,req){
-  const u=m.spec.u,base=m.spec.idle,special=m.form;
+  const u=m.spec.placed||m.spec.u,base=m.spec.idle,special=m.form;
   const {at,cast,first}=m,ready=cast??Infinity,total=req.total||1;
   const n=Math.max(1,req.rows.length),k=Math.max(1,m.indexes.length);
   const duration=req.until;

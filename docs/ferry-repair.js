@@ -221,11 +221,12 @@ function risks(ctx,z){
   for(const wave of z.k.trips){
     for(const [index,q] of wave.people.entries()){
       const events=U.hazards(ctx,z.files[0],q.pos,q.u).events;
+      const hp=U.atTile(q.u,ctx.board,q.pos).v.hp;
       const times=new Map();
       const add=(t,kind,value)=>{
         const at=t-wave.start;
         if(at<q.time||at>=q.depart)return;
-        if(!times.has(t))times.set(t,{t,at,site:q.name,index,boat:wave.i,q,fire:0,storm:false,kinds:[]});
+        if(!times.has(t))times.set(t,{t,at,site:q.name,index,boat:wave.i,q,hp,fire:0,storm:false,kinds:[]});
         const e=times.get(t);
         if(!e.kinds.includes(kind))e.kinds.push(kind);
         if(value==null)e.storm=true;

@@ -20,6 +20,7 @@ function keys(board,range,pos,dir){
 }
 function shape(scene,spec,place,dir){
   const {pos,key,type}=place,board=scene.board;
+  spec=C.placeSpec(spec,board,pos);
   const idle=keys(board,spec.idle.range,pos,dir);
   const active=spec.active.range===spec.idle.range?idle:keys(board,spec.active.range,pos,dir);
   return {spec,key,pos,type,dir,idle,active,spans:scene.zone?.intervals.get(key),danger:scene.danger?.get(key)};
@@ -170,7 +171,7 @@ function survival(u,r,form,elapsed){
   return Math.min(18,health/rate);
 }
 function mark(loc,wallet,prev,request,manual){
-  const {spec,tracks}=loc,u=spec.u,at=wallet.at;
+  const {spec,tracks}=loc,u=spec.placed||spec.u,at=wallet.at;
   const pickup=T.pickupWindow(loc.danger,at,request.until);
   const until=pickup==null?request.until:Math.min(request.until,pickup+.1);
   const start=at+Math.max(u.freeze||0,.33);

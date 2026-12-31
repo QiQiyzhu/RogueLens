@@ -79,9 +79,9 @@ window.LensFerryRepairUI=function({esc,btn,number,stats,part,warn,note,ft,sec,fm
     const row=h=>{
       const {q,fire,storm}=h;
       const kind=h.kinds.join('、');
-      const lethal=fire>=q.u.v.hp;
+      const lethal=fire>=h.hp;
       const head=tags[h.boat]+' '+esc(q.u.name)+' '+h.site;
-      const info=fire?`${kind}　${fire.toLocaleString('zh-CN')} 法伤 / ${q.u.v.hp.toLocaleString('zh-CN')} 生命`:
+      const info=fire?`${kind}　${fire.toLocaleString('zh-CN')} 法伤 / ${h.hp.toLocaleString('zh-CN')} 生命`:
         '阵雷同帧，需核对预警范围';
       return `<div class="rpRisk ${lethal?'hot':''}">
         ${btn('rpJump',h.boat+'/'+h.at+'/'+h.site,`<b>${head}　${stamp(h.at)}</b>
@@ -238,7 +238,8 @@ window.LensFerryRepairUI=function({esc,btn,number,stats,part,warn,note,ft,sec,fm
       ${entry.notice?warn(esc(entry.notice)):''}
       ${tab==='plan'?future(entry):tab==='tune'?tune(entry):tab==='speed'?delays(entry):schedule(entry)}
       ${note('调整只影响这次推演。换队伍、船速或送船条件会重新排三趟。没有模拟临时阵亡或船被击破。')}
-      <div class="sInline">${btn('tab','fight','用这批乘客核算决战')}${btn('rpUndo','','撤销本次重排')}</div></div>`;
+      <div class="sInline">${entry.preview.need.need?btn('tab','block','正面差 '+ft(entry.preview.need.need)+' · 核对阻挡'):''}
+        ${btn('tab','fight','用这批乘客核算决战')}${btn('rpUndo','','撤销本次重排')}</div></div>`;
   }
   function action(key,v){
     if(!key.startsWith('rp'))return false;
