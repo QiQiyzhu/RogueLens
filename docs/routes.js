@@ -86,20 +86,7 @@ function sync(){
 }
 
 
-function branchName(i){
-  const board=scene.board;
-  if(i<0)return board.title==='授法'?'正面战场 · 主序列':'主序列';
-  const [code,k,[,items]]=board.extra[i];
-  const foe=items.map(r=>board.units[r[0]]?.name).find(Boolean);
-  const mark=code.endsWith('_hard')?' · 混乱':'';
-  if(code==='skzjkl_stage_2')return '无忧觉 · 奎隆决战';
-  if(code==='skzjkl_m1_summon_skzjbc')return '承三身 · '+[75,50,25][k]+'% · '+['D','C','D'][k]+' 行莲座';
-  if(code==='skzjkl_m0_summon_enemy')return '入定 · 增援';
-  if(code.startsWith('skzjkl_m1_'))return '自在 · 增援 '+(k+1)+mark;
-  if(code.startsWith('skzjkl_m3_'))return '无忧觉 · 增援 '+(k+1)+mark;
-  if(code.startsWith('branch_skztxy_'))return '黑冠圣贤 · '+(code.endsWith('normal')?'常规':'终局')+mark;
-  return '分支 '+(i+1)+' · '+(foe||'触发事件');
-}
+
 function toolbar(){
   const v=scene.view;
   const board=scene.board,duel=isDuel(board);
@@ -113,7 +100,7 @@ function toolbar(){
     }).join('');
     controls=`<label>对手<select class="foePick" id="duelPair">${opt('','请选择实际对手',status.duel.join(','))}${options}</select></label>`;
   }else if(board.extra.length){
-    const options=[-1,...board.extra.keys()].map(i=>opt(i,branchName(i),status.trigger)).join('');
+    const options=[-1,...board.extra.keys()].map(i=>opt(i,T.branchName(board,i),status.trigger)).join('');
     controls=`<label>事件<select id="triggerSelect">${options}</select></label>`;
   }
   const custom=Object.keys(status.pins).length||Object.keys(status.gates).length||status.extra.length;

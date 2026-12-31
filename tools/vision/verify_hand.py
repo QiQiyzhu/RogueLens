@@ -59,6 +59,14 @@ def grade(label, panel, legend, totals, features):
         else:
             failures.append([test, got, want])
 
+    expected = label["meter"]
+    if expected is None:
+        record("absent_meter", panel.get("meter"), None)
+    else:
+        actual = panel.get("meter") or {}
+        for field, value in expected.items():
+            name = "hidden_speed" if field == "speed" and value is None else field
+            record(name, actual.get(field), value)
     if label.get("ambiguous"):
         record("ambiguous", panel.get("ambiguous"), True)
     else:

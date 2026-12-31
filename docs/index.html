@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>岔路 RogueLens · 萨卡兹的无终奇语 关前决策助手</title>
 <meta name="description" content="按你的难度、队伍和藏品比较关卡，查看紧急变化、开局出怪与过往战绩。无需登录，数据留在本机。">
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="reader.css"><link rel="stylesheet" href="offer.css"><link rel="stylesheet" href="routes.css"><link rel="stylesheet" href="voyage.css"><link rel="stylesheet" href="record-history.css"><link rel="stylesheet" href="crown.css"><link rel="stylesheet" href="crown-end.css"><link rel="stylesheet" href="crown-guard.css"><link rel="stylesheet" href="sermon.css">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css?v=902c41c23257"><link rel="stylesheet" href="workbench.css?v=dd54834a967f"><link rel="stylesheet" href="reader.css?v=9755f203fec2"><link rel="stylesheet" href="watch.css?v=4022a0e335e2"><link rel="stylesheet" href="offer.css?v=891736c51cde"><link rel="stylesheet" href="routes.css?v=1999146b004b"><link rel="stylesheet" href="voyage.css?v=8f19e86b39f3"><link rel="stylesheet" href="record-history.css?v=8d14abcfbaac"><link rel="stylesheet" href="crown.css?v=81bc0aa7bbc5"><link rel="stylesheet" href="crown-end.css?v=eb368afc9911"><link rel="stylesheet" href="crown-guard.css?v=c8dff0def78b"><link rel="stylesheet" href="sermon.css?v=b8f999a5c123">
 </head><body>
 <header>
 <div class="brand"><img src="mark.svg" alt="" width="33" height="33"><strong>岔路</strong><b>RogueLens</b></div>
@@ -70,11 +70,13 @@
       </div>
       <p class="tiny" id="areaHint"></p>
       <label class="selectedCards tiny" id="selectedCards" hidden><input type="checkbox" id="onlySelected"> 连续收集时仅收已选干员</label>
+      <section id="battleWatch" aria-label="战况与出怪提醒" hidden></section>
       <div id="dropField">
         <div id="noFrame">
           <svg width="55" height="49" viewBox="0 0 55 49" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 15V4h12m23 0h12v11m0 19v11H39M16 45H4V34M2 24h51"/><circle cx="27.5" cy="24.5" r="14" stroke-opacity=".45"/><circle cx="27.5" cy="24.5" r="6"/></svg>
           <button class="bare" id="openFirst">点选、拖入或粘贴游戏截图</button>
           <small>PNG / JPEG / WebP / BMP　≤ 32 MB</small>
+          <button type="button" id="watchExample" hidden>演练 N18 出怪与补位</button>
         </div>
         <div id="walkInfo" hidden role="status">
           <span class="watching">正在读取所选窗口</span>
@@ -118,17 +120,18 @@
 <input id="trip-file" type="file" accept="application/json,.json" hidden>
 <input id="importer" type="file" accept="application/json,.json" hidden>
 <div id="toast" role="status" hidden></div>
-<script src="facts.js"></script><script src="atlas.js"></script><script src="schedule.js"></script><script src="engine.js"></script><script src="sermon-data.js"></script><script src="ferry.js"></script><script src="transit.js"></script><script src="profiles.js"></script><script src="operators.js"></script><script src="crew.js"></script>
-<script src="models.js"></script><script src="relic-shape.js"></script><script src="vision.js"></script><script src="digits.js"></script>
-<script src="digit-reader.js"></script><script src="cards.js"></script><script src="belt.js"></script><script src="relic-tiers.js"></script><script src="observations.js"></script>
-<script src="hud.js"></script><script src="hud-ui.js"></script><script src="recognize.js"></script>
-<script src="unit-effects.js"></script><script src="field.js"></script><script src="lineup.js"></script>
-<script src="tempo.js"></script><script src="combat.js"></script><script src="planner.js"></script>
-<script src="pressure.js"></script><script src="policy-input.js"></script><script src="policy.js"></script>
-<script src="policy-weights.js"></script><script src="lotus-data.js"></script><script src="lotus.js"></script><script src="decision.js"></script><script src="diagram.js"></script><script src="routes.js"></script>
-<script src="record-terms.js"></script><script src="voyage.js"></script><script src="record-db.js"></script><script src="record-history.js"></script><script src="record-ui.js"></script><script src="voyage-ui.js"></script>
-<script src="crown-data.js"></script><script src="crown.js"></script><script src="crown-truth.js"></script><script src="crown-relay.js"></script><script src="crown-fire.js"></script><script src="crown-end.js"></script><script src="crown-end-ui.js"></script><script src="crown-guard.js"></script><script src="crown-guard-ui.js"></script><script src="crown-ui.js"></script>
-<script src="sermon.js"></script><script src="sermon-run.js"></script><script src="sermon-sweep.js"></script><script src="sermon-guide-data.js"></script><script src="sermon-guide.js"></script><script src="sermon-thunder.js"></script><script src="sermon-thunder-ui.js"></script><script src="sermon-run-ui.js"></script><script src="sermon-ui.js"></script>
-<script src="relic-gains.js"></script><script src="offer-guide.js"></script><script src="offer-rules.js"></script><script src="offer-detect.js"></script><script src="offer-ui.js"></script>
-<script src="app.js"></script>
+<script src="facts.js?v=a26dccb2d852"></script><script src="atlas.js?v=5c5ec45beebd"></script><script src="schedule.js?v=b76ff82176bf"></script><script src="engine.js?v=b4f100004056"></script><script src="sermon-data.js?v=a83f93d92ccd"></script><script src="ferry.js?v=a6cb16f12b01"></script><script src="transit.js?v=4c0777e3faa5"></script><script src="profiles.js?v=4e2af0a37a78"></script><script src="operators.js?v=0602ab1fc688"></script><script src="crew.js?v=543ebd42a296"></script>
+<script src="models.js?v=91b8974ffcd7"></script><script src="relic-shape.js?v=ec2d47d18f24"></script><script src="vision.js?v=366e6b60f778"></script><script src="digits.js?v=beaf9e668948"></script>
+<script src="digit-reader.js?v=210aaf86ebad"></script><script src="cards.js?v=27169663cd3f"></script><script src="belt.js?v=048b09595563"></script><script src="relic-tiers.js?v=91074d339a16"></script><script src="observations.js?v=3e2162d0b446"></script>
+<script src="counter.js?v=28c1877ca83b"></script><script src="hud.js?v=6f00722352ac"></script><script src="hud-ui.js?v=b7e652165fe1"></script><script src="recognize.js?v=96eb28afdf42"></script>
+<script src="unit-effects.js?v=dd11ba9645ba"></script><script src="field.js?v=eb575e21f34d"></script><script src="lineup.js?v=f994551c7628"></script>
+<script src="tempo.js?v=f1ae6efaeeb6"></script><script src="combat.js?v=49cab812f1ac"></script><script src="planner.js?v=1b7ec536aa41"></script>
+<script src="pressure.js?v=fe870b2b155e"></script><script src="policy-input.js?v=6e3e14ea169a"></script><script src="policy.js?v=9afc2a9fd25b"></script>
+<script src="policy-weights.js?v=287088a08474"></script><script src="lotus-data.js?v=0f7bd79171fd"></script><script src="lotus.js?v=191f5ee293df"></script><script src="decision.js?v=49dbea4d21c7"></script><script src="diagram.js?v=45f745945f04"></script><script src="routes.js?v=b057c493d7ae"></script>
+<script src="record-terms.js?v=2424c735a790"></script><script src="voyage.js?v=33b4f51231ba"></script><script src="record-db.js?v=e0874f8215b6"></script><script src="record-history.js?v=f557259dba90"></script><script src="record-ui.js?v=64c9c18e5895"></script><script src="voyage-ui.js?v=1629d89b5a5e"></script>
+<script src="crown-data.js?v=c35bc7721fa0"></script><script src="crown.js?v=313752117d31"></script><script src="crown-truth.js?v=bff8c2955d4d"></script><script src="crown-relay.js?v=496826a6421f"></script><script src="crown-fire.js?v=b3514c289066"></script><script src="crown-end.js?v=f5f80102358c"></script><script src="crown-end-ui.js?v=50bcdf43a808"></script><script src="crown-guard.js?v=0f1c13050b1f"></script><script src="crown-guard-ui.js?v=d030ce75d606"></script><script src="crown-ui.js?v=241cad74829a"></script>
+<script src="sermon.js?v=70a7a69eee3d"></script><script src="sermon-run.js?v=dbf128c4500c"></script><script src="sermon-sweep.js?v=68ee64dd995d"></script><script src="sermon-guide-data.js?v=14cf447c8595"></script><script src="sermon-guide.js?v=480d6991b48c"></script><script src="sermon-thunder.js?v=c2c26336497d"></script><script src="sermon-thunder-ui.js?v=941d3cb9db64"></script><script src="sermon-run-ui.js?v=68991e813bf2"></script><script src="sermon-ui.js?v=64148a1cb41a"></script>
+<script src="relic-gains.js?v=c694ee1422fa"></script><script src="offer-guide.js?v=1af29084756e"></script><script src="offer-rules.js?v=20dc7302b0c5"></script><script src="offer-detect.js?v=8dd51d8524dc"></script><script src="offer-ui.js?v=2a21520a53ea"></script>
+<script src="watch.js?v=a4090c0f50ca"></script><script src="watch-ui.js?v=d4aec63c578a"></script>
+<script src="app.js?v=12ca0f8c945b"></script>
 </body></html>

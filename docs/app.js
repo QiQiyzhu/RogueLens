@@ -113,6 +113,11 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
+  if(!s&&p.get('demo')==='watch'){
+    closeModal();reader.example();
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    return;
+  }
   if(!s&&['hand','belt'].includes(p.get('demo'))){
     closeModal();reader.show(p.get('demo')==='belt'?'belt':'hud');
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -703,7 +708,36 @@ function pictureCommit(kind,list){
 }
 const offerUI=window.LensOfferView({$,esc,Engine:E,Field:FX,Ops,book:Book,rules:EffectData,db:D,items:RELIC,
   relicInfo,stateOf:()=>state,dialog,close:closeModal,baseState,pick:toggleRelic,read:()=>reader.show('offers')});
-const reader=window.LensReader({offerUI,book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target?(native.selection||1)+'|'+native.target:'',
+function watchContext(plan,example,code){
+  if(plan?.view)return {view:plan.view,crew:plan.fighters||[],branch:0};
+  if(example){
+    const s={...baseState(),name:example,d:18,depth:example==='授法'?6:5,tech:true,ore:40,
+      relics:['金酒之杯','《大静谧》'],squad:['伊内丝','山','逻各斯','维什戴尔','黍']};
+    for(const [i,name] of s.squad.entries()){
+      s.details[name]=Ops.normalize(Book,name,{phase:2,level:90,rank:10,skill:[2,2,3,3,3][i],trust:100,potential:6,known:true});
+    }
+    const v=E.advise(STAGE.get(example),CARD.get(example),s,D,[]);
+    return {view:v,crew:FX.roster(Ops,Book,EffectData,s,v)};
+  }
+  const choices=[];
+  for(const [name,stage] of STAGE){
+    for(const hard of (stage.hasEmergency?[false,true]:[false])){
+      const board=window.LensSchedule.pick(window.RLAtlas,stage,state.relics);
+      const ref=board?.karma?E.advise(stage,null,{...state,name,hard},D,[]).mode.enemyCount:
+        window.LensWatch.catalog(stage,hard,board).text;
+      choices.push({id:(hard?'1':'0')+name,name,hard,ref});
+    }
+  }
+  const local=choices.find(c=>c.id===code);
+  let s=state;
+  if(local){
+    const {name,hard}=local;
+    s={...state,name,hard,depth:name===state.name?state.depth:0};
+  }
+  const v=E.advise(STAGE.get(s.name),CARD.get(s.name),s,D,[]);
+  return {view:v,crew:FX.roster(Ops,Book,EffectData,s,v),choices,code:(v.hard?'1':'0')+s.name};
+}
+const reader=window.LensReader({watchContext,offerUI,book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target?(native.selection||1)+'|'+native.target:'',
   send:m=>bridge&&bridge.postMessage(m),apply:pictureCommit,stateOf:()=>state,esc,opts,$,
   V:window.LensVision,C:window.LensCards});
 function chromeBar(){

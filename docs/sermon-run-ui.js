@@ -529,7 +529,7 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
 
   function previewHand(){
     const record=z,s=N.prepare(ctx,z,options);
-    hand({crew:z.final.map(u=>u.name),prices:s.prices,cap:ctx.view.cap,max:z.plan.cfg.wallet.cap,
+    hand({view:ctx.view,fighters:z.final,crew:z.final.map(u=>u.name),prices:s.prices,cap:ctx.view.cap,max:z.plan.cfg.wallet.cap,
       accept(value){
         if(!box.open||z!==record||pane!=='params')return;
         const {card,...changes}=value,n=Object.keys(card).length;

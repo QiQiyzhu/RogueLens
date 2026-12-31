@@ -3,6 +3,7 @@
 (function(root){
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const counter=typeof module==='object'&&module.exports?require('./counter.js'):root.LensCounter;
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 const nat=(v,n)=>Number.isSafeInteger(v)&&v>=0&&v<=n;
 
@@ -509,11 +510,16 @@ function read(image,options={}){
   for(const mark of complete.length?complete:marks){
     const {x,y,s,fade,cost,places}=mark;
     if(!cost?.trust&&!places?.trust)continue;
+    // At thumbnail scale a second, smaller window can lose its badge.
+    // Refuse an entire unused viewport beyond the first panel's right edge.
+    if(x+148*s<px.w/2&&px.w-x>1890*s)
+      return {ambiguous:true,cards:[],dp:null,slots:null};
     const v=cardsOnBar(image,mark,options);
     // A pre-battle job bar can have badges but no active status area.
     // With a missing field, require a separate, readable card below it.
     if(!mark.full&&!v.cards.some(c=>c.job&&c.fee!=null))continue;
-    return {x,y,s,fade,recovered:!!mark.recovered,dp:cost?.trust?cost.n:null,slots:places?.trust?places.n:null,...v,
+    return {x,y,s,fade,recovered:!!mark.recovered,meter:counter?.read(image,mark,glyph)??null,
+      dp:cost?.trust?cost.n:null,slots:places?.trust?places.n:null,...v,
       ...(options.debug?{cost,places}:{})};
   }
   return null;

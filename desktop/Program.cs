@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.22.0.0")]
+[assembly: AssemblyVersion("0.23.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -25,8 +25,9 @@ sealed class Lens : Form {
     IntPtr target=IntPtr.Zero;
     uint targetPid;
     bool busy, live;
-    Task<string> timedOutCapture;
+    Task timedOutCapture;
     int generation,selection;
+    readonly Stopwatch previewClock=Stopwatch.StartNew();
     Size oldSize;
     string targetName;
     delegate bool EnumProc(IntPtr handle,IntPtr arg);
@@ -389,6 +390,21 @@ sealed class Lens : Form {
                 "if(q('#reader').open||q('#frameView').width!==1||q('[data-sparam=sf_dp]').value!=='28')return false;" +
                 "q('[data-sact=fUndoHand]').click();return q('[data-sparam=sf_dp]').value!=='28'})()")!="true")
                 throw new Exception("Hand transfer or undo failed");
+            // Keep the watch drill independent of user files and desktop windows.
+            string guide=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x);q('#sermonBoard').close();" +
+                "q('#capture [data-action=hand]').click();q('#watchExample').click();" +
+                "return q('#watchName').textContent.includes('授法') && q('#watchNext').textContent.includes('3.2 秒') && " +
+                "!!q('#watchMap svg') && q('#watchAction').textContent.includes('试放')})()");
+            if(guide!="true")throw new Exception("Battle watch demo failed");
+            await Task.Delay(200);
+            using(var stream=new FileStream(test+".watch.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            if(await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector(x);q('#watchSwitch').click();" +
+                "if(!q('#watchStatus').textContent.includes('仁慈之触'))return false;" +
+                "q('#escapeImage').click();return q('#battleWatch').hidden && !q('#reader').open})()")!="true")
+                throw new Exception("Battle watch reset failed");
             // Exercise the ordinary file selector with a synthetic, local
             // JSON payload. No game or historical account data is required.
             string historyOpen=await view.CoreWebView2.ExecuteScriptAsync(
@@ -508,18 +524,24 @@ sealed class Lens : Form {
         try{
             State("连续识别已暂停，仅读取一帧。");
             var task=Task.Run(delegate {
-                using(var frame=Reader.Capture(handle,pid))return Reader.EncodePreview(frame);
+                long before=previewClock.ElapsedMilliseconds;
+                using(var frame=Reader.Capture(handle,pid)){
+                    long after=previewClock.ElapsedMilliseconds;
+                    return new {
+                        at=before+(after-before)/2, span=after-before, jpg=Reader.EncodePreview(frame)
+                    };
+                }
             });
             if(await Task.WhenAny(task,Task.Delay(9000))!=task){
                 timedOutCapture=task;ObserveTimeout(task);
                 if(token==generation)Post(new {type="preview",id=id,error="窗口没有及时响应。请粘贴游戏截图。"});
                 return;
             }
-            var jpg=await task;
+            var sample=await task;
             if(token!=generation||handle!=target||pid!=targetPid)return;
             if(Reader.Owner(handle)!=pid||!Reader.IsWindowVisible(handle))
                 throw new InvalidOperationException("窗口已关闭，请重新选择。");
-            Post(new {type="preview",id=id,jpg=jpg});
+            Post(new {type="preview",id=id,jpg=sample.jpg,at=sample.at,span=sample.span});
             State("截图仅用于本机核对。连续识别保持暂停。");
         }catch(Exception ex){
             if(token==generation)Post(new {type="preview",id=id,error=ex is InvalidOperationException?ex.Message:"窗口截图不可用。请改用图片文件。"});

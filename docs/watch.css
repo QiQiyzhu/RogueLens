@@ -1,0 +1,63 @@
+#battleWatch{margin:0 0 12px;padding:12px;background:#161f25;border-radius:10px;border:1px solid #35454c;font-size:13px;color:#c4d3db;line-height:1.5}
+#battleWatch *{min-width:0}
+#battleWatch select,#battleWatch button,#battleWatch input{max-width:100%;font-size:13px;padding:7px 9px;line-height:1.3}
+#battleWatch .bare{color:#a3b7c5;border:1px solid #394952}
+#battleWatch .bare:hover:not(:disabled){color:var(--mint);border-color:var(--mint)}
+.watchReadout{display:grid;grid-template-columns:1.24fr 1fr 1fr 1.2fr;gap:5px;margin-bottom:10px}
+.watchReadout>span{display:flex;flex-direction:column;background:#202e34;padding:6px 9px;border-radius:6px;font-size:12px}
+.watchReadout b{font:600 clamp(15px,2.1vw,21px)/1.35 var(--mono);color:var(--mint)}
+.watchControls,.watchStage,.watchCommand,.watchOrder{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.watchStage strong{font-weight:500;color:#cfdae0;white-space:nowrap}
+.watchStage select{flex:1 1 130px;text-overflow:ellipsis}
+.watchControls{margin:7px 0}
+.watchControls select{flex:1 1 160px;text-overflow:ellipsis}
+.watchControls label{display:flex;gap:5px;align-items:center;white-space:nowrap}
+#watchSeconds{width:72px}
+.watchStatus{font-size:13px;line-height:1.5;color:#f2c486;padding:2px 0 1px}
+.watchStatus[data-good=yes]{color:#8cdbbe}
+.watchGuide{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:12px;border-block:1px solid #304046;padding:8px 0;margin:9px 0}
+.watchMap{text-align:center;color:#90a7b4;font-size:12px}
+#battleWatch .watchMap svg.laneMap{width:100%;height:auto;max-height:202px;display:block;margin:auto}
+#battleWatch .watchMap svg.laneMap .axis{font-size:17px}
+.watchMap small{font-size:12px}
+#watchNext>div+div{margin-top:8px}
+#watchNext p{margin:1px 0 0;color:#b8c9d3;font-size:12px}
+#watchNext strong{display:block;color:#f0f6f8;font-size:16px;line-height:1.35}
+#watchNext span{color:#9fb4bf;font-size:12px}
+#watchNext>div+div strong{color:#ffbe85}
+.watchOrder strong{font-size:16px;color:var(--mint)}
+.watchOrder span{font-size:13px;color:#e4edf0}
+.watchHint,#watchTaken,.watchHelp{margin:4px 0;color:#a6b9c3;font-size:12px}
+.watchHelp summary{cursor:pointer;padding-top:5px}
+.watchCommand{margin-top:7px}
+.watchCommand select{flex:1 1 144px;text-overflow:ellipsis}
+#watchWarnings button{margin-top:5px;white-space:normal;text-align:left}
+.watchAlert{color:#ffd48c;background:#39291f;padding:6px 9px;border-radius:6px;margin:6px 0}
+#reader[data-watching=yes] .readerControl #frameView{max-height:19vh}
+#reader[data-watching=yes] #dropField.loaded{min-height:75px}
+#reader[data-practice=yes]{width:min(780px,96vw)}
+#reader[data-practice=yes] .readerShell{grid-template-columns:minmax(0,1fr)}
+#reader[data-practice=yes] :is(.readerAside,#dropField,#areaHint,.readerControl>.tools,#readerMessage){display:none}
+#reader[data-practice=yes] #battleWatch{margin-bottom:0}
+.watchSample{padding-bottom:12px}
+.watchSample p{margin:5px 0 10px;font-size:13px;color:#aec0cb}
+.watchSample strong{font-size:18px;color:#e7edf2}
+.watchSample .row{gap:6px}
+@media(max-width:510px){
+  #battleWatch{padding:9px}
+  .watchReadout{grid-template-columns:1.25fr .95fr .9fr 1.15fr;gap:4px}
+  .watchReadout>span{padding:5px;font-size:11px}
+  .watchReadout b{font-size:14px}
+  .watchGuide{gap:7px;grid-template-columns:1.1fr 1fr}
+  .watchControls select{flex-basis:100%}
+  .watchStage strong{flex-basis:100%}
+  .watchCommand{gap:4px}
+  #battleWatch button,#battleWatch select,#battleWatch input{font-size:12px;padding:7px}
+  #watchNext strong{font-size:14px}
+}
+@media(max-width:365px){
+  .watchReadout{grid-template-columns:1fr 1fr}
+  .watchGuide{grid-template-columns:1fr}
+  #watchNext{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  #watchNext>div+div{margin-top:0}
+}

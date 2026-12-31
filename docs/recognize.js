@@ -1,5 +1,5 @@
 'use strict';
-window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send,apply,stateOf,esc,opts,$,V,C}){
+window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridge,target,send,apply,stateOf,esc,opts,$,V,C}){
   const box=$('reader'),field=$('dropField'),file=$('pictureFile');
   const layout=$('readLayout'),message=$('readerMessage'),results=$('candidates'),submit=$('applyImage');
   const rows=$('readRows'),cols=$('readCols'),gap=$('readGap'),preview=$('frameView'),empty=$('noFrame');
@@ -58,7 +58,11 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
   const namesBox=$('stagedNames'),keep=$('stashFrame');
   let active=null,attached='',hudPlan=null,deployment;
   const hand=window.LensHandView({$,esc,paint,finish});
+  // A previously cached entry point may still have the earlier reader shell.
+  const watch=window.LensWatchUI&&watchContext&&$('battleWatch')?
+    window.LensWatchUI({$,esc,context:watchContext}):{clear(){},update(){},example(){}};
   const isHand=()=>layout.value==='hud';
+  if($('watchExample'))$('watchExample').onclick=()=>{if(isHand()&&!hudPlan&&!active&&!data)watch.example();};
   const walkMode=()=>['belt','cards','hud'].includes(layout.value);
   function controls(){
     updateShortcut();
@@ -71,6 +75,7 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
     $('grabFile').disabled=layout.disabled=$('onlySelected').disabled=!!active;
     layout.disabled=!!active||!!hudPlan;
     box.dataset.hand=isHand()?'yes':'no';
+    if($('watchExample'))$('watchExample').hidden=!isHand()||!!hudPlan||!!active;
     $('selectedCards').hidden=!bridge||!isCards();
     $('walkInfo').hidden=!active||isHand();
     box.dataset.collecting=active?'yes':'no';
@@ -146,7 +151,7 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
         release();
         tell(error?note:'本次没有可用的战斗画面。','error');
       }else{
-        showHand(last.latest);
+        showHand(last.latest,false,{freeze:true});
         if(!last.latest.ambiguous)tell('已暂停在第 '+last.frames+' 帧。请对照截图核对。','ok');
       }
       controls();return;
@@ -197,7 +202,9 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
       c.drawImage(source,0,0);
       const input=c.getImageData(0,0,width,height);
       source.close();source=null;canvas.width=canvas.height=1;
-      if(ticket.hand){collectHand(ticket,input);return;}
+      if(ticket.hand){
+        collectHand(ticket,input,{at:event.at??performance.now(),span:event.span??0});return;
+      }
       const belt=kind==='relic'?B.find(input):null;
       const hits=kind==='relic'?(belt?.boxes||[]).slice(0,3).map(box=>({box})):C.findCards(input);
       const readings=[],recruit=hits.some(h=>h.recruit);
@@ -239,6 +246,7 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
     keep.hidden=true;summary();
   }
   function release(){
+    watch.clear();
     rev++;request=0;fromTarget='';pointer=null;data=null;rect=[];shelf=null;manualBelt=false;eventPanel=null;updateShortcut();
     frame.width=preview.width=1;frame.height=preview.height=1;
     resetMatches();
@@ -285,14 +293,15 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
     if(!deployment)deployment=V.load(Uint8Array.from(atob(window.RLDeploy),c=>c.charCodeAt(0)));
     return window.LensHUD.read(input,{V,model,expert:portrait,deployment,book});
   }
-  function showHand(v,live=false){
+  function showHand(v,live=false,sample={}){
     resetMatches();
     boxes=(v?.cards||[]).map(c=>c.box);
     found=(v?.cards||[]).map(c=>({result:c.hit||{accepted:false}}));
     paint();
     $('runModel').disabled=live;
+    watch.update(v,hudPlan,{...sample,live});
     if(v?.ambiguous){
-      tell('发现多套战斗面板，请单独截取一个窗口。','error');return;
+      tell('可能含多个窗口，或游戏只占画面左侧。请单独截取战斗窗口。','error');return;
     }
     if(!v){
       tell('未找到完整的费用和空位区。请露出右下角，截取单个战斗窗口。','error');
@@ -304,7 +313,7 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
       '仅预览本帧。在「授法 → 火力 → 条件」中可把读数带入试算。';
     tell(guide,'ok');
   }
-  function collectHand(ticket,input){
+  function collectHand(ticket,input,sample){
     const raw=hudScan(input);
     if(!running(ticket))return;
     ticket.latest=window.LensHUD.verify(raw,ticket.previous);
@@ -316,8 +325,8 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
     ctx.putImageData(input,0,0);
     preview.hidden=false;empty.hidden=true;
     field.classList.add('loaded');
-    showHand(ticket.latest,true);
-    ticket.timer=setTimeout(()=>nextFrame(ticket),875);
+    showHand(ticket.latest,true,sample);
+    ticket.timer=setTimeout(()=>nextFrame(ticket),485);
   }
 
   function windowPhoto(){
@@ -411,13 +420,14 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
     return full();
   }
   function selectLayout(){
+    watch.clear();
     eventPanel=null;resetMatches();
     kind=isHand()?'hud':layout.value==='grid'||layout.value==='cards'?'operator':'relic';
     controls();summary();
     $('gridInputs').hidden=!isGrid();
     $('keepFrame').hidden=!isGrid();
     $('areaHint').textContent=({
-      hud:'截完整战斗窗口，保留右下角费用、空位和下方卡片。'+(bridge?'连续读数时只保留最新一帧。':''),
+      hud:'截完整战斗窗口，保留顶部计数、倍速和右下角费用。'+(bridge?'连续读数时只保留最新一帧。':''),
       cards:'在编队或招募界面截全图。自动找等级圆环，部分露出的卡片可能跳过。',
       grid:'框住等距头像，填行列。请避开干员名和技能栏。',
       items:'框住藏品矩阵。每格只放一枚图标，尽量去掉文字和边距。',
@@ -724,5 +734,5 @@ window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send
     finish();apply(type,list);
   };
   $('runModel').onclick=run;
-  return {show,receive,finish};
+  return {show,receive,finish,example:()=>{show('hud');watch.example();}};
 };

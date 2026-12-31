@@ -389,3 +389,155 @@ check('授法读数逐人修正、空栏校验、手动确认与撤销，关闭�
   await click('#escapeImage');
   assert.deepEqual(await get(),before);
 });
+
+check('战况提醒按所选窗口的截帧时间走，识别失败或切窗不留上一帧建议',async({page,$,act,click,emit,txt,get})=>{
+  await emit({type:'state',target:'测试窗口 A',selection:2});
+  const before=await get();
+  await act('hand','#capture');
+  const jpg=await page.evaluate(()=>{
+    window.count={defeated:0,total:31,life:3,paused:false,speed:2};
+    LensHUD.read=()=>({dp:32,slots:3,cards:[],meter:{...window.count}});
+    return fakeImage();
+  });
+  const send=async(id,at,changes={})=>{
+    await page.waitForFunction(id=>sent.includes('preview:'+id),id);
+    await page.evaluate(d=>Object.assign(count,d),changes);
+    await emit({type:'preview',id,jpg,at,span:10});
+    await page.waitForFunction(id=>document.querySelector('#readerMessage').textContent.startsWith('第 '+id+' 帧'),id);
+  };
+  await click('#walkToggle');await send(1,5000);
+  assert.ok(await $('#watchSync').isDisabled());
+  await $('#watchStage').selectOption('0授法');
+  await $('#watchSeconds').fill('9');
+  await click('#watchSync');
+  assert.match(await txt('#watchNext'),/3.2 秒后出现/);
+  await send(2,6050);
+  assert.match(await txt('#watchStatus'),/11.1/);
+  assert.match(await txt('#watchNext'),/1.1 秒后出现/);
+  await send(3,7050,{paused:true});
+  const hold=await txt('#watchStatus');
+  assert.match(hold,/± 1/);
+  await send(4,8050);
+  assert.equal(await txt('#watchStatus'),hold);
+  await send(5,9050,{speed:null,paused:false});
+  assert.ok(await $('#watchResult').isHidden());
+  assert.equal(await txt('#watchNext'),'');
+  assert.match(await txt('#watchStatus'),/倍速/);
+  await send(6,10050,{speed:1});
+  assert.ok(await $('#watchResult').isHidden());
+  await click('#watchSync');
+  await click('#walkToggle');
+  assert.match(await txt('#watchStatus'),/定格/);
+  await emit({type:'state',target:'测试窗口 B',selection:3});
+  assert.ok(await $('#battleWatch').isHidden());
+  assert.equal(await $('#watchNext').count(),0);
+  assert.deepEqual(await get(),before);
+});
+
+check('两结局出怪演练，已占格、转场、阵雷和窄窗口可操作，演练不写入本局',async({page,$,act,click,txt,get})=>{
+  const before=await get();
+  await act('hand','#capture');
+  await click('#watchExample');
+  assert.match(await txt('#watchName'),/授法 · N18/);
+  assert.match(await txt('#watchNext'),/G12 → F7/);
+  assert.match(await txt('#watchAction'),/试放/);
+  const first=await $('#watchExclude').getAttribute('data-tile');
+  await click('#watchExclude');
+  assert.notEqual(await $('#watchExclude').getAttribute('data-tile'),first);
+  assert.ok(await txt('#watchTaken'));
+  await click('#watchUndo');
+  assert.equal(await $('#watchExclude').getAttribute('data-tile'),first);
+  await $('#watchSeconds').fill('32');
+  await click('#watchSync');
+  assert.match(await txt('#watchWarnings'),/3 秒后落雷/);
+  await $('#watchBranch').selectOption('0');
+  assert.ok(await $('#watchResult').isHidden());
+  await click('#watchSync');
+  assert.match(await txt('#watchNext'),/奎隆/);
+  assert.match(await txt('#watchAction'),/已送达/);
+  assert.equal(await txt('#watchWarnings'),'');
+  await click('#watchSwitch');
+  assert.match(await txt('#watchName'),/朝谒/);
+  assert.match(await txt('#watchStatus'),/仁慈之触/);
+  await $('#watchAnchor').selectOption('');
+  await click('#watchSync');
+  assert.match(await txt('#watchWarnings'),/换波/);
+  await click('#watchWarnings button');
+  assert.match(await txt('#watchStatus'),/参照点后 0/);
+  await page.setViewportSize({width:375,height:770});
+  await click('#watchAdvance');
+  assert.match(await txt('#watchStatus'),/参照点后 5/);
+  assert.ok(await $('#reader').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await click('#watchExit');
+  assert.ok(await $('#battleWatch').isHidden());
+  assert.ok(await $('#openFirst').isVisible());
+  assert.deepEqual(await get(),before);
+});
+
+check('从独立绘制的笔画读取计数、倍速和暂停，拒绝缺标、倒置数字与遮挡字段',async({page})=>{
+  const got=await page.evaluate(()=>{
+    function sample(n,total,life,{scale=1,pause=false,speed=2,hide=false,extra=false}={}){
+      const c=document.createElement('canvas');
+      c.width=1920*scale;c.height=1080*scale;
+      const g=c.getContext('2d');
+      g.scale(scale,scale);g.fillStyle='#222931';g.fillRect(0,0,1920,1080);
+      function stroke(x,y,u,v,width=3,color='white'){
+        g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.lineWidth=width;g.strokeStyle=color;g.stroke();
+      }
+      function tri(x,y,w,h){
+        g.fillStyle='white';g.beginPath();g.moveTo(x,y-h/2);g.lineTo(x+w,y);g.lineTo(x+.205*h,y+h/2);g.fill();
+      }
+      g.save();
+      g.translate(extra?899:762,39);
+      const color='#ff7d00';
+      if(!hide){
+        g.lineWidth=3;g.strokeStyle=color;
+        for(const r of [16,29]){
+          g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();
+        }
+        stroke(-35,0,35,0,3,color);
+        stroke(-10,34,10,34,4,color);
+        g.fillStyle=color;g.fillRect(-15,11,30,6);g.fillRect(-8,-7,16,10);
+      }
+      g.fillStyle='#fff';g.fillRect(276,-14,16,42);
+      g.fillRect(271,-16,26,8);g.fillRect(267,19,34,10);
+      g.font='35px Arial';g.textAlign='left';g.textBaseline='alphabetic';
+      const a=g.measureText(n).width,b=g.measureText(total).width;
+      const mid=107+(a-b)/2;
+      g.fillText(n,mid-9-a,18);g.fillText(total,mid+9,18);
+      stroke(mid-5.6,18,mid+5.6,-6);
+      if(life!=null){
+        g.textAlign='center';g.fillStyle='#ff7777';g.fillText(life,378,18);
+      }
+      g.restore();
+      if(speed){
+        const x=speed===2?1662:1656;
+        stroke(x-16,45,x+16,81,7);stroke(x+11,45,x-11,81,7);
+        for(let j=0;j<speed;j++)tri(1638-(speed-1)*11+j*20,103,27,25);
+      }
+      if(pause)tri(1775,80,51,45);
+      else for(const x of [1780,1812])stroke(x,58,x+9,102,17);
+      // Currency and a status line supply the independent lower anchor.
+      g.translate(1772,775);
+      g.fillStyle='white';
+      g.beginPath();g.moveTo(-23,0);g.lineTo(0,-23);g.lineTo(23,0);g.lineTo(0,23);g.fill();
+      g.lineWidth=5.8;g.strokeStyle='black';g.beginPath();g.arc(.3,0,8.8,.55,Math.PI*2-.55);g.stroke();
+      g.font='69px Arial';g.textAlign='center';g.fillText('28',81,21);
+      g.font='27px Microsoft YaHei';g.fillText('剩余可放置角色',-40,78);
+      g.font='30px Arial';g.fillText('5',105,78);
+      const result=LensHUD.read(g.getImageData(0,0,c.width,c.height));
+      return result?.meter??null;
+    }
+    return [sample(3,27,5),sample(22,32,6,{scale:.8,pause:true,speed:1}),
+      sample(2,44,25,{extra:true}),sample(2,32,null,{speed:null}),
+      sample(4,35,6,{hide:true}),sample(25,20,3),sample(45,60,6,{scale:.55})];
+  });
+  assert.deepEqual(got,[
+    {defeated:3,total:27,life:5,paused:false,speed:2},
+    {defeated:22,total:32,life:6,paused:true,speed:1},
+    {defeated:2,total:44,life:25,paused:false,speed:2},
+    {defeated:2,total:32,life:null,paused:false,speed:null},null,
+    {defeated:null,total:null,life:3,paused:false,speed:2},
+    {defeated:45,total:60,life:6,paused:false,speed:2}
+  ]);
+});

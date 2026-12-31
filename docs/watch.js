@@ -1,0 +1,246 @@
+/* Time-aligned route hints. A counter can veto a clock, never start one.
+ * Everything here is local to one preview session and one selected branch. */
+(function(root){
+'use strict';
+const common=typeof module==='object'&&module.exports;
+const S=common?require('./schedule'):root.LensSchedule;
+const T=common?require('./transit'):root.LensTransit;
+const C=common?require('./combat'):root.LensCombat;
+const P=common?require('./planner'):root.LensPlanner;
+const H=common?require('./hud'):root.LensHUD;
+const nat=n=>Number.isSafeInteger(n)&&n>=0;
+function support(q){
+  if(!q||q.branch||q.waves.some(w=>w.timedOut))return null;
+  const count=e=>!e.friendly&&!e.pen&&!e.unit.hiddenCount;
+  // Packed options can emit multiple rows. Hidden and allied units do
+  // not contribute to the reference count. The sum is over attainable
+  // totals, with no enumeration of the product of all random groups.
+  const {board,active,mode}=q;
+  const visible=q.events.filter(count);
+  const byKey=new Map();
+  for(const group of q.groups){
+    if(group.manual)continue;
+    const [wave,frag]=group.key.split('/').map(Number);
+    const row=board.waves[wave]?.[2]?.[frag];
+    if(!row)return null;
+    const rows=row[1].filter(r=>!r[6]||active.includes(r[6]));
+    const size=r=>{
+      const [id,path,n,,,bits]=r,u=board.units[mode.swaps[id]??id];
+      if(!u||u.hiddenCount||bits&16||board.paths[path]?.pen)return 0;
+      return n;
+    };
+    const counts=group.options.map(o=>{
+      const r=rows[o.i];
+      const pack=r[8]?rows.filter(x=>x[8]===r[8]&&!x[7]):[];
+      return size(r)+pack.reduce((n,x)=>n+size(x),0);
+    });
+    if(counts[group.options.findIndex(o=>o.i===group.chosen)]!==visible.filter(e=>e.group===group.key).length)return null;
+    byKey.set(group.key,counts);
+  }
+  let sums=new Set([visible.filter(e=>!byKey.has(e.group)).length]);
+  for(const choices of byKey.values()){
+    const next=new Set();
+    for(const base of sums)for(const c of choices)next.add(base+c);
+    sums=next;
+  }
+  return [...sums].sort((a,b)=>a-b);
+}
+
+function displayRange(values){
+  const parts=[];
+  for(let i=0;i<values.length;){
+    const a=values[i++];
+    while(i<values.length&&values[i]===values[i-1]+1)i++;
+    const b=values[i-1];
+    parts.push(a===b?String(a):a+'~'+b);
+  }
+  return parts.join('或');
+}
+const tables=new WeakMap();
+function catalog(stage,hard,board){
+  const regular=String(stage.targetRange||stage.enemyCount||'');
+  const raw=hard?String(stage.emergency?.enemyCount||''):regular;
+  const fixed={text:raw,inferred:false};
+  if(!board||board.duel||board.karma||!hard)return fixed;
+  if(tables.has(board))return tables.get(board);
+  // Check the range against the normal-stage reference before applying
+  // the same method to the emergency queue. Trigger-only summons can make
+  // the level queue incomplete. Never overwrite a conflicting reference.
+  const ordinary=support(S.follow(board)),urgent=support(S.follow(board,{hard:true}));
+  const points=regular.match(/\d+/g)?.map(Number)||[];
+  const normalOk=ordinary?.[0]===points[0]&&ordinary?.at(-1)===points.at(-1);
+  const interval=urgent?displayRange(urgent):'';
+  const agrees=!raw||Array.from({length:1000},(_,i)=>i).every(n=>!matches(raw,n)||urgent?.includes(n));
+  const value=normalOk&&interval&&agrees&&interval!==raw?{text:interval,inferred:true}:fixed;
+  tables.set(board,value);
+  return value;
+}
+function reference(scene){
+  const view=scene?.view;
+  if(scene?.board?.karma)return {text:String(view.mode?.enemyCount||''),inferred:true};
+  return view?catalog(view.s,view.hard,scene.board):{text:'',inferred:false};
+}
+const field=scene=>reference(scene).text;
+function matches(text,n){
+  if(!nat(n)||!n)return false;
+  const parts=String(text).trim().split('或');
+  let hit=false;
+  for(const s of parts){
+    const m=/^(\d+)(?:[-~～](\d+))?$/.exec(s.trim());
+    if(!m||m[2]&&+m[2]<+m[1])return null;
+    if(n>=+m[1]&&n<=+(m[2]||m[1]))hit=true;
+  }
+  return hit;
+}
+function problem(scene,m){
+  if(!m||!nat(m.total)||!nat(m.defeated)||m.defeated>m.total||m.total===0)return '请露出顶部敌人计数';
+  if(m.life===0)return '目标生命已归零';
+  if(!scene)return '请先选择关卡';
+  if(scene.part==='duel')return '狭路相逢需要先选敌，请用路线页';
+  if(matches(field(scene),m.total)!==true)return '总数与所选关卡不符，请核对关卡、紧急或变体';
+  if(m.defeated===m.total&&!scene.clock.branch)return '主计数已满，请核对结算或触发分支';
+  return '';
+}
+function rate(m){
+  if(m?.paused===true)return 0;
+  if(m?.paused===false&&(m.speed===1||m.speed===2))return m.speed;
+  return null;
+}
+function stop(note){return {synced:false,note};}
+function follow(scene,prior,frame,anchor=null){
+  const {meter:m,at,span=0,live=false}=frame||{};
+  const reason=problem(scene,m);
+  if(reason)return stop(reason);
+  const speed=rate(m);
+  if(live){
+    if(!Number.isFinite(at)||at<0||!Number.isFinite(span)||span<0||span>700)return stop('截帧耗时异常，请重新校时');
+    if(speed==null)return stop('倍速或暂停状态待核，请重新校时');
+  }
+  const state={synced:true,scene,at,span,speed,live,total:m.total,n:m.defeated};
+  if(anchor){
+    const {id,seconds}=anchor;
+    if(!Number.isFinite(seconds)||seconds<0||seconds>3600)return stop('请填写 0 到 3600 秒');
+    const route=id?scene.routes.find(r=>r.event.key===id&&usable(r)):null;
+    if(id&&!route)return stop('请重新选择出怪时刻');
+    return {...state,id:id||'',time:seconds+(route?.spawn||0),margin:0};
+  }
+  if(!prior?.synced)return stop(prior?.note||'请在开局或看到指定敌人时校时');
+  if(prior.scene!==scene||!live||!prior.live)return stop('画面已切换，请重新校时');
+  if(m.total!==prior.total||m.defeated<prior.n)return stop('计数变化异常，请核对关卡并重新校时');
+  const dt=(at-prior.at)/1000;
+  if(!(dt>0&&dt<=3))return stop('前后两帧间隔异常，请重新校时');
+  // Midpoint is an estimate. A speed or pause change can occur anywhere
+  // between samples. Do not accumulate fresh capture error at constant rate.
+  const margin=prior.margin+Math.abs(speed-prior.speed)*(dt+(span+prior.span)/2000)/2;
+  if(margin>2.5)return stop('暂停或变速造成的时间误差已累积，请重新校时');
+  const time=prior.time+dt*(prior.speed+speed)/2;
+  if(time>7200)return stop('时间超出参考范围，请重新校时');
+  return {...state,time,id:prior.id,margin};
+}
+const usable=r=>!r.event.friendly&&!r.event.pen&&!r.event.optional;
+function segments(scene){
+  // Each skipped clear or blocking fragment creates a separate local timeline.
+  const map=new Map(),clock=scene.clock;
+  let index=0,prev=null;
+  for(const f of clock.fragments){
+    if(prev){
+      const w=clock.waves[prev.wave];
+      if(prev.wave===f.wave?prev.fragBlock:w?.clear&&w.timeout!==0)index++;
+    }
+    map.set(f.wave+'/'+f.frag,index);
+    prev=f;
+  }
+  return r=>map.get(r.event.wave+'/'+r.event.frag)??0;
+}
+function anchors(scene){
+  if(!scene||scene.part==='duel')return [];
+  return scene.routes.filter(usable).sort((a,b)=>a.spawn-b.spawn);
+}
+function forecast(scene,t){
+  if(!scene||!t?.synced||t.scene!==scene)return null;
+  const at=t.time,group=segments(scene),routes=anchors(scene);
+  const origin=t.id?routes.find(r=>r.event.key===t.id):null;
+  const part=origin?group(origin):0;
+  const local=routes.filter(r=>group(r)===part);
+  const change=routes.find(r=>group(r)>part);
+  const offset=origin?.spawn||0;
+  const drift=t.margin+(t.live?t.span/1000:0);
+  const margin=drift+(origin?origin.event.latest-origin.spawn:0);
+  const next=local.filter(r=>r.event.latest>=at-margin-.03);
+  const threats=local.filter(r=>r.threat&&!r.incomplete&&Number.isFinite(r.eta)&&
+    r.eta+margin+r.event.latest-r.spawn>=at-.03).sort((a,b)=>a.eta-b.eta);
+  const door=threats[0]||null;
+  const focus=door&&door.eta-at<=15?door:next[0]||door;
+  const random=scene.clock.groups.some(g=>!g.manual&&g.affects);
+  return {at,margin,offset,part,change,origin,next,door,focus,threats,random};
+}
+// Evaluate the next unblocked route with an otherwise empty board. Reuse
+// geometry across captures. Never infer vacancies from the number of slots.
+function prepare(scene,route,u){
+  const spec=C.descriptor(u);
+  const row={...route,visits:route.visits.filter(v=>v.end>v.start),
+    index:0,weight:1,phys:scene.view.m.phys,arts:scene.view.m.arts,
+    twin:T.twin(scene.board)&&route.enemy.name==='特雷西斯，黑冠尊主'?scene.board:null};
+  const request={rows:[row],total:1,until:route.eta+5,rides:scene.rides};
+  const {slots}=P.alternatives(scene,spec,request);
+  return {spec,request,slots:slots.filter(v=>v.tracks.length)};
+}
+function suggest(scene,report,panel,crew,only='',ignore=new Set(),cache=new Map()){
+  const r=report?.door;
+  const no=note=>({note,pick:null});
+  if(!r||r.eta-report.at>24)return no('24 秒内没有确定路线的进门目标');
+  if(!nat(panel?.dp)||!nat(panel?.slots))return no('先核对右下角费用和空位');
+  if(!panel.slots)return no('部署位已满，先看现有干员能否开技能');
+  if(!crew?.length)return no('先在本局编队里选人，再看可补的格子');
+  const names=crew.map(u=>u.name);
+  const clean=H.proposed(panel,{crew:names});
+  const valid=clean.flatMap((item,i)=>item.choice?[{name:item.choice,fee:panel.cards[i].fee,manual:false}]:[]);
+  const pool=only?valid.filter(c=>c.name===only):valid;
+  const chosen=crew.find(u=>u.name===only);
+  if(chosen&&!pool.length){
+    const hits=clean.flatMap((d,i)=>d.name===only?[panel.cards[i]]:[]);
+    if(hits.some(c=>c.cooldown))return no(only+' 疑似冷却，请先核实卡片');
+    pool.push({name:only,fee:chosen.v.dp,manual:true});
+  }
+  if(!pool.length)return no('没有可靠匹配的手牌，可手选队员看假设站位');
+  const available=pool.filter(c=>nat(c.fee)&&c.fee<=panel.dp);
+  if(!available.length){
+    const one=pool.filter(c=>nat(c.fee)).sort((a,b)=>a.fee-b.fee)[0];
+    return no(one?one.name+' 还差 '+(one.fee-panel.dp)+' 费'+(one.manual?'（面板估算）':''):'请核对卡片费用');
+  }
+  // Reserve time for input and take the late edge of the clock interval.
+  const at=report.at+report.margin+.4;
+  if(at+.33>=r.eta)return no('离目标过近，请先看现有干员技能');
+  const prev={moves:[],rem:[1],held:new Set(),leftCost:0};
+  let pick=null;
+  for(const card of available){
+    const u=crew.find(v=>v.name===card.name);
+    if(!u)continue;
+    let batch=cache.get(card.name);
+    if(!batch||batch.route!==r||batch.u!==u){
+      batch={route:r,u,...prepare(scene,r,u)};
+      cache.set(card.name,batch);
+    }
+    for(const loc of batch.slots){
+      if(ignore.has(loc.key))continue;
+      const move=P.mark(loc,{at,credits:[]},prev,batch.request,null);
+      if(!move.indexes.length||!Number.isFinite(move.first)||move.first>=r.eta||
+         move.pickup!=null&&move.pickup<=move.first)continue;
+      const score=move.score-(move.first-at)*.001;
+      if(pick&&pick.score>=score-1e-8)continue;
+      pick={move,score,card,known:!!u.c.known,route:r};
+    }
+  }
+  return pick?{pick,note:''}:no('没有找到来得及接敌的格子，请检查技能或已有防线');
+}
+function storm(scene,report){
+  if(scene?.board.id!=='ro4_b_7'||scene.clock.branch||!report||report.part)return null;
+  const {at,margin}=report;
+  const cycle=Math.max(1,Math.ceil((at-5-margin)/30));
+  const lock=30*cycle-at,strike=lock+5;
+  return lock>7+margin?null:{lock,strike,uncertain:margin>0};
+}
+const api={support,catalog,reference,field,storm,matches,problem,rate,follow,stop,anchors,forecast,segments,suggest};
+if(common)module.exports=api;
+else root.LensWatch=api;
+})(globalThis);

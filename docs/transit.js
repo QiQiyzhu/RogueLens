@@ -240,6 +240,19 @@ function assemble(view,config={}){
   }
   return {view,board,part,region,clock,routes,targets,first,blocked,spaces,units,...carriers(board,routes,spaces)};
 }
+function branchName(board,i){
+  if(i<0)return board.title==='授法'?'正面战场 · 主序列':'主序列';
+  const [code,k,[,items]]=board.extra[i];
+  const foe=items.map(r=>board.units[r[0]]?.name).find(Boolean);
+  const mark=code.endsWith('_hard')?' · 混乱':'';
+  if(code==='skzjkl_stage_2')return '无忧觉 · 奎隆决战';
+  if(code==='skzjkl_m1_summon_skzjbc')return '承三身 · '+[75,50,25][k]+'% · '+['D','C','D'][k]+' 行莲座';
+  if(code==='skzjkl_m0_summon_enemy')return '入定 · 增援';
+  if(code.startsWith('skzjkl_m1_'))return '自在 · 增援 '+(k+1)+mark;
+  if(code.startsWith('skzjkl_m3_'))return '无忧觉 · 增援 '+(k+1)+mark;
+  if(code.startsWith('branch_skztxy_'))return '黑冠圣贤 · '+(code.endsWith('normal')?'常规':'终局')+mark;
+  return '分支 '+(i+1)+' · '+(foe||'触发事件');
+}
 function groupByPath(routes){
   const groups=new Map();
   for(const r of routes){
@@ -283,7 +296,7 @@ function aoeRisk(scene,loc){
   }
   return lines;
 }
-const api={contacts,carriers,pickupWindow,twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,slots,duelGroups,duelIds,assemble,groupByPath};
+const api={branchName,contacts,carriers,pickupWindow,twin,sisters,duoStep,seatStops,aoeRisk,tileKey,cell,center,legend,surface,split,travel,routeTime,classify,bounds,slots,duelGroups,duelIds,assemble,groupByPath};
 if(common)module.exports=api;
 else root.LensTransit=api;
 })(globalThis);
