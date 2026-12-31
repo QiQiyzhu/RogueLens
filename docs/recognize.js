@@ -1,11 +1,11 @@
 'use strict';
-window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,stateOf,esc,opts,$,V,C}){
+window.LensReader=function makeReader({offerUI,book,ops,items,bridge,target,send,apply,stateOf,esc,opts,$,V,C}){
   const box=$('reader'),field=$('dropField'),file=$('pictureFile');
   const layout=$('readLayout'),message=$('readerMessage'),results=$('candidates'),submit=$('applyImage');
   const rows=$('readRows'),cols=$('readCols'),gap=$('readGap'),preview=$('frameView'),empty=$('noFrame');
   const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
   const physical=preview.getContext('2d');
-  const modes={hud:'战斗部署栏',cards:'编队横卡',grid:'头像网格',belt:'底栏藏品',loot:'中央奖励',items:'藏品网格'};
+  const modes={hud:'战斗部署栏',cards:'编队横卡',grid:'头像网格',belt:'底栏藏品',offers:'二选一 / 失与得',loot:'中央奖励',items:'藏品网格'};
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const grade=r=>r===10?'专三':r?r+'级':'技能等级待填';
   const family=n=>n.replace(/-[αβγ]$/,'');
@@ -19,7 +19,18 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   const RT=window.RLRelicTiers,tiers=RT.create(items.keys());
   const B=window.LensBelt;
   let data=null,rect=[],boxes=[],found=[],kind='operator',model,expert,noisy,partial,portrait,books,anchor,checks;
-  let shelf=null,manualBelt=false;
+  let shelf=null,manualBelt=false,eventPanel=null,previewOffers=null;
+  const panel=$('offerComparison'),shortcut=$('offerShortcut'),offerRules=window.LensOfferRules;
+  const isOffer=()=>layout.value==='offers',choosing=()=>isOffer()&&eventPanel?.kind==='choice';
+  function updateShortcut(){
+    shortcut.hidden=!eventPanel||isOffer()||!!active||!!staged.kind()||!data;
+    shortcut.textContent=eventPanel?.kind==='exchange'?'已发现失与得 · 比较可交换藏品':'已发现两件奖励 · 比较取舍';
+    box.dataset.offer=isOffer()?'yes':'no';
+  }
+  shortcut.onclick=()=>{
+    if(shortcut.hidden)return;
+    layout.value='offers';selectLayout();run();
+  };
   let pointer=null,rev=0,serial=0,request=0,fromTarget='',job=0;
   const tell=(s,level='')=>{message.textContent=s;message.dataset.state=level;};
   const isCards=()=>layout.value==='cards';
@@ -50,6 +61,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   const isHand=()=>layout.value==='hud';
   const walkMode=()=>['belt','cards','hud'].includes(layout.value);
   function controls(){
+    updateShortcut();
     walk.hidden=!bridge||!walkMode();
     walk.disabled=!target();
     walk.setAttribute('aria-pressed',String(!!active));
@@ -65,7 +77,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     if(active)empty.hidden=true;
     for(const option of layout.options){
       const type=['cards','grid'].includes(option.value)?'operator':'relic';
-      option.disabled=!!staged.kind()&&(option.value==='hud'||type!==staged.kind());
+      option.disabled=!!staged.kind()&&(option.value==='hud'||option.value==='offers'||type!==staged.kind());
     }
   }
   function tray(){
@@ -108,7 +120,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   };
   keep.onclick=()=>{
     const picks=chosen();
-    if(keep.disabled||!picks.length)return;
+    if(keep.disabled||isOffer()||!picks.length)return;
     if(fromTarget)attached=fromTarget;
     staged.add(kind,picks);
     release();tray();
@@ -217,6 +229,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   }
 
   function resetMatches(){
+    panel.replaceChildren();panel.onchange=null;panel.hidden=true;previewOffers=null;
     hand.clear();job++;found=[];boxes=[];results.replaceChildren();
     submit.disabled=true;submit.textContent='确认选择';
     $('candidateCount').textContent='待识别';
@@ -226,7 +239,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     keep.hidden=true;summary();
   }
   function release(){
-    rev++;request=0;fromTarget='';pointer=null;data=null;rect=[];shelf=null;manualBelt=false;
+    rev++;request=0;fromTarget='';pointer=null;data=null;rect=[];shelf=null;manualBelt=false;eventPanel=null;updateShortcut();
     frame.width=preview.width=1;frame.height=preview.height=1;
     resetMatches();
     file.value='';empty.hidden=false;preview.hidden=true;field.classList.remove('loaded');
@@ -380,7 +393,15 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   function standard(){
     const w=data.width,h=data.height,s=h/720;
     manualBelt=false;
-    shelf=layout.value==='belt'?B.find(data):null;
+    const base=['belt','loot','offers'].includes(layout.value)?B.find(data):null;
+    eventPanel=base?window.LensOffer.find(data,base):null;
+    if(layout.value==='loot'&&eventPanel?.kind==='choice'&&!staged.kind()){
+      layout.value='offers';
+      $('areaHint').textContent='检测到二选一奖励。先比较，再确认收下哪一件。';
+    }
+    shelf=layout.value==='belt'?base:null;
+    updateShortcut();
+    if(isOffer())return full();
     if(shelf){
       const [x,y,,bh]=shelf.boxes[0],last=shelf.boxes.at(-1);
       return [x,y,last[0]+last[2]-x,bh];
@@ -390,7 +411,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     return full();
   }
   function selectLayout(){
-    resetMatches();
+    eventPanel=null;resetMatches();
     kind=isHand()?'hud':layout.value==='grid'||layout.value==='cards'?'operator':'relic';
     controls();summary();
     $('gridInputs').hidden=!isGrid();
@@ -401,6 +422,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
       grid:'框住等距头像，填行列。请避开干员名和技能栏。',
       items:'框住藏品矩阵。每格只放一枚图标，尽量去掉文字和边距。',
       belt:'自动定位底栏与校正亮度。只看到半个图标时，请展开收藏品或手选候选。',
+      offers:'请截完整的「灵光乍现」双卡页或「失与得」交换页，保留底栏。奖励只能选一件。',
       loot:'适合「若有所悟」中央奖励。其他位置可直接重画选框。'
     })[layout.value];
     if(kind==='relic')$('areaHint').textContent+=' 多元奇物按普通探索 N'+stateOf().d+' 推定，可改。';
@@ -427,6 +449,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   function cells(){
     if(!data||!rect.length||isHand())return [];
     if(isCards())return [rect];
+    if(isOffer())return eventPanel?.boxes||[];
     if(layout.value==='belt')return shelf?shelf.boxes:V.grid(rect,1,4,.06);
     return isGrid()?V.grid(rect,+rows.value,+cols.value,+gap.value/100):[rect];
   }
@@ -474,7 +497,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     return [clamp((e.clientX-r.left)*data.width/r.width,0,data.width),clamp((e.clientY-r.top)*data.height/r.height,0,data.height)];
   }
   preview.onpointerdown=e=>{
-    if(!data||isHand()||e.button!==0||pointer)return;
+    if(!data||isHand()||isOffer()||e.button!==0||pointer)return;
     pointer={id:e.pointerId,xy:point(e),original:rect,shelf,manualBelt};preview.setPointerCapture(e.pointerId);
   };
   preview.onpointermove=e=>{
@@ -510,6 +533,10 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
       if(token!==job)return;
       const hits=auto?C.findCards(data,rect):cells().map(box=>({box}));
       if(!hits.length){
+        if(isOffer()){
+          tell('未确认完整双卡或交换页。请露出底栏，或改用「中央奖励」「藏品网格」手动框选。','error');
+          paint();return;
+        }
         tell('没有找到完整横卡。请截取游戏全窗，或切到「头像网格」手动框选。','error');
         paint();return;
       }
@@ -531,7 +558,8 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
         }else result=classify(readKind,crop);
         const row=describe(h,result,readKind,recruiting);
         const id=readKind==='relic'?RT.slot(row.first):row.first;
-        row.chosen=row.result.accepted&&!row.multi&&!row.candidate&&!row.inconsistent&&!seen.has(id);
+        const offered=!isOffer()||(!choosing()&&offerRules.eligible(row.tier?.name||row.first));
+        row.chosen=offered&&row.result.accepted&&!row.multi&&!row.candidate&&!row.inconsistent&&!seen.has(id);
         if(row.chosen)seen.add(id);
         found.push(row);
         if((i+1)%4===0){tell('在本机识别 '+(i+1)+' / '+hits.length+' 格…');await new Promise(resolve=>setTimeout(resolve,0));}
@@ -552,7 +580,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     const row=(r,i)=>{
       const {h,result,first,multi,tier,candidate,chosen,inconsistent}=r;
       const tip=tier?'N'+tier.d+' 推定「'+tier.name+'」'+(tier.clash?' · 与已选版本不同，请手选':tier.allow?'':' · 请核对'):(multi?'强化版本需手选':null);
-      const hints=[RT.support.has(first)?items.get(first).usage+' · 仅可持有一种支援':null,!first&&result.items.length?'匹配分过低，请重框或手填':null,candidate?'招募候选':null,tip,inconsistent?'等级超限':null,
+      const hints=[choosing()&&first&&!result.accepted?'首选「'+(tier?.name||first)+'」':null,RT.support.has(first)?items.get(first).usage+' · 仅可持有一种支援':null,!first&&result.items.length?'匹配分过低，请重框或手填':null,candidate?'招募候选':null,tip,inconsistent?'等级超限':null,
         !result.accepted&&(!result.items.length||first)?result.reason:null,
         kind==='operator'&&session.squad.includes(first)?'已在队伍':kind==='relic'&&session.relics.includes(tier?.name||first)?'已有':null];
       const options=[];
@@ -564,7 +592,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
         for(const n of list)options.push(option(n,n+(best===n?' · N'+session.d:'')+' · '+Math.round(item.score*100)+' 分'));
       }
       const meta=h.phase!==undefined?`<small>精 ${h.phase}　${h.level?'Lv.'+h.level+(h.certain?'':' 待核对'):'等级待填'}${h.skill?'　S'+h.skill+' · '+grade(h.rank)+' 候选':''}</small>`:'';
-      return `<div class="recognitionRow" data-row="${i}"><label><input type="checkbox" data-check="${i}" ${chosen?'checked':''} ${!first?'disabled':''}><span>${String(i+1).padStart(2,'0')}</span></label>
+      return `<div class="recognitionRow" data-row="${i}"><label><input type="${choosing()?'radio':'checkbox'}" ${choosing()?'name="pickedReward"':''} data-check="${i}" ${chosen?'checked':''} ${!first?'disabled':''}><span>${String(i+1).padStart(2,'0')}</span></label>
         <canvas width="48" height="48" aria-hidden="true"></canvas><div>
         ${first?`<select data-select="${i}" aria-label="第 ${i+1} 格候选">${multi?option('','请确认本体 / 强化'):manualChoice?option('',result.obscured?'手选遮挡格':'选择候选') :''}${options.join('')}</select>`:''}
         <input type="text" data-manual="${i}" list="pictureNames" aria-label="第 ${i+1} 格手填名称" autocomplete="off" placeholder="输入完整名称" ${first?'hidden':''}>
@@ -581,7 +609,8 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     });
     $('emptyResults').hidden=true;
     $('filterChosen').hidden=!found.some(c=>c.h.selected)||recruiting;
-    const info=shelf?'已定位底栏'+(shelf.gain>1.3?'，已校正暗色遮罩':'')+'。末格仅供手选，其余藏品请展开后框选。'
+    const info=isOffer()?choosing()?'二选一 · 两边都可预览。请核对名称，再点所选奖励前的圆钮，只加入已收下的一件。':'失与得 · 勾选的是现有藏品。只补录勾选项，不推断交换结果。'
+      :shelf?'已定位底栏'+(shelf.gain>1.3?'，已校正暗色遮罩':'')+'。末格仅供手选，其余藏品请展开后框选。'
       :layout.value==='belt'&&!manualBelt?'未确认底栏位置，暂不预选。可重画四格范围再识别。'
       :'同系列只保留你选的版本。分数不代表正确概率。遮挡时请框选完整图标或手填。';
     tell(recruiting?'检测到招募列表。候选默认不加入队伍。':repeated?'发现同名干员。每个名字只能计入一次，请核对保留哪张卡。':kind==='operator'?'只合并你勾选的干员。下一步核对技能与练度。':info,'ok');
@@ -594,6 +623,38 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
       return {hit:found[i],name:manual.hidden?results.querySelector('[data-select="'+i+'"]')?.value||'':manual.value.trim()};
     });
   }
+  function offerSummary(selected){
+    if(!isOffer()||!found.length||!eventPanel)return;
+    let uncertain=false;
+    const labels=[],slots=[];
+    if(choosing()){
+      for(const [i,row] of found.entries()){
+        const manual=results.querySelector('[data-manual="'+i+'"]');
+        if(!manual)return;
+        const value=manual.hidden?results.querySelector('[data-select="'+i+'"]')?.value:manual.value.trim();
+        if(manual.hidden&&!value&&row.first)uncertain=true;
+        labels.push(value||(manual.hidden?row.tier?.name||row.first:''));
+        slots.push(i);
+      }
+    }else for(const v of selected){
+      labels.push(v.name);slots.push(found.indexOf(v.hit));
+    }
+    panel.hidden=false;
+    const flags={uncertain,slots};
+    if(previewOffers)previewOffers(labels,flags);
+    else previewOffers=offerUI.attach(panel,stateOf(),eventPanel.kind,labels,flags);
+  }
+  function offerError(entries){
+    if(!isOffer())return '';
+    if(staged.kind())return '请先处理暂存项';
+    if(!eventPanel)return '请先读完整截图';
+    if(choosing()&&entries.length!==1)return '仅选一件已收下的奖励';
+    if(!entries.length)return '勾选画面中持有的物品';
+    if(entries.some(v=>!items.has(v.name)||RT.support.has(v.name)))return '请核对藏品名称';
+    if(!choosing()&&entries.some(v=>!offerRules.eligible(v.name)))return '含不可交换项，请核对';
+    if(choosing()&&entries.some(v=>stateOf().relics.some(n=>RT.slot(n)===RT.slot(v.name))))return '背包已有该系列，请核对';
+    return '';
+  }
   function summary(){
     const detail=$('mergeDetails');detail.hidden=true;detail.textContent='';
     if(isHand()){hand.summary();return;}
@@ -602,17 +663,20 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     const missing=selected.some(x=>!x.name);
     const entries=staged.merge(kind,selected);
     const count=entries.length;
-    if(kind==='relic'&&count&&!missing&&!conflict&&!active){
+    const error=offerError(entries);
+    offerSummary(selected);
+    if(kind==='relic'&&count&&!missing&&!conflict&&!active&&!error){
       const plan=RT.plan(stateOf().relics,entries.map(q=>q.name));
       const swaps=plan.changes.map(x=>x.from+' → '+x.to).join('、');
       detail.textContent='新增 '+plan.added.length+' 件 · 已有 '+plan.kept.length+' 件'+(swaps?' · 将替换 '+swaps:'');
       detail.hidden=false;
     }
-    keep.hidden=!found.length||!!active;
-    keep.disabled=!selected.length||missing||conflict;
-    submit.disabled=!!active||!count||missing||conflict;
-    submit.textContent=active?'停止后可合并':conflict?'有重复项，请取消一项':missing?'请选名称或版本':
-      count?(kind==='operator'?'核对队伍':'加入收藏品')+' · '+count:'确认选择';
+    keep.hidden=!found.length||!!active||isOffer();
+    keep.disabled=isOffer()||!selected.length||missing||conflict;
+    submit.disabled=!!active||!count||missing||conflict||!!error;
+    submit.textContent=active?'停止后可合并':conflict?'有重复项，请取消一项':missing?'请选名称或版本':error||
+      (isOffer()?(choosing()?'只加入「'+entries[0]?.name+'」':'补录勾选的 '+count+' 件'):
+      count?(kind==='operator'?'核对队伍':'加入收藏品')+' · '+count:'确认选择');
   }
   function manualValue(input){
     const check=results.querySelector('[data-check="'+input.dataset.manual+'"]');
@@ -620,7 +684,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     const ok=kind==='operator'?ops.has(book,value):items.has(value);
     input.setAttribute('aria-invalid',String(!!value&&!ok));
     check.disabled=!ok;
-    check.checked=ok;
+    check.checked=ok&&!choosing();
     summary();
   }
   results.onclick=e=>{
@@ -640,7 +704,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
   };
   results.onchange=e=>{
     if(e.target.dataset.select!==undefined){
-      results.querySelector('[data-check="'+e.target.dataset.select+'"]').checked=!!e.target.value;
+      results.querySelector('[data-check="'+e.target.dataset.select+'"]').checked=!choosing()&&!!e.target.value;
     }
     summary();
   };
@@ -656,6 +720,7 @@ window.LensReader=function makeReader({book,ops,items,bridge,target,send,apply,s
     if(submit.disabled)return;
     if(isHand()){hand.accept();return;}
     const list=staged.merge(kind,chosen()),type=kind;
+    if(offerError(list))return;
     finish();apply(type,list);
   };
   $('runModel').onclick=run;

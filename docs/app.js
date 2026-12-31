@@ -103,6 +103,11 @@ function readRoute(){
   if(bridge || !location.hash || location.hash.length>800)return;
   const p=new URLSearchParams(location.hash.slice(1)), s=STAGE.get(p.get('stage'));
 
+  if(!s&&['choice','exchange'].includes(p.get('demo'))){
+    offerUI.open(p.get('demo'),true);
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    return;
+  }
   if(!s&&p.get('demo')==='history'){
     closeModal();changeScreen('voyage');voyage.review(true);
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -470,7 +475,8 @@ const relicInfo=x=>{
   if(RT.support.has(x.name))return '支援道具 · '+x.usage+'。单独部署，未计入自动试排';
   const note=relicNotes[x.name]||E.modLabel(x.m);
   const fx=(EffectData[x.name]||[]).filter(rule=>!(x.m.cost&&rule.dp)&&!(x.m.speed&&rule.stack==='gold')).map(r=>'我方 '+FX.label(r));
-  return [note,...fx].filter(Boolean).join(' · ')||('仅记录 · '+(x.t.join(' / ')||'特殊效果'));
+  const reward=window.LensOfferGuide.describe(window.RLGains,x.name);
+  return [note,...fx,reward].filter(Boolean).join(' · ')||('仅记录 · '+(x.t.join(' / ')||'特殊效果'));
 };
 const wikiRelic=x=>link('https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴#'+encodeURIComponent(x.name.replace(/-[αβγ]$/,'')),'图鉴');
 const Tiers=window.RLRelicTiers.create(RELIC.keys());
@@ -498,7 +504,7 @@ function tierCheck(){
     <small>仍按已选版本试排。特殊模式请核对实际效果。</small></div>`;
 }
 function relicView(a){
-  $('relics').innerHTML=`<div class="between"><h2>收藏品 <span class="tiny">${a.relics.length}</span></h2><div class="row">${b('picture','识图','','belt')}${b('relics','＋ 添加','selected')}</div></div>
+  $('relics').innerHTML=`<div class="between"><h2>收藏品 <span class="tiny">${a.relics.length}</span></h2><div class="row">${b('picture','识图','','belt')}${b('offers','取舍')}${b('relics','＋ 添加','selected')}</div></div>
     ${undoPrompt()}${tierCheck()}
     ${lineup.inputs()?b('relicCondition','确认藏品触发条件 ›','bare'):''}
     ${!a.relics.length?'<p class="tiny hint">试试「人偶之家」，查看起手费用变化。</p>':''}
@@ -695,7 +701,9 @@ function pictureCommit(kind,list){
   lastImage={key:inventoryKey(),bag,field,note};
   main();toast(note);
 }
-const reader=window.LensReader({book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target?(native.selection||1)+'|'+native.target:'',
+const offerUI=window.LensOfferView({$,esc,Engine:E,Field:FX,Ops,book:Book,rules:EffectData,db:D,items:RELIC,
+  relicInfo,stateOf:()=>state,dialog,close:closeModal,baseState,pick:toggleRelic,read:()=>reader.show('offers')});
+const reader=window.LensReader({offerUI,book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target?(native.selection||1)+'|'+native.target:'',
   send:m=>bridge&&bridge.postMessage(m),apply:pictureCommit,stateOf:()=>state,esc,opts,$,
   V:window.LensVision,C:window.LensCards});
 function chromeBar(){
@@ -785,6 +793,7 @@ document.addEventListener('click',ev=>{
   switch(action){
     case 'hand':reader.show('hud');return;
     case 'picture':reader.show(v);return;
+    case 'offers':offerUI.open();return;
     case 'stage':setStage(v);$('notice').hidden=true;return;
     case 'autoSwitch':autoSwitch=!autoSwitch;chromeBar();return;
     case 'scanStage':case 'scanHard':{

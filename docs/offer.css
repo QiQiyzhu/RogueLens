@@ -1,0 +1,82 @@
+/* Reward and exchange comparisons */
+#modal:has(#offerManual){width:min(850px,96vw)}
+.offerSwitch,.offerHead,.offerInputs,.offerFields{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.offerSwitch button{font-size:13px;padding:7px 12px}
+.offerSwitch button[aria-pressed=true],#saveOffer button,#offerShortcut{background:#244138;color:var(--mint);border-color:#47655b}
+.offerSwitch [data-other]{margin-left:auto}
+#offerManual>.tiny{line-height:1.6}
+.offerInputs label{flex:1 1 180px}
+.offerInputs input,.offerFields select,.offerFields input{min-width:0;max-width:100%;width:100%;display:block;padding:7px 9px;margin-top:4px;font-size:13px}
+.offerInputs input[aria-invalid=true]{border-color:var(--red)}
+.offerInputs label,.offerFields label{font-size:12px;min-width:0;color:var(--muted)}
+.offerInputs input,.offerFields input,.offerFields select{color:var(--f)}
+.offerFields{align-items:flex-end}
+.offerFields label{flex:1 1 125px}
+#modalBody .offerFields label{margin:0}
+.offerTools{font-size:13px;line-height:1.55;margin-top:11px;overflow-wrap:anywhere}
+.offerHead{justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.offerHead b{font-size:15px}
+.offerHead span{color:var(--accent)}
+.offerVerdict{border:1px solid #36594d;border-radius:9px;background:#20332f;color:#ddede8;padding:12px 14px;margin:8px 0}
+.offerVerdict b{font-size:16px;color:var(--mint)}
+.offerHint,.offerLimit,.offerTools small{font-size:12px;color:#b5bfc6;display:block;margin-top:8px}
+.offerHint{font-variant-numeric:tabular-nums}
+.offerWarn,.offerNote,.offerStage,.urgentEta{color:var(--gold)}
+.offerTools p{line-height:1.55;margin:5px 0}
+.offerTools summary{cursor:pointer;color:#bdcbd4;margin:7px 0 4px}
+.offerWave{background:#171d22;padding:11px 14px;border-radius:9px;margin-bottom:9px}
+.offerWave strong{display:block;font-size:13px;margin-bottom:4px}
+.offerWave small+strong{margin-top:10px}
+.offerWave>div,.offerClock>div,.offerUnit{display:flex;gap:3px 10px;flex-wrap:wrap;justify-content:space-between;margin:4px 0;font-variant-numeric:tabular-nums}
+.offerList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(236px,100%),1fr));gap:9px;align-items:start}
+.offerCard{padding:11px 13px;min-width:0;background:#20272e;border:1px solid #3a444d;border-radius:9px}
+.offerCard h4{font-size:15px;margin:0 0 6px;line-height:1.45}
+.offerCard h4 span{display:inline-block;padding:2px 6px;color:#becbd0;font-size:12px;border-radius:4px;background:#354049;margin-right:8px;vertical-align:1px}
+.offerCard.favorable{border-color:#507768}
+.offerCard.favorable h4 span{background:#285043;color:#abffe0}
+.offerCard.limited p{color:var(--gold)}
+.offerUnit{padding-top:6px;border-top:1px solid var(--line);font-size:12px}
+.offerUnit b{color:#b7c6d4}
+.offerRule{font-size:12.5px;color:#d4dce4}
+.offerClock{background:#181e24;padding:6px 10px;border-radius:6px;margin:7px 0}
+.offerClock b{color:var(--mint)}
+.offerClock small{margin:2px 0 1px}
+#saveOffer:not(:empty){margin-top:12px}
+#reader[data-offer=yes] #frameView{max-height:28vh;cursor:default}
+#reader[data-offer=yes] .readerAside{position:sticky;top:54px;align-self:start;max-height:calc(90vh - 57px);overflow:auto}
+#reader[data-offer=yes] .recognitionRow input[type=radio]{accent-color:var(--mint);width:17px;height:17px;margin:0}
+#reader[data-offer=yes] .recognitionRow:has(input:checked){box-shadow:inset 2px 0 var(--mint);padding-left:7px}
+#reader[data-offer=yes] #fullFrame{display:none}
+@media(max-width:770px){
+  #reader[data-offer=yes] .readerAside{position:static;max-height:none}
+  #reader[data-offer=yes] #frameView{max-height:23vh}
+  .offerFields label{flex-basis:112px}
+}
+@media(max-width:500px){
+  .offerSwitch [data-other]{margin-left:0}
+  .offerInputs label{flex-basis:100%}
+  .offerSwitch button{font-size:12px;padding:6px 8px}
+  .offerHead b,.offerVerdict b{font-size:14px}
+  #modal:has(#offerManual) #modalBody{padding:12px}
+}
+
+.offerBars{padding:8px 0 10px;color:#bdcbd4;font-size:12px}
+.offerMeter{display:grid;grid-template-columns:minmax(90px,28%) minmax(35px,1fr) 72px;gap:10px;align-items:center;margin-top:4px}
+.offerTrack{height:7px;background:#303940;border-radius:2px;overflow:hidden}
+.offerMeter i{display:block;background:#e0ae79;height:100%;border-radius:2px}
+.offerMeter:last-child i{background:#87d7c4}
+.offerMeter b{text-align:right;color:#dceae6;font-variant-numeric:tabular-nums}
+.offerClock,.offerUnit,.offerMeter,.offerWave>div{font-variant-numeric:tabular-nums}
+#reader .offerFields:not(:has(label:not([hidden]))){display:none}
+@media(min-width:780px){
+ #modal:has(#offerManual) .dialogTop{padding:12px 18px}
+ #modal:has(#offerManual) #modalBody{padding:12px 18px 16px}
+ #modalBody .offerInputs label{margin:0}
+ #modalBody .offerTools p{margin:3px 0}
+ .offerTools .offerHead{padding-top:7px;padding-bottom:6px}
+ .offerVerdict{padding:8px 12px}
+ .offerWave{padding:9px 12px}
+ .offerWave small{margin-top:2px}
+ .offerWave small+strong{margin-top:6px}
+ .offerBars{padding-top:0}
+}

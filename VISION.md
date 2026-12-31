@@ -62,6 +62,28 @@ python tools/vision/verify_hand.py ./local-images --require-all --fit-jobs
 - **遮挡格**。先找底栏位置并补偿暗色遮罩，末格只用左侧可见区域的 512 位指纹，比较 99 种位置偏移。最高分达到 0.82 才列出候选，前两名分差达到 0.065 才突出首选。两种情况都不勾选。详见 [belt.js](docs/belt.js)。
 - 九个图标网络按输出通道做有符号 8 位权重量化，本机解码后用浮点数推理。每个网络用 12 组固定合成输入和 PyTorch 比较，108 组首选一致，最大绝对误差小于 0.000026。这项检查只验证两个运行时算出的结果相符。
 
+## 奖励和交换页
+
+[实机样本重放程序](tools/vision/verify_offers.py) · [定位实现](docs/offer-detect.js)
+
+截取全窗并保留底栏。在「识图 → 二选一 / 失与得」中，先用底栏计数器校准界面缩放，再检查两张奖励卡下方按钮的颜色、字形亮点、边框和上方标题，或检查右侧五列交换区的格边、间隙和格内对比。交换页按顺序读最多三行，从左上角开始，出现缺格就停止，至少要认出连续两格。**不会据此推断背包总数或换回的物品。**
+
+双卡页两项都不自动选中。低分候选可在预览中对比，但必须先核名。奖励不能跨图暂存。交换页只补录勾选项，已知不可交换的物品需要重新核对。没有定位到页面时，可改用手填「取舍」、中央单件框选或手动网格。
+
+| 来源 | 图片 | 格子 | 首选与参考一致 | 识别高分 | 预选 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [MAA #13510](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13510) 的双卡 | 1 | 2 | 2 | 1 | 0 |
+| [MAA #14133](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/14133) 的交换页 | 2 | 14 | 14 | 14 | 14 |
+
+参考名用另一套颜色、边缘和位置模板独立复核，两张奖励另有清楚的文字。其余 46 张已登记的底栏图未触发这两种页面。三张开发用原图分别缩放到 7 种宽度，比较原尺寸比例、JPEG 83 和加边框三种处理，63 个变体定位成功，336 个格子的首选均与参考名一致。重复变换不能增加独立样本数。**只找到三张可复核的原图**，宽屏适配、滚动、其他奖励颜色、动画中截图和改版都可能影响定位。无底栏时本模式不会猜测卡片位置。
+
+复现时将 [shelf_cases.json](tools/vision/shelf_cases.json) 中对应的本地原图放到同一目录。脚本只处理哈希匹配的文件。第一条核对全部 49 张，第二条只需三张事件图。
+
+```sh
+python tools/vision/verify_offers.py cache/eval --sweep
+python tools/vision/verify_offers.py cache/eval --vary
+```
+
 ## 藏品识别复核
 
 [打开底栏识图](https://qiqiyzhu.github.io/RogueLens/#demo=belt) · [公开问题编号、原图指纹与参考名](tools/vision/shelf_cases.json) · [复测工具](tools/vision/verify_shelf.py)

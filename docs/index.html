@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>岔路 RogueLens · 萨卡兹的无终奇语 关前决策助手</title>
 <meta name="description" content="按你的难度、队伍和藏品比较关卡，查看紧急变化、开局出怪与过往战绩。无需登录，数据留在本机。">
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="reader.css"><link rel="stylesheet" href="routes.css"><link rel="stylesheet" href="voyage.css"><link rel="stylesheet" href="record-history.css"><link rel="stylesheet" href="crown.css"><link rel="stylesheet" href="crown-end.css"><link rel="stylesheet" href="crown-guard.css"><link rel="stylesheet" href="sermon.css">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="reader.css"><link rel="stylesheet" href="offer.css"><link rel="stylesheet" href="routes.css"><link rel="stylesheet" href="voyage.css"><link rel="stylesheet" href="record-history.css"><link rel="stylesheet" href="crown.css"><link rel="stylesheet" href="crown-end.css"><link rel="stylesheet" href="crown-guard.css"><link rel="stylesheet" href="sermon.css">
 </head><body>
 <header>
 <div class="brand"><img src="mark.svg" alt="" width="33" height="33"><strong>岔路</strong><b>RogueLens</b></div>
@@ -65,7 +65,7 @@
         <select id="readLayout" aria-label="识别模式">
           <option value="cards">编队 / 招募横卡</option><option value="grid">头像网格</option>
           <option value="hud">战斗部署栏</option>
-          <option value="belt">底栏藏品</option><option value="loot">中央奖励</option><option value="items">藏品网格</option>
+          <option value="belt">底栏藏品</option><option value="offers">二选一 / 失与得</option><option value="loot">中央奖励</option><option value="items">藏品网格</option>
         </select>
       </div>
       <p class="tiny" id="areaHint"></p>
@@ -91,6 +91,8 @@
       </div>
       <div class="row tools"><button id="fullFrame" class="bare">重置选框</button><button id="keepFrame" class="bare" hidden>记住选框</button><button id="runModel" disabled>重新识别</button></div>
       <p class="tiny" id="readerMessage" role="status"></p>
+      <button type="button" id="offerShortcut" hidden>比较画面中的藏品</button>
+      <section id="offerComparison" aria-label="藏品取舍" hidden></section>
     </div>
     <div class="readerAside">
       <div class="between"><strong>核对结果</strong><span class="tiny" id="candidateCount"></span></div>
@@ -127,5 +129,6 @@
 <script src="record-terms.js"></script><script src="voyage.js"></script><script src="record-db.js"></script><script src="record-history.js"></script><script src="record-ui.js"></script><script src="voyage-ui.js"></script>
 <script src="crown-data.js"></script><script src="crown.js"></script><script src="crown-truth.js"></script><script src="crown-relay.js"></script><script src="crown-fire.js"></script><script src="crown-end.js"></script><script src="crown-end-ui.js"></script><script src="crown-guard.js"></script><script src="crown-guard-ui.js"></script><script src="crown-ui.js"></script>
 <script src="sermon.js"></script><script src="sermon-run.js"></script><script src="sermon-sweep.js"></script><script src="sermon-guide-data.js"></script><script src="sermon-guide.js"></script><script src="sermon-thunder.js"></script><script src="sermon-thunder-ui.js"></script><script src="sermon-run-ui.js"></script><script src="sermon-ui.js"></script>
+<script src="relic-gains.js"></script><script src="offer-guide.js"></script><script src="offer-rules.js"></script><script src="offer-detect.js"></script><script src="offer-ui.js"></script>
 <script src="app.js"></script>
 </body></html>
