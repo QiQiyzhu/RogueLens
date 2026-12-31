@@ -15,6 +15,35 @@ const acquisition=new Set([...R.acquisitionOnly,'无主的回忆']);
 const bonus=new Map([['沉眠同胞','另获一件藏品'],['笞心魔宝宝','额外获得 8 希望']]);
 const suit=name=>R.king.includes(name)?R.king:R.fiend.includes(name)?R.fiend:null;
 const time=n=>n==null?'待核对':'+'+Number(n.toFixed(2))+' 秒';
+
+// With an explicit "immediate battle" hypothesis, apply only recorded,
+// one-time gains. Trading an item away never reverses a previous gain.
+function grantLife(Field,current,name){
+  const v=Field.life(current),g=R.gifts[name]||{};
+  if(g.shield>0)v.shield='yes';
+  if(name==='王命凡形')v.current=v.max=1;
+  else if(name==='国王的铠甲')v.current=null;
+  else{
+    if(g.maxLife&&v.max!=null)v.max+=g.maxLife;
+    if(g.life&&v.current!=null)v.current=v.max==null?null:Math.min(v.max,v.current+g.life);
+  }
+  return Field.life(v);
+}
+const lifeGain=n=>{
+  const g=R.gifts[n];
+  return !!(g?.life||g?.maxLife||g?.shield);
+};
+const stats={attack:['atk','攻击'],hp:['hp','生命'],defense:['def','防御'],resist:['res','法抗'],speed:['speed','攻速']};
+const stat=goal=>Object.hasOwn(stats,goal)?stats[goal]:null;
+function metric(line,first,goal){
+  const key=stat(goal)?.[0];
+  return key?line.after.units.find(u=>u.name===first)?.v[key]:
+    goal==='skill'?line.after.line.picks[0]?.ready:line.after.line.end;
+}
+function describeLife(v){
+  return (v.current??'?')+'/'+(v.max??'?')+' · '+(v.shield==='yes'?'有护盾':v.shield==='no'?'无护盾':'护盾待核对');
+}
+
 function opening(units,a,order){
   const picks=[];
   let now=0,dp=a.dp,reason='';
@@ -94,13 +123,14 @@ function create({Engine,Field,Ops,db,book,rules}){
   const items=new Map(db.relics.map(v=>[v.name,v]));
   function snapshot(s,bag,opts,ore){
     const field=Field.config(s.field,rules);
+    if(opts.life!==undefined)field.life=Field.life(opts.life);
     if(opts.inspiration!==undefined)field.inspiration=opts.inspiration;
     const state={...s,ore,relics:bag,field};
     const a=Engine.advise(stages.get(s.name),cards.get(s.name),state,db,[]);
     const units=Field.roster(Ops,book,rules,state,a);
     const order=opts.order??units.slice(0,2).map(x=>x.name);
     const line=opening(units,a,order);
-    return {a,units,line,ore,field};
+    return {a,units,line,ore,field,report:Field.condition(field.life,rules,bag)};
   }
   function compare(state,mode,labels,settings={}){
     if(!['choice','exchange'].includes(mode)||!stages.has(state.name))throw new Error('请先选择关卡和比较方式');
@@ -124,19 +154,36 @@ function create({Engine,Field,Ops,db,book,rules}){
       if(!swap&&same)return {name,index,blocked:'背包已有 '+same+'，请核对'};
       const relics=swap?bag.filter(n=>n!==name):T.plan(bag,[name]).next;
       const gift=R.gifts[name]||{};
-      const after=snapshot(state,relics,settings,Math.min(999,gold+(swap?0:gift.gold||0)));
+      const projected=!swap&&lifeGain(name)&&settings.immediate===true;
+      const override=projected?{...settings,life:grantLife(Field,before.field.life,name)}:settings;
+      const after=snapshot(state,relics,override,Math.min(999,gold+(swap?0:gift.gold||0)));
       const delta=changes(before,after);
       const preview=swap?before:after;
       const detail=related(name,preview.a.relics.map(x=>x.name));
       const todo=new Set(preview.units.flatMap(u=>u.ignored.filter(w=>w.startsWith(name+' · '))));
       const notes=[];
+      if(name==='老蒲扇'&&preview.units.length){
+        const n=new Set(preview.units.map(u=>u.op.job)).size;
+        notes.push('当前编队 '+n+' 个不同职业，攻击 +'+n*10+'%');
+      }
+      if(!swap&&lifeGain(name)){
+        if(projected){
+          notes.push('立刻开战按 '+describeLife(after.field.life)+' 试算');
+          if(name==='国王的铠甲')notes.push('转换后剩余目标生命需在游戏内核实');
+        }else notes.push('未推算获取后的生命或护盾变化');
+      }
       if(swap&&bonus.has(name))notes.push('换出奖励 · '+bonus.get(name));
       if(swap&&acquisition.has(name))notes.push('获取时结算，未发现需持有的战斗加成');
       if(!swap&&gift.gold&&(after.a.m.speed||before.a.m.speed))
         notes.push('试算含新得源石锭，确认后请按余额更新源石锭');
       if(same&&same!==name)notes.push('按截图版本 '+name+' 计算，当前背包为 '+same);
       if(swap&&name!=='坎诺特印记'&&bag.includes('坎诺特印记'))notes.push('持有坎诺特印记，另有 1 希望');
-      if(!swap&&suit(name))detail[0]=detail[0].split('。')[0]+'，核对目标生命和核心件';
+      if(!swap&&suit(name))detail[0]=detail[0].split('。')[0];
+      if(!swap&&rules[name]?.some(x=>x.when)){
+        const which=Field.condition(after.field.life,rules,[name]);
+        if(!which.unknown.length)notes.push(which.off.length?'条件未满足':
+          after.report.active.includes(name+'（三件套）')?'本件使三件套生效':'条件已满足');
+      }
       const held=preview.a.relics.find(x=>x.name===name);
       const calculated=!!(rules[name]?.length||Object.keys(held?.m||{}).length||name==='惧傲之谜');
       const kind=bonus.has(name)?'bonus':acquisition.has(name)?'spent':'held';
@@ -145,7 +192,15 @@ function create({Engine,Field,Ops,db,book,rules}){
     });
     const hasInspiration=[...bag,...safe].some(n=>rules[n]?.some(r=>r.inspiration))
       ||before.field.band==='escort';
-    return {bag,lines,before,mode,hasInspiration,unknown:before.units.filter(u=>!u.c.known).map(u=>u.name)};
+    const reports=lines.filter(x=>x.after).map(x=>x.after.report);
+    const set=key=>[...new Set(reports.flatMap(report=>report[key]))];
+    const needs=[...new Set([...set('needs'),...before.report.needs])];
+    const missing=swap?before.report.unknown:set('unknown');
+    const canProject=!swap&&needs.length>0&&safe.some(lifeGain);
+    const report={...before.report,needs,unknown:missing};
+    const lifePending=needs.length>0&&(missing.length>0||
+      needs.some(x=>x!=='shield')&&report.error||settings.invalidLife===true);
+    return {bag,lines,before,mode,hasInspiration,report,lifePending,canProject,unknown:before.units.filter(u=>!u.c.known).map(u=>u.name)};
   }
   return {compare};
 }
@@ -165,23 +220,21 @@ function advise(result,goal='start'){
   }
   if(lines.length!==2||all.length!==2)return {title:'请核对左右两件',reason:'两项都确认后才比较。'};
   if(!before.units.length||!before.line.picks.length)return {title:'先看藏品效果',reason:'选好队伍后能按实际费用和技能比较。'};
+  if(result.lifePending)return {title:'先核对目标生命或护盾',
+    reason:'下方暂时只算能确认的部分。补全触发条件后再比较。'};
   const [a,b]=all;
   const first=before.line.picks[0].name;
   const gap=before.line.picks.length>1?'两人到位':'第一人入场';
-  const get=(line,g)=>{
-    if(g==='attack')return line.after.units.find(u=>u.name===first)?.v.atk;
-    if(g==='skill')return line.after.line.picks[0]?.ready;
-    return line.after.line.end;
-  };
-  const value=(g,v)=>g==='attack'?String(v):time(v);
-  const name=g=>g==='attack'?first+'面板攻击':g==='skill'?first+'首次技能就绪':gap;
-  const allGoals=['start','skill','attack'];
+  const get=(line,g)=>metric(line,first,g);
+  const value=(g,v)=>stat(g)?String(v):time(v);
+  const name=g=>stat(g)?first+'面板'+stat(g)[1]:g==='skill'?first+'首次技能就绪':gap;
+  const allGoals=['start','skill',...Object.keys(stats)];
   const objective=allGoals.includes(goal)?goal:'start';
   const wins=[];
   for(const g of allGoals){
     const x=get(a,g),y=get(b,g);
     if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x-y)<1e-6)continue;
-    const better=(g==='attack'?x>y:x<y)?0:1;
+    const better=(stat(g)?x>y:x<y)?0:1;
     wins.push({g,better,detail:name(g)+'，'+all[better].name+' '+value(g,better?y:x)+'，'+all[1-better].name+' '+value(g,better?x:y)});
   }
   const top=wins.find(v=>v.g===objective);
@@ -191,7 +244,7 @@ function advise(result,goal='start'){
     return {title:'先确认这场是否用灵感',reason:'当前仅计入可确认的部分。选择「用了」或「没用」后再比较取舍。'};
   if(!top)return {title:name(objective)+(missing?'暂时无法比较':'相同'),
     reason:other?other.detail+'。':'再看下方的触发条件、队伍和敌方面板。'};
-  const priority=objective==='attack'?'提高'+first+'攻击':objective==='skill'?'让'+first+'早开技能':'优先铺场';
+  const priority=stat(objective)?'提高'+first+stat(objective)[1]:objective==='skill'?'让'+first+'早开技能':'优先铺场';
   return {title:priority+'，选「'+all[top.better].name+'」',
     reason:top.detail+'。'+(other?other.detail+'。':''),indices:[top.better]};
 }
@@ -218,7 +271,7 @@ function arrivals(view,events,lo,hi){
 // map timing does not establish when a particular enemy reaches an operator.
 function between(result,goal='start'){
   if(result.mode!=='choice'||result.lines.length!==2||result.lines.some(t=>t.blocked)
-    ||goal==='attack'||(result.hasInspiration&&!result.before.field.inspiration))return null;
+    ||stat(goal)||result.lifePending||(result.hasInspiration&&!result.before.field.inspiration))return null;
   const [a,b]=result.lines;
   const mark=x=>goal==='skill'?x.after.line.picks[0]?.ready:x.after.line.end;
   const x=mark(a),y=mark(b);
@@ -248,7 +301,7 @@ function between(result,goal='start'){
   const [left,right]=[a,b].map(v=>arrivals(v.after.a,v.after.a.clock.events,lo,hi));
   return {lo,hi,count:events.length,arrivals:JSON.stringify(left)===JSON.stringify(right)?[left]:[left,right],groups:[...groups.values()].sort((p,q)=>p.first-q.first)};
 }
-const api={create,opening,advise,eligible,changes,time,between};
+const api={grantLife,stat,metric,create,opening,advise,eligible,changes,time,between};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensOfferRules=api;
 })(globalThis);

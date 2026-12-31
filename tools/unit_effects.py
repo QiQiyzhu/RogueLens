@@ -63,6 +63,32 @@ def modifier(name, category, args):
             if category.endswith('_mul'):
                 field += 'Pct'
             result[field] = v
+    elif category == 'char_squad_attribute_mul_ex' and name == '老蒲扇':
+        # The normal squad modifier counts bodies. This one counts distinct jobs.
+        result.update(stack='jobs', atkPct=args['atk'])
+    elif category == 'char_ability_new':
+        key = args.get('key')
+        if key == 'rogue_2_attack_speed_up[life_point]' and args['life_point'] == 1:
+            result.update(when='one', speed=args['attack_speed'])
+        elif key == 'rogue_2_atk_up[life_point][king_suit]':
+            result.update(when='one', suit='king', atkPct=args['rogue_2_atk_up[king_suit].atk'],
+                          boost=args['rogue_2_atk_up[king_suit][bonus].atk'])
+        elif key == 'rogue_2_block_cnt[life_point]' and args['block_cnt'] == 0 and args['sp'] == 1:
+            result.update(when='one', everySP=args['interval'])
+        elif key == 'rogue_4_recover_hp[life_point]':
+            result.update(when='one', everyHP=args['interval'], hpTick=args['hp_ratio'])
+        elif key == 'rogue_4_def_up[life_point]':
+            result.update(when='full', defPct=args['def'])
+        elif key == 'rogue_4_magic_resistance_up[life_point]':
+            result.update(when='full', res=args['magic_resistance'])
+        elif key == 'rogue_4_attack_speed_up[life_point]':
+            result.update(when='full', speed=args['attack_speed'])
+        elif key == 'rogue_4_maxhp_up[life_point][LordOfFiends_suit]':
+            result.update(when='full', suit='fiend',
+                          hpPct=args['rogue_4_maxhp_up[lordoffiends_suit].max_hp'],
+                          boost=args['rogue_4_maxhp_up[lordoffiends_suit][bonus].max_hp'])
+        else:
+            return
     elif category.startswith('global_buff'):
         what = args.get('key')
         if what in ('modify_sp[born]', 'modify_sp[pioneer]'):
@@ -83,6 +109,8 @@ def modifier(name, category, args):
             result.update(jobs='近卫', spHit=args['sp'])
         elif what == 'modify_sp[tank]':
             result.update(jobs='重装', spHurt=args['sp'])
+        elif what == 'rogue_3_increaseMaxHPWhenHavingShield':
+            result.update(when='shield', hpPct=args['max_hp'])
         elif what == 'heal_scale':
             result['healPct'] = round(args['heal_scale']-1, 3)
         else:
@@ -94,15 +122,26 @@ def modifier(name, category, args):
 
 def convert(db):
     out = {}
+    sets = {'king': [], 'fiend': []}
+    marks = {'rogue_2_relic_mark[king_suit]': 'king',
+             'rogue_4_relic_mark[LordOfFiends_suit]': 'fiend'}
     for key, item in db['items'].items():
         if item['type'] != 'RELIC':
             continue
         name = item['name']
         for buff in db['relics'][key]['buffs']:
             args = {a['key']: a['value'] if a['valueStr'] is None else a['valueStr'] for a in buff['blackboard']}
+            if buff['key'] == 'global_buff_normal' and args.get('key') in marks:
+                sets[marks[args['key']]].append(name)
             effect = modifier(name, buff['key'], args)
             if effect:
                 out.setdefault(name, []).append(effect)
+    for name, rules in out.items():
+        for rule in rules:
+            if 'suit' in rule:
+                members = sets[rule['suit']]
+                assert name in members and len(set(members)) == 4
+                rule['members'] = members
     return out
 
 

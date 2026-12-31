@@ -541,3 +541,61 @@ check('从独立绘制的笔画读取计数、倍速和暂停，拒绝缺标、�
     {defeated:45,total:60,life:6,paused:false,speed:2}
   ]);
 });
+
+check('按读数重算只影响本页，生命变化、画面丢失和切关后不继承旧加成',async({page,$,act,click,emit,txt,get})=>{
+  await page.evaluate(()=>{
+    const k='rl2:state',v=JSON.parse(localStorage.getItem(k));
+    Object.assign(v,{squad:['伊内丝'],name:'授法',d:18,relics:['国王的新枪','诸王的冠冕','国王的延伸','湖中神盾','魔王的旗帜']});
+    v.field.life={current:2,max:3,shield:'yes'};
+    localStorage.setItem(k,JSON.stringify(v));
+  });
+  await page.reload();
+  const ref=await get();
+  await emit({type:'state',target:'测试窗口 A',selection:2});
+  await act('hand','#capture');
+  const jpg=await page.evaluate(()=>{
+    const suggest=LensWatch.suggest;
+    LensWatch.suggest=(...args)=>{
+      window.fighter=args[3][0];
+      return suggest(...args);
+    };
+    window.count={defeated:0,total:31,life:1,paused:true,speed:1};
+    LensHUD.read=()=>({dp:32,slots:3,cards:[],meter:{...count}});
+    return fakeImage();
+  });
+  const tick=async(id,life)=>{
+    await page.waitForFunction(id=>sent.includes('preview:'+id),id);
+    await page.evaluate(n=>count.life=n,life);
+    await emit({type:'preview',id,jpg,at:4000+900*id,span:5});
+    await page.waitForFunction(id=>document.querySelector('#readerMessage').textContent.startsWith('第 '+id+' 帧'),id);
+  };
+  const stats=()=>page.evaluate(()=>[fighter.v.atk,fighter.v.speed,fighter.v.hp]);
+  await click('#walkToggle');await tick(1,1);
+  await $('#watchSeconds').fill('9');await click('#watchSync');
+  await $('#watchOperator').selectOption('伊内丝');
+  const low=await stats();
+  assert.match(await txt('#watchLifeNote'),/暂停相关加成/);
+  await click('#watchLifeApply');
+  const high=await stats();
+  assert.equal(high[0],Math.round(low[0]*2.5));
+  assert.equal(high[1],low[1]+50);
+  assert.equal(high[2],low[2]);
+  assert.match(await txt('#watchLifeNote'),/1\/3/);
+  await tick(2,1);
+  assert.deepEqual(await stats(),high);
+  await tick(3,null);
+  assert.deepEqual(await stats(),low);
+  assert.ok(await $('#watchLifeApply').isDisabled());
+  await tick(4,3);
+  assert.deepEqual(await stats(),low);
+  await click('#watchLifeApply');
+  assert.equal((await stats())[1],low[1]+30);
+  await tick(5,4);
+  assert.ok(await $('#watchLifeApply').isDisabled());
+  assert.match(await txt('#watchLifeNote'),/超过上限/);
+  await $('#watchStage').selectOption('0朝谒');
+  assert.match(await txt('#watchLifeNote'),/\?\/\?/);
+  assert.match(await txt('#watchLifeNote .todo'),/神盾/);
+  await click('#walkToggle');
+  assert.deepEqual(await get(),ref);
+});

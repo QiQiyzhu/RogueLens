@@ -9,7 +9,9 @@ window.LensWatchUI=function({$,esc,context}){
   const note=s=>`<p class="watchHint">${esc(s)}</p>`;
   const tiles=new Set(),cache=new Map();
   let plan,demo,source,scene,panel,frame,clock,alarm,refCount;
+  let sampled,confirmed,lastLife;
   function clear(){
+    sampled=lastLife=null;confirmed=false;
     clearTimeout(alarm);
     plan=source=scene=panel=frame=clock=refCount=null;
     demo='';tiles.clear();cache.clear();
@@ -28,6 +30,11 @@ window.LensWatchUI=function({$,esc,context}){
           <button id="watchExit" class="bare">退出演练</button></div>
       </div>
       <div class="watchReadout" id="watchReadout"></div>
+      <div class="watchLife" id="watchLife" hidden>
+        <div class="lifeHint" id="watchLifeNote"></div>
+        <button id="watchLifeApply" class="selected"></button>
+        <button id="watchLifeRestore" class="bare">撤销本帧</button>
+      </div>
       <div class="watchStage">
         <strong id="watchName"></strong>
         <select id="watchStage" aria-label="仅切换提醒关卡"></select>
@@ -58,6 +65,7 @@ window.LensWatchUI=function({$,esc,context}){
         <p>先核对关卡，再用开局、转场或某只敌人的出现作为零点。秒数填从零点到这帧的游戏内时间。若刚看到它，填 0。切换关卡仅影响本页。总数相同的关卡可能有多种。</p>
         <p>连续读取时，按相邻画面的倍速和暂停按钮估算。时间区间只反映采样和同帧次序。选人慢速、卡顿、切屏及两帧内多次变速均可能偏移，请按出怪重新校时。暂停读取后只看最后一帧。</p>
         <p>箭头是站位朝向，虚线是所示路线。按目标仍存活、没有阻挡时的速度估计进门。不会读取场上血条、已有站位或技能。手选假设可以部署，费用优先用已匹配卡片。排除的格子只在本次当前分支有效。</p>
+        <p>有压血或满血藏品时，可确认本帧的目标生命用于当前建议。更换读数即失效。生命上限与开战护盾只取本场手填值。只在本窗口重算，不改本局。</p>
         <p>只看所选序列，未定随机组、召唤与其他分支不并入。阵雷按主场开局推算。试排比较单名目标，未计算全场协同，不能据此判断整局胜率。</p>
       </details>`;
     $('watchStage').onchange=e=>setup(e.target.value);
@@ -109,7 +117,52 @@ window.LensWatchUI=function({$,esc,context}){
     $('watchBranch').innerHTML=list.map(i=>option(i,T.branchName(v.board,i),i===(source.branch??-1))).join('');
     branch(source.branch??-1);
   }
+
+  function stageLife(){
+    const val=source.life;
+    sampled=null;
+    confirmed=false;
+    $('watchLife').hidden=!val;
+    if(!val)return;
+    $('watchLifeApply').hidden=!val.report.needs.some(g=>g!=='shield');
+    $('watchLifeApply').onclick=()=>{
+      const now=panel?.meter?.life;
+      if(!Number.isInteger(now)||now<1||$('watchLifeApply').disabled)return;
+      sampled=now;confirmed=true;
+      cache.clear();paint();
+    };
+    $('watchLifeRestore').onclick=()=>{sampled=null;confirmed=false;cache.clear();paint();};
+  }
+  // Read-only overlay for this exact reading. A mismatch, lost frame,
+  // scene change or new life total invalidates any previous confirmation.
+  function liveRoster(m,reason){
+    if(!source.life)return source.crew;
+    const ref=source.life,{raw,report}=ref;
+    const hp=report.needs.some(key=>key!=='shield');
+    const v=m?.life,valid=Number.isInteger(v)&&v>0&&v<=999&&!reason;
+    if(confirmed&&(!valid||sampled!==v)){
+      sampled=null;cache.clear();
+    }
+    const bad=valid&&raw.max!=null&&v>raw.max;
+    const conflict=valid&&hp&&v!==raw.current;
+    const lost=confirmed&&sampled==null;
+    const differing=!sampled&&(lost||conflict);
+    const current=sampled??(differing?null:raw.current);
+    if(lastLife!==current){lastLife=current;cache.clear();}
+    if(ref.temp?.raw?.current!==current)ref.temp=source.roster(current);
+    const info=ref.temp;
+    $('watchLifeApply').disabled=!valid||bad||sampled===v;
+    $('watchLifeApply').textContent=sampled?'已用本帧生命 '+sampled:'按本帧生命重算';
+    $('watchLifeRestore').hidden=!confirmed;
+    const summary=(hp?'目标生命 '+(current??'?')+'/'+(raw.max??'?')+' · ':'')+
+      (bad?'读数超过上限，先核对上限。':sampled?'只对当前读数生效。':
+        differing?'生命变化或未读清，暂停相关加成。':'使用本场手填条件。');
+    $('watchLifeNote').innerHTML=esc(summary)+window.LensLifeUI.status(esc,info.report);
+    return info.crew;
+  }
+
   function branch(trigger){
+    stageLife();
     tiles.clear();cache.clear();
     const v=source.view;
     scene=T.assemble(v,{trigger});
@@ -207,6 +260,7 @@ window.LensWatchUI=function({$,esc,context}){
     const reason=frame?.stale?'画面更新超时，请重新校时':W.problem(scene,m);
     const invalid=reason||frame.live&&W.rate(m)==null&&'看不清倍速或暂停状态，请重新校时';
     $('watchSync').disabled=!!invalid;
+    const team=liveRoster(m,invalid);
     if(demo){
       $('watchRate').textContent='切至 '+(m.speed===1?2:1)+'×';
       $('watchPause').textContent=m.paused?'继续':'暂停';
@@ -241,7 +295,7 @@ window.LensWatchUI=function({$,esc,context}){
       (door?moment(door,t,true):note('本段没有可估算的进门目标'))+
       (warningsText?note(warningsText):'');
     const state=scene.part==='final'&&!plan?{note:'无忧觉仅可部署已送达的干员。请从授法决战页识图。'}:
-      W.suggest(scene,t,panel,source.crew,$('watchOperator').value,tiles,cache);
+      W.suggest(scene,t,panel,team,$('watchOperator').value,tiles,cache);
     const {pick}=state;
     const move=pick?.move,focus=pick?.route||t.focus;
     const map=$('watchMap');

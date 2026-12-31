@@ -1,6 +1,6 @@
 'use strict';
 window.LensOfferView=function({$,esc,Engine,Field,Ops,book,rules,db,items,relicInfo,stateOf,dialog,close,baseState,pick,read}){
-  const M=window.LensOfferRules;
+  const M=window.LensOfferRules,Life=window.LensLifeUI;
   const model=M.create({Engine,Field,Ops,book,rules,db});
   const T=window.RLRelicTiers,tiers=T.create(items.keys());
   const options=(list,current)=>list.map(([v,label])=>`<option value="${esc(v)}"${v===current?' selected':''}>${esc(label)}</option>`).join('');
@@ -26,19 +26,18 @@ window.LensOfferView=function({$,esc,Engine,Field,Ops,book,rules,db,items,relicI
   }
 
   function bars(result,goal){
-    if(result.mode!=='choice'||result.lines.length!==2||result.lines.some(r=>r.blocked)||
+    if(result.mode!=='choice'||result.lifePending||result.lines.length!==2||result.lines.some(r=>r.blocked)||
         result.hasInspiration&&!result.before.field.inspiration)return '';
     const rows=result.lines.map(row=>{
-      const {picks,end}=row.after.line;
-      const value=goal==='skill'?picks[0]?.ready:goal==='attack'?
-        row.after.units.find(x=>x.name===picks[0]?.name)?.v.atk:end;
+      const value=M.metric(row,result.before.line.picks[0]?.name,goal);
       return {name:row.name,value};
     });
     const max=Math.max(...rows.map(row=>row.value));
     if(!rows.every(row=>Number.isFinite(row.value))||!(max>0))return '';
-    const title=goal==='skill'?'首人技能就绪':goal==='attack'?'首人面板攻击':'所选干员全部到位';
-    return `<div class="offerBars"><div>${title} · ${goal==='attack'?'越高越好':'越短越早'}</div>${rows.map((row,i)=>
-      `<div class="offerMeter"><span>${i?'右':'左'}　${esc(row.name)}</span><span class="offerTrack"><i style="width:${(row.value/max*100).toFixed(2)}%"></i></span><b>${goal==='attack'?row.value:timeLabel(row.value)}</b></div>`).join('')}</div>`;
+    const attr=M.stat(goal);
+    const title=goal==='skill'?'首人技能就绪':attr?'首人面板'+attr[1]:'所选干员全部到位';
+    return `<div class="offerBars"><div>${title} · ${attr?'越高越好':'越短越早'}</div>${rows.map((row,i)=>
+      `<div class="offerMeter"><span>${i?'右':'左'}　${esc(row.name)}</span><span class="offerTrack"><i style="width:${(row.value/max*100).toFixed(2)}%"></i></span><b>${attr?row.value:timeLabel(row.value)}</b></div>`).join('')}</div>`;
   }
 
   function teamChange(delta){
@@ -72,19 +71,22 @@ window.LensOfferView=function({$,esc,Engine,Field,Ops,book,rules,db,items,relicI
 
   function attach(host,state,mode,names,meta={}){
     const swap=mode==='exchange',team=state.squad.slice();
-    const fields={inspiration:state.field?.inspiration||'',ore:state.ore||0,goal:'start',
+    const fields={inspiration:state.field?.inspiration||'',ore:state.ore||0,goal:meta.goal||'start',
       first:team[0]||'',second:team[1]||''};
     const choices=team.map(n=>[n,n]);
     const keyRows=team.length?control('first','先部署',choices,fields.first)+
       (team.length>1?control('second','再部署',[['','只看第一人'],...choices],fields.second):''):'';
-    const target=!swap&&team.length?control('goal','优先比较',[['start','入场时间'],['skill','首人开技'],['attack','首人攻击']],fields.goal):'';
+    const target=!swap&&team.length?control('goal','优先比较',[['start','入场时间'],['skill','首人开技'],['attack','首人攻击'],['hp','首人生命'],['defense','首人防御'],['resist','首人法抗'],['speed','首人攻速']],fields.goal):'';
     host.classList.add('offerTools');
     host.innerHTML=`<div class="offerHead"><b>${swap?'失与得 · 逐件换出':'灵光乍现 · 二选一'}</b>
       <span>${esc(state.name)}${state.hard?' · 紧急':''}　N${state.d}</span></div>
       <div class="offerFields">${keyRows}${target}
         ${control('inspiration','入场灵感',[['','待核对'],['no','没用'],['yes','用了']],fields.inspiration)}
         <label>当前源石锭<input type="number" min="0" max="999" value="${fields.ore}" data-cfg="ore"></label>
-      </div><div data-decision></div>`;
+      </div>
+      ${Life.controls(state.field?.life,'offer')}
+      <label class="lifeGain" hidden><input type="checkbox" data-immediate>拿到藏品就开战，计入新获得的生命和护盾</label>
+      <div data-decision></div>`;
     const cfg=key=>host.querySelector('[data-cfg="'+key+'"]');
     let labels=names.slice(),details=meta;
     const selected=host.querySelector('[data-decision]');
@@ -93,7 +95,10 @@ window.LensOfferView=function({$,esc,Engine,Field,Ops,book,rules,db,items,relicI
       if(cfg('second')){
         for(const opt of cfg('second').options)opt.disabled=opt.value===fields.first;
       }
-      const result=model.compare(state,mode,labels,{...fields,order});
+      const life=Life.read(host),instant=host.querySelector('[data-immediate]');
+      const result=model.compare(state,mode,labels,{...fields,life,order,immediate:instant.checked,invalidLife:Life.invalid(host)});
+      instant.parentNode.hidden=!result.canProject;
+      Life.update(host,result.report,life,esc);
       const r=result,advice=M.advise(result,fields.goal),{a}=r.before;
       cfg('inspiration').parentElement.hidden=!r.hasInspiration||!team.length;
       cfg('ore').parentElement.hidden=!team.length||![...r.bag,...labels].some(n=>items.has(n)&&(items.get(n)?.m.speed||rules[n]?.some(q=>q.stack==='gold')));
@@ -111,7 +116,10 @@ window.LensOfferView=function({$,esc,Engine,Field,Ops,book,rules,db,items,relicI
         <small class="offerLimit">${esc(para+headsup+why+' 只在这里试算，源石锭和条件不会写回本局。')}</small>`;
       return r;
     }
+    Life.bind(host,refresh);
+    host.oninput=e=>{if(e.target.matches('input[data-life]'))refresh();};
     host.onchange=e=>{
+      if(e.target.matches('[data-life],[data-immediate]')){refresh();return;}
       const k=e.target.dataset.cfg;
       if(!k||!Object.hasOwn(fields,k))return;
       const last=fields.first;
@@ -126,6 +134,17 @@ window.LensOfferView=function({$,esc,Engine,Field,Ops,book,rules,db,items,relicI
     return (newLabels,info={})=>{labels=newLabels.slice();details=info;return refresh();};
   }
 
+
+  function lifeSample(){
+    const s={...baseState(),name:'朝谒',depth:5,d:18,
+      relics:['国王的新枪','国王的延伸','魔王的旗帜','魔王的床榻','魔王的祭器','湖中神盾'],
+      squad:['伊内丝','逻各斯','维什戴尔','黍','山','夜莺']};
+    for(const name of s.squad)s.details[name]={phase:2,level:90,skill:['伊内丝','山'].includes(name)?2:3,
+      rank:10,potential:1,trust:100,known:true};
+    s.field.life={current:1,max:1,shield:'yes'};
+    return s;
+  }
+
   function scenario(){
     const s={...baseState(),name:'朝谒',depth:5,d:18,relics:['巴别塔誓言'],ore:35,
       squad:['锏','维什戴尔','夜莺']};
@@ -134,31 +153,35 @@ window.LensOfferView=function({$,esc,Engine,Field,Ops,book,rules,db,items,relicI
     return s;
   }
   function open(mode='choice',demo=false){
+    const sample=mode==='life';
+    if(sample){mode='choice';demo=true;}
     const swap=mode==='exchange';
-    const state=demo?scenario():stateOf();
+    const state=sample?lifeSample():demo?scenario():stateOf();
     const example=['古怪的长笛','微缩舞台模型','无主的回忆','红色蝴蝶结','魔王的祭器','“小格兰法洛”','药枚','羽兽肝酱','美愿时代的留恋','热水壶'];
-    const list=swap?(demo?example:state.relics.filter(n=>!T.support.has(n))):(demo?['老近卫军之锋','原始痕迹']:['','']);
+    const list=sample?['诸王的冠冕','老蒲扇']:swap?(demo?example:state.relics.filter(n=>!T.support.has(n))):(demo?['老近卫军之锋','原始痕迹']:['','']);
     const choices=[...items.keys()].filter(n=>!T.support.has(n)&&(!tiers.expected(n,state.d)||tiers.expected(n,state.d)===n))
       .sort((a,b)=>a.localeCompare(b,'zh-CN'));
     const editable=swap?'':
       `<div class="offerInputs">${list.map((n,i)=>`<label>${i?'右':'左'}侧藏品<input type="text" autocomplete="off" maxlength="90" placeholder="输入名称，或从列表选择" value="${esc(n)}" list="lootNames" data-side="${i}"></label>`).join('')}</div>
       <datalist id="lootNames">${options(choices.map(n=>[n,n]),'')}</datalist>`;
     dialog(demo?'藏品取舍 · 独立示例':'藏品取舍',`<div id="offerManual">
-      <div class="offerSwitch"><button type="button" data-mode="choice" aria-pressed="${!swap}">二选一</button>
+      <div class="offerSwitch"><button type="button" data-mode="choice" aria-pressed="${!swap&&!sample}">二选一</button>
         <button type="button" data-mode="exchange" aria-pressed="${swap}">失与得</button>
+        <button type="button" data-health aria-pressed="${sample}">压血示例</button>
         <button type="button" data-other>${demo?'用我的队伍':'看 N18 示例'}</button>
         <button type="button" data-photo>读截图</button></div>
-      <p class="tiny">${demo?'示例队伍精二 90、信赖 100、潜一、三技能专三，无模组，持有巴别塔誓言。不会改动本局。':
+      <p class="tiny">${sample?'把目标生命从 1/1 改成 2/3，看看哪件能提高攻击。六职业队伍精二 90、潜一、信赖 100，伊内丝和山用二技能，其余三技能，均专三。':demo?'示例队伍精二 90、信赖 100、潜一、三技能专三，无模组，持有巴别塔誓言。不会改动本局。':
         swap?'只在背包里试算。实际可交换的物品请以画面为准。':'已选难度的常规版本列在下拉框里，其他版本可填完整名称。'}</p>
       ${editable}<div id="trialOffers"></div><div id="saveOffer" class="row"></div></div>`);
     const el=$('offerManual');
     el.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>open(b.dataset.mode,demo));
+    el.querySelector('[data-health]').onclick=()=>open('life');
     el.querySelector('[data-other]').onclick=()=>open(mode,!demo);
     el.querySelector('[data-photo]').onclick=()=>{close();read();};
     if(swap&&!list.length){
       $('trialOffers').innerHTML='<p class="offerHint">背包还没有收藏品。可以先读失与得截图，或试试 N18 示例。</p>';return;
     }
-    const update=attach($('trialOffers'),state,mode,list);
+    const update=attach($('trialOffers'),state,mode,list,{goal:sample?'attack':'start'});
     if(!swap){
       const current=list.slice();
       const refresh=()=>{

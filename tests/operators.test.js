@@ -192,8 +192,8 @@ test('诡谲断章限定项、职业论断和王关条件分开生效',()=>{
 });
 
 test('所有修正都对应已有藏品，叠层受实际限制',()=>{
-  assert.equal(Object.keys(R).length,143);
-  assert.equal(Object.values(R).flat().length,174);
+  assert.equal(Object.keys(R).length,151);
+  assert.equal(Object.values(R).flat().length,184);
   assert.ok(Object.keys(R).every(n=>db.relics.some(v=>v.name===n)));
   for(const rule of Object.values(R).flat())assert.ok(F.label(rule));
   const f=F.config({counts:{'圆石祭坛':999,'乱填':8},thought:-1},R);

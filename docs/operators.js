@@ -47,6 +47,25 @@ function normalize(book,name,input={}){
   return ready;
 }
 
+// First frame reaching the cost with passive regeneration and discrete
+// +1 SP ticks. A recharge starting after a cast retains deployment phase.
+function recharge(need,rate,period=0,elapsed=0,fps=30){
+  if(![need,rate,period,elapsed,fps].every(Number.isFinite)||fps<=0)return null;
+  if(need<=0)return 0;
+  if(!(rate>0))return null;
+  const first=Math.ceil(need*fps/rate-1e-7);
+  if(!Number.isSafeInteger(first))return null;
+  if(!(period>0))return first/fps;
+  const count=t=>Math.floor(t/period+1e-8);
+  const base=count(elapsed);
+  let a=0,b=first;
+  while(a<b){
+    const mid=a+Math.floor((b-a)/2),t=mid/fps;
+    const available=t*rate+count(elapsed+t)-base;
+    if(available+1e-8>=need)b=mid;else a=mid+1;
+  }
+  return b/fps;
+}
 function skillData(op,c){
   if(!c.skill)return null;
   const a=op.skills[c.skill-1],r=a.ranks[c.rank-1];
@@ -148,7 +167,7 @@ function readiness(skill){
 function rotate(cells,dir){
   return cells.map(([x,y])=>dir===1?[-y,x]:dir===2?[-x,-y]:dir===3?[y,-x]:[x,y]);
 }
-const api={moduleChoices,moduleFor,normalize,profile,trait,tags,has,clean,describe,readiness,rotate,fields};
+const api={recharge,moduleChoices,moduleFor,normalize,profile,trait,tags,has,clean,describe,readiness,rotate,fields};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensOps=api;
 })(globalThis);

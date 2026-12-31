@@ -122,7 +122,14 @@ function pay(wallet,spec,after=0,spacing=.8){
   }
   return {cap,rate,spread:wallet.spread,dp:Math.max(0,dp-cost),at,available:at+spacing,credits:pending};
 }
-const api={descriptor,power,harm,budget,pay,tick};
+// Healing from 国王的延伸 arrives in discrete pulses, not every frame.
+function pulseHP(u,from,to,cap=u.v.hp){
+  const m=u.field;
+  if(!m?.everyHP||to<=from)return 0;
+  const count=t=>Math.floor(Math.max(0,t)/m.everyHP+1e-8);
+  return (count(to)-count(from))*m.hpTick*cap;
+}
+const api={recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
 if(common)module.exports=api;
 else root.LensCombat=api;
 })(globalThis);

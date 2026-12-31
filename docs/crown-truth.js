@@ -320,8 +320,11 @@ function create(party,all,places,h,plan){
       if(!alive(p))continue;
       if(p.using&&p.off<=t)conclude(p,t,'结束');
       if(!p.up)continue;
-      if(p!==doctor&&!p.using&&t>p.at&&t>first&&p.casts.at(-1)?.end!==t/FPS)
-        charge(p,p.u.skill.rate/FPS);
+      if(!p.using&&t>p.at&&t>first&&p.casts.at(-1)?.end!==t/FPS){
+        if(p!==doctor)charge(p,p.u.skill.rate/FPS);
+        const every=p.u.field?.everySP;
+        if(every&&(t-p.at)%frame(every)===0)charge(p,1);
+      }
     }
     if(!doctor||!alive(doctor))return;
     if(pending&&pending.at<=t){

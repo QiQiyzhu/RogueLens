@@ -36,7 +36,8 @@ function advance(p,now,dt){
     p.form={...m.form,atk:Math.max(s.idle.atk,m.form.atk-.1*p.kills*m.form.stack)};
   }
   const recovery=(p.form.regen+(p.u.field?.regenPct||0))*p.cap+(p.u.field?.regen||0);
-  if(recovery)p.life=Math.min(p.cap,p.life+recovery*dt);
+  const extra=p.u.field?.everyHP?C.pulseHP(p.u,now-dt-m.at,now-m.at,p.cap):0;
+  if(recovery||extra)p.life=Math.min(p.cap,p.life+recovery*dt+extra);
   p.held=0;
 }
 function injured(p,n,now,by){

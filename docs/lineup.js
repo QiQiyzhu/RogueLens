@@ -1,5 +1,66 @@
 'use strict';
+
+window.LensLifeUI=(()=>{
+  const F=window.LensField;
+  const presets=['1/1','1/3','2/3','2/2'];
+  function controls(cfg,prefix){
+    const v=F.life(cfg);
+    const input=(name,label,field)=>`<label>${label}<input type="number" inputmode="numeric" id="${prefix}${name}" data-life="${field}" min="1" max="999" step="1" value="${v[field]??''}" placeholder="待核对"></label>`;
+    return `<section class="lifeTools" data-life-box>
+      <div class="lifeFields">${input('Now','目标生命','current')}${input('Max','生命上限','max')}
+        <label>开战时有护盾<select data-life="shield" id="${prefix}Shield">${[['','待核对'],['yes','有护盾'],['no','无护盾']].map(([k,t])=>
+          `<option value="${k}"${v.shield===k?' selected':''}>${t}</option>`).join('')}</select></label>
+        <div class="lifePresets">${presets.map(l=>`<button type="button" data-life-set="${l}">${l}</button>`).join('')}</div>
+      </div>
+      <div class="lifeHint" data-life-hint></div>
+    </section>`;
+  }
+  function read(root){
+    const v={};
+    for(const el of root.querySelectorAll('[data-life]')){
+      if(el.type==='number')v[el.dataset.life]=el.value===''?null:el.valueAsNumber;
+      else v[el.dataset.life]=el.value;
+    }
+    return F.life(v);
+  }
+  function invalid(scope){
+    return [...scope.querySelectorAll('[data-life]')].some(el=>!el.parentNode.hidden&&!el.validity.valid);
+  }
+  function bind(scope,changed){
+    for(const el of scope.querySelectorAll('[data-life-set]'))el.onclick=()=>{
+      const [a,b]=el.dataset.lifeSet.split('/');
+      scope.querySelector('[data-life="current"]').value=a;
+      scope.querySelector('[data-life="max"]').value=b;
+      changed();
+    };
+  }
+  function status(esc,report){
+    const row=(items,label,cl)=>items.length?`<span class="${cl}"><b>${label}</b>${esc(items.join('、'))}</span>`:'';
+    return row(report.active,'已生效','on')+row(report.off,'未满足','off')+row(report.unknown,'待核对','todo');
+  }
+  function update(root,report,raw,esc,extra=''){
+    const box=root.querySelector('[data-life-box]');
+    if(!box)return false;
+    const hp=report.needs.some(x=>x!=='shield');
+    box.hidden=!report.needs.length;
+    for(const el of box.querySelectorAll('[data-life]')){
+      el.parentNode.hidden=el.dataset.life==='shield'?!report.needs.includes('shield'):!hp;
+    }
+    box.querySelector('.lifePresets').hidden=!hp;
+    for(const el of box.querySelectorAll('[data-life-set]'))
+      el.setAttribute('aria-pressed',String(el.dataset.lifeSet===raw.current+'/'+raw.max));
+    const message=invalid(box)?'目标生命和上限请填 1 到 999 的整数，未知可留空。':
+      hp&&report.error?'当前目标生命不能超过上限，请核对这两个数。':'';
+    box.querySelector('[data-life-hint]').innerHTML=message?`<span role="alert" class="todo">${message}</span>`:
+      status(esc,report)+extra;
+    return !!message;
+  }
+  return {controls,read,invalid,update,status,bind};
+})();
+
 window.LensLineup=function makePanel({stateOf,viewOf,book,Ops,FX,db,dialog,$,opts,esc,b,commit}){
+  const Life=window.LensLifeUI;
+  const requirements=cfg=>FX.condition(cfg.life,db,stateOf().relics);
   const time=t=>t==null?'待定':Number(t.toFixed(2))+' 秒';
   const effective=()=>FX.roster(Ops,book,db,stateOf(),viewOf());
   const rules=()=>stateOf().relics.flatMap(name=>(db[name]||[]).map(rule=>({name,rule})));
@@ -16,14 +77,17 @@ window.LensLineup=function makePanel({stateOf,viewOf,book,Ops,FX,db,dialog,$,opt
     const cfg=FX.config(stateOf().field,db),arr=rules();
     const pick=arr.filter(({rule:r})=>r.stack==='count');
     const data=stateOf(),special=data.relics.some(n=>n.endsWith('之谜'));
-    if(!pick.length&&!special&&!arr.some(({rule:r})=>r.inspiration||r.stack==='thought'))return '';
+    const needs=requirements(cfg).needs.length;
+    if(!needs&&!pick.length&&!special&&!arr.some(({rule:r})=>r.inspiration||r.stack==='thought'))return '';
     return `<div class="line"></div><h3>本次作战条件</h3>
+      ${needs?Life.controls(cfg.life,'life')+'<small>按这场战斗的数值填写。未知可留空，换关后清空。护盾看开战时的状态。</small>':''}
       ${special?`<label class="pair">本关位于诡谲断章<input type="checkbox" id="isEpisode" ${cfg.episode?'checked':''}></label>`:''}
       ${arr.some(({rule:r})=>r.stack==='thought')?`<label class="pair">携带思绪数量<input type="number" min="0" max="99" id="thoughts" value="${cfg.thought}"></label>`:''}
       ${pick.map(({name,rule:r})=>`<label class="pair">${esc(name)} · 叠加层数<input type="number" min="0" max="${r.max}" data-layers="${esc(name)}" value="${cfg.counts[name]||0}"></label>`).join('')}`;
   }
   function read(){
     const cfg=FX.config(stateOf().field,db);
+    if($('modalBody').querySelector('[data-life-box]'))cfg.life=Life.read($('modalBody'));
     if($('isEpisode'))cfg.episode=$('isEpisode').checked;
     if($('inspired'))cfg.inspiration=$('inspired').value;
     if($('squadBonus')){
@@ -44,6 +108,8 @@ window.LensLineup=function makePanel({stateOf,viewOf,book,Ops,FX,db,dialog,$,opt
     if(m.pen)details.push('忽略 '+Math.round(100*m.pen)+'% 防御');
     if(m.spHit)details.push('攻击额外回技 '+m.spHit);
     if(m.spHurt)details.push('受击额外回技 '+m.spHurt);
+    if(m.everySP)details.push('每 '+m.everySP+' 秒补 1 技力');
+    if(m.everyHP)details.push('每 '+m.everyHP+' 秒回复约 '+Math.round(v.hp*m.hpTick)+' 生命');
     if(m.pulses)details.push(m.pulses.map(t=>'每 '+t+' 秒补 1 技力').join('、'));
     if(a.start!==v.hp)details.push('落地生命约 '+a.start);
     const skillLabel=!s?'无技能':s.type==='passive'?'被动':s.source==='time'?s.initial+'/'+s.sp+' · 每秒 '+s.rate+' 技力':Ops.readiness(s);
@@ -60,14 +126,19 @@ window.LensLineup=function makePanel({stateOf,viewOf,book,Ops,FX,db,dialog,$,opt
   function show(){
     const v=viewOf(),list=effective().sort((x,y)=>(x.entry??Infinity)-(y.entry??Infinity));
     const selected=stateOf().relics;
+    const cfg=FX.config(stateOf().field,db),check=requirements(cfg);
     const missing=selected.filter(n=>n!=='惧傲之谜'&&!db[n]&&!Object.keys(v.relics.find(q=>q.name===n)?.m||{}).length);
     dialog('本局队伍面板',`<div id="fieldBox">
       <div class="between"><b>${esc(v.s.name)} · N${v.d} · ${v.dp??'未知'} 起始费</b>${b('relicCondition','修改条件','selected')}</div>
       <p class="tiny">按单独首发排序，先不扣队友费用。默认自然回费 ${list[0]?.dpRate??1}/秒。攻击回复和受击回复取决于实战，未换算成固定时刻。</p>
+      ${check.needs.length?`<div class="lifeHint"><b>目标生命 ${cfg.life.current??'?'}/${cfg.life.max??'?'}</b>${Life.status(esc,check)}</div>`:''}
       ${list.map(card).join('')||'<p>请先选本场出战干员。</p>'}
       <div class="note"><small>同类百分比按加法估算。仅计算列出的修正，协议按当前队伍职业人数估算。未覆盖天赋光环、战中触发或特殊叠加，预设值可点「改练度」核对。</small>
       ${missing.length?`<p class="tiny">未作数值计算的藏品　${esc(missing.join('、'))}</p>`:''}</div>
       </div>`);
   }
-  return {show,hint,inputs,read,effective};
+  function lifeCheck(cfg){
+    return Life.update($('modalBody'),requirements(cfg),cfg.life,esc);
+  }
+  return {show,hint,inputs,read,effective,lifeCheck};
 };

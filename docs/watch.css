@@ -1,5 +1,7 @@
 #battleWatch{margin:0 0 12px;padding:12px;background:#161f25;border-radius:10px;border:1px solid #35454c;font-size:13px;color:#c4d3db;line-height:1.5}
 #battleWatch *{min-width:0}
+.watchLife{margin-bottom:8px;padding:7px 10px;background:#1e2b30;border-radius:7px}
+.watchLife button{margin:4px 0 1px}
 #battleWatch select,#battleWatch button,#battleWatch input{max-width:100%;font-size:13px;padding:7px 9px;line-height:1.3}
 #battleWatch .bare{color:#a3b7c5;border:1px solid #394952}
 #battleWatch .bare:hover:not(:disabled){color:var(--mint);border-color:var(--mint)}

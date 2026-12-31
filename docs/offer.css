@@ -80,3 +80,28 @@
  .offerWave small+strong{margin-top:6px}
  .offerBars{padding-top:0}
 }
+
+.lifeTools{border:1px solid var(--line);border-radius:8px;margin:9px 0 7px;padding:8px 10px;background:#171e23}
+.lifeFields,.lifePresets,.lifeGain{display:flex;gap:7px;align-items:end;flex-wrap:wrap}
+.lifeFields label{flex:1 1 90px;font-size:12px;color:#adb9c3;min-width:0}
+#modalBody .lifeFields label{margin:0}
+.lifeFields input,.lifeFields select{box-sizing:border-box;width:100%;display:block;margin-top:4px;padding:6px 8px;font-size:13px;min-width:0;color:var(--f);font-variant-numeric:tabular-nums}
+.lifePresets{gap:4px}
+.lifePresets button{font-family:var(--mono);font-size:13px;padding:7px 10px}
+.lifePresets [aria-pressed=true]{background:#43352b;color:#ffc699;border-color:#916040}
+.lifeHint{font-size:12px;line-height:1.65;color:var(--muted);overflow-wrap:anywhere}
+.lifeHint span{display:block;margin-block:4px}
+.lifeHint span b{font-weight:500;border-radius:4px;padding:2px 4px;margin-right:7px;background:#30363c}
+.lifeHint .on b{background:#203d37;color:var(--mint)}
+.lifeHint .todo,.lifeTools input:invalid{color:var(--red)}
+.lifeHint .todo b{background:#462d30}
+.lifeGain{gap:6px;align-items:center;font-size:12px;color:var(--gold)}
+.lifeGain input{margin:0;accent-color:var(--mint)}
+@media(max-width:620px){
+ .lifePresets{flex:1 0 100%;gap:6px}
+ .lifePresets button{flex:1}
+ .lifeFields label{flex-basis:78px}
+ .lifeFields input{padding-inline:5px}
+ .lifeTools{padding-inline:6px}
+ .offerSwitch{gap:5px}
+}

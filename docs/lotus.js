@@ -319,9 +319,10 @@ function activate(p,foes,t,h){
 function finish(p,t,h){
   p.casts.at(-1).end=t/h.fps;
   p.using=false;p.cover=p.m.idle;p.form=p.m.spec.idle;p.placed=t/h.fps;
+  p.extraSP=0;
   const s=p.u.skill;
   p.next=s?.source==='time'&&s.rate>0&&!p.m.spec.grant?
-    t+step(s.sp/s.rate,h.fps):Infinity;
+    t+step(C.recharge(s.sp,s.rate,s.everySP,(t-p.at)/h.fps,h.fps),h.fps):Infinity;
 }
 function activeHit(p,t,h){
   if(!p.using)return;
@@ -527,7 +528,13 @@ function act(p,foes,t,h){
     }
   }else if(p.kit.gear.sp&&p.next<Infinity&&t<p.next&&
            (p.u.name==='逻各斯'||p.u.name==='蕾缪安'&&alive(targets[0]))){
-    p.next=Math.max(t+1,p.next-step(p.kit.gear.sp/(p.u.skill?.rate||1),h.fps));
+    const s=p.u.skill;
+    if(s?.everySP&&s.rate>0){
+      p.extraSP=(p.extraSP||0)+p.kit.gear.sp;
+      const base=step(p.placed,h.fps),need=(p.casts.length?s.sp:s.need)-p.extraSP;
+      const dt=C.recharge(need,s.rate,s.everySP,(base-p.at)/h.fps,h.fps);
+      p.next=Math.max(t+1,Math.min(p.next,base+step(dt,h.fps)));
+    }else p.next=Math.max(t+1,p.next-step(p.kit.gear.sp/(s?.rate||1),h.fps));
   }
 }
 function rng(seed){
@@ -968,7 +975,8 @@ function protocolCheck(w,opts,roster,context){
     const s=m.spec,u=s.u,f={...u.field},v={...u.v};
     if(!u.protocols?.length)return m;
     for(const {name,rule,count} of u.protocols){
-      const actual=used.filter(k=>rule.jobs.includes(k.op.job)).length;
+      const actual=rule.stack==='jobs'?new Set(used.map(k=>k.op.job)).size:
+        used.filter(k=>rule.jobs.includes(k.op.job)).length;
       records.set(name,{name,count,actual});
       for(const k of ['atkPct','defPct','speed'])if(rule[k])f[k]-=rule[k]*(count-actual);
     }
@@ -1011,6 +1019,7 @@ function focus(moves,enemy,positions,waves,opts){
     const start=Math.max(p.at,last);
     const elapsed=Math.max(0,t-start);
     let amount=(recover+(p.self||0)*p.u.v.hp)*elapsed/fps;
+    if(direct&&p.u.field?.everyHP)amount+=C.pulseHP(p.u,(start-p.at)/fps,(t-p.at)/fps,p.maxLife??p.u.v.hp);
     if(angel?.regen){
       const a=Math.max(start,angel.at);
       const b=Math.min(t,angel.leave,angel.end==null?Infinity:step(angel.end,fps));
@@ -1024,6 +1033,7 @@ function focus(moves,enemy,positions,waves,opts){
   const places=new Map(all.map(p=>[p.m?.key??p.key,p]));
   const direct=opts.rules?.create(party,all,places,h,opts);
   if(direct)h.boost=direct.boost;
+  const timed=direct?[]:all.filter(p=>p.u.field?.everyHP);
   const visit=W.transportCheck(opts.rides,places);
   function board(t){
     for(const p of all)if(!p.dead&&!p.withdrew){
@@ -1034,6 +1044,9 @@ function focus(moves,enemy,positions,waves,opts){
     if(direct){
       for(const p of all)if(p.up)heal(p,t,t-1);
       direct.clock(t);
+    }else if(timed.length){
+      for(const p of timed)if(p.up&&(t-p.at)>0&&(t-p.at)%step(p.u.field.everyHP,fps)===0)
+        p.hp=Math.min(p.u.v.hp,p.hp+p.u.field.hpTick*p.u.v.hp);
     }
     if(visit){
       visit(t/fps);

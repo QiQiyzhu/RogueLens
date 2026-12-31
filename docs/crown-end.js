@@ -455,6 +455,9 @@ function timing(row,form,lock,ready,manual=false){
   const bank=balance(row);
   const plan={bank,ready,locked:!!lock,prior:!!actor,manual:false};
   if(lock){
+    const again=(cost,begin)=>u.skill.everySP?
+      C.recharge(cost,u.skill.rate,u.skill.everySP,begin-actor.at/FPS,FPS)??Infinity:
+      cost/Math.max(.01,u.skill.rate);
     const remain=actor.using?Math.max(0,actor.off/FPS-bar):0;
     if(active){
       if(remain>0)plan.ongoing=remain;
@@ -462,15 +465,15 @@ function timing(row,form,lock,ready,manual=false){
       if(actor.kind==='chimera'&&remain){
         plan.ready=Infinity;
       }else if(actor.special){
-        plan.ready=Math.max(ready,remain+(u.skill.sp-(actor.sp||0))/Math.max(.01,u.skill.rate));
+        plan.ready=Math.max(ready,remain+again(u.skill.sp-(actor.sp||0),bar+remain));
       }else if(actor.casts){
-        plan.ready=Math.max(ready,remain?remain+u.skill.sp/Math.max(.01,u.skill.rate):
+        plan.ready=Math.max(ready,remain?remain+again(u.skill.sp,bar+remain):
           (actor.next??0)/FPS-bar);
       }else{
         // The puller and Angelina have only one modelled cast.
         const path=row.set.path;
         const begin=u.name==='安洁莉娜'?path.order.angelAt:path.order.hit-1;
-        plan.ready=Math.max(ready,begin+u.skill.duration+u.skill.sp/Math.max(.01,u.skill.rate)-bar);
+        plan.ready=Math.max(ready,begin+u.skill.duration+again(u.skill.sp,begin+u.skill.duration)-bar);
       }
     }else{
       plan.ready=Math.max(ready,remain);

@@ -144,14 +144,30 @@ function pressAt(loc,deploy,rem,until,manual){
   if(spec.mode==='ammo')return C.tick(Math.max(ready,Math.min(...terms.filter(x=>x[1]>ready).map(x=>x[0]),until)));
   return bestWindow(terms,ready,spec.length);
 }
-function survival(u,r,form){
+function survival(u,r,form,elapsed){
   const dmg=Math.max(1,Math.max(r.enemy.power*.05,r.enemy.power-form.def));
   const period=r.enemy.interval||2;
   const regen=(u.field?.regen||0)+(form.regen+(u.field?.regenPct||0))*u.v.hp;
   const rate=dmg/period-regen;
-  const health=u.start??u.v.hp;
+  const every=u.field?.everyHP;
+  let health=u.start??u.v.hp;
+  if(every)health=Math.min(u.v.hp,health+C.pulseHP(u,0,elapsed));
   if(health<dmg)return Math.min(1,period*.5);
-  return rate<=0?18:Math.min(18,health/rate);
+  // The beam uses a mean damage rate. Do not spend a regeneration
+  // pulse before the unit has survived until the corresponding tick.
+  if(rate<=0)return 18;
+  if(every){
+    let now=0;
+    const first=(Math.floor(elapsed/every+1e-8)+1)*every-elapsed;
+    for(let due=first;due<18;due+=every){
+      health-=rate*(due-now);
+      if(health<=0)return Math.max(now,due+health/rate);
+      health=Math.min(u.v.hp,health+u.field.hpTick*u.v.hp);
+      now=due;
+    }
+    return Math.min(18,now+health/rate);
+  }
+  return Math.min(18,health/rate);
 }
 function mark(loc,wallet,prev,request,manual){
   const {spec,tracks}=loc,u=spec.u,at=wallet.at;
@@ -191,7 +207,7 @@ function mark(loc,wallet,prev,request,manual){
       const holds=active?t.canHold:t.canBlock;
       if(holds){
         const stance=active?form:idle;
-        delay=Math.min(survival(u,r,stance),until-t.at);
+        delay=Math.min(survival(u,r,stance,t.at-at),until-t.at);
         if(!active&&spec.flag)delay=Math.min(delay,Math.max(0,on-t.at));
         if(active&&!t.canBlock)delay=Math.min(delay,Math.max(0,off-t.at));
         const dps=(active?heavy:basic)/stance.interval;

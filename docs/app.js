@@ -75,13 +75,13 @@ function list(){
   $('floors').innerHTML=['全','1','2','3','4','5','6','首领','特'].map(i=>b('floor',i,i===floor?'selected':'',i)).join('');
   $('list').innerHTML=stageList($('query').value,floor);
 }
-function changeBattle(name){
-  if(name!==state.name)state.field=FX.battle(state.field,EffectData,state.relics,true);
+function changeBattle(name,hard=state.hard){
+  if(name!==state.name||hard!==state.hard)state.field=FX.battle(state.field,EffectData,state.relics,true);
   state.name=name;
 }
 function setStage(name,urgent=false){
   const s=STAGE.get(name);if(!s)return;
-  changeBattle(name);state.hard=!!urgent&&s.hasEmergency;state.depth=s.category==='狭路相逢'?voyage.duelFloor():0;
+  changeBattle(name,!!urgent&&!!s.hasEmergency);state.hard=!!urgent&&!!s.hasEmergency;state.depth=s.category==='狭路相逢'?voyage.duelFloor():0;
   if(state.other===name)state.other='';
   closeModal();if(screen!=='play')changeScreen('play');else main();
   if(!$('list').querySelector('.on')){floor='全';$('query').value='';list();}
@@ -103,7 +103,7 @@ function readRoute(){
   if(bridge || !location.hash || location.hash.length>800)return;
   const p=new URLSearchParams(location.hash.slice(1)), s=STAGE.get(p.get('stage'));
 
-  if(!s&&['choice','exchange'].includes(p.get('demo'))){
+  if(!s&&['choice','exchange','life'].includes(p.get('demo'))){
     offerUI.open(p.get('demo'),true);
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
@@ -147,7 +147,7 @@ function readRoute(){
   if(!s)return;
   const other=STAGE.get(p.get('vs'));
   const depth=(s,k)=>s&&(s.floor==='?'||s.floor.includes('/'))&&/^[1-7]$/.test(p.get(k))?Number(p.get(k)):0;
-  changeBattle(s.name);state.hard=!!s.hasEmergency&&p.get('hard')==='1';state.depth=depth(s,'floor');
+  changeBattle(s.name,!!s.hasEmergency&&p.get('hard')==='1');state.hard=!!s.hasEmergency&&p.get('hard')==='1';state.depth=depth(s,'floor');
   if(/^(?:[0-9]|1[0-8])$/.test(p.get('n')))state.d=+p.get('n');
   state.other=other&&other!==s?other.name:'';
   state.otherHard=!!state.other&&!!other.hasEmergency&&p.get('urgent')==='1';
@@ -432,6 +432,7 @@ function runSettings(){
     ${b('applyRun','应用到本局','wide primary')}`);
   $('modalBody').oninput=()=>{
     const settings=readSettings(),cfg=settings.field,chosen=FX.squadMode(cfg,state.d,settings.cluster);
+    $('modalBody').querySelector('[data-action="applyRun"]').disabled=lineup.lifeCheck(cfg);
     $('squadBonus').querySelector('option[value="spear20"]').disabled=state.d<9||settings.cluster;
     if(chosen!==cfg.band){$('squadBonus').value=chosen;cfg.band=chosen;}
     const fx=E.modifiers(state.d,settings,view.mode),more=FX.extras(cfg,state.d,settings.cluster);
@@ -441,6 +442,7 @@ function runSettings(){
       (fx.details.length?fx.details.map(x=>`<p>${esc(x)}</p>`).join(''):'<p>未启用额外修正。</p>')+
       `<p class="tiny">仅列本面板的变化。已选收藏品和难度另计。</p>`;
   };
+  window.LensLifeUI.bind($('modalBody'),()=>$('modalBody').oninput());
   for(const [id,v] of [['devFull',30],['devEmpty',0]]){
     $(id).onclick=()=>{
       for(const k of ['atk','def','hp'])$('dev_'+k).value=v;
@@ -480,7 +482,9 @@ const relicInfo=x=>{
   if(RT.support.has(x.name))return '支援道具 · '+x.usage+'。单独部署，未计入自动试排';
   const note=relicNotes[x.name]||E.modLabel(x.m);
   const fx=(EffectData[x.name]||[]).filter(rule=>!(x.m.cost&&rule.dp)&&!(x.m.speed&&rule.stack==='gold')).map(r=>'我方 '+FX.label(r));
-  const reward=window.LensOfferGuide.describe(window.RLGains,x.name);
+  const expanded=EffectData[x.name]?.some(r=>r.when||r.stack==='jobs');
+  const gift=window.LensOfferGuide.gain(window.RLGains,x.name);
+  const reward=expanded?(gift?'获取时 '+gift:''):window.LensOfferGuide.describe(window.RLGains,x.name);
   return [note,...fx,reward].filter(Boolean).join(' · ')||('仅记录 · '+(x.t.join(' / ')||'特殊效果'));
 };
 const wikiRelic=x=>link('https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴#'+encodeURIComponent(x.name.replace(/-[αβγ]$/,'')),'图鉴');
@@ -539,11 +543,20 @@ function relicPicker(){
   $('allTiers').onchange=relicOptions;
   relicOptions();
 }
+// A gain can change life outside the combat preview. Ask again on
+// acquisition, including screenshot imports. Never invent the outcome.
+function invalidateLife(added){
+  const gains=window.RLGains.gifts;
+  if(added.some(n=>gains[n]?.life||gains[n]?.maxLife||n==='国王的铠甲'||n==='王命凡形')){
+    state.field.life.current=state.field.life.max=null;
+  }
+  if(added.some(n=>gains[n]?.shield))state.field.life.shield='';
+}
 function toggleRelic(name){
   if(!RELIC.has(name))return;
   const family=RT.slot;
   const rm=state.relics.includes(name);
-  state.relics=state.relics.filter(x=>family(x)!==family(name));if(!rm)state.relics.push(name);
+  state.relics=state.relics.filter(x=>family(x)!==family(name));if(!rm){state.relics.push(name);invalidateLife([name]);}
   main();
 }
 
@@ -700,6 +713,7 @@ function pictureCommit(kind,list){
   const {next,added,changes}=RT.plan(state.relics,valid);
   if(!added.length&&!changes.length){toast('背包里已有这些物品');return;}
   const bag=[...state.relics],field=structuredClone(state.field);
+  invalidateLife(next.filter(n=>!bag.includes(n)));
   state.relics=next;
   state.field=FX.battle(state.field,EffectData,next);
   const note='识图新增 '+added.length+' 件'+(changes.length?' · 替换 '+changes.length+' 件':'');
@@ -732,10 +746,20 @@ function watchContext(plan,example,code){
   let s=state;
   if(local){
     const {name,hard}=local;
-    s={...state,name,hard,depth:name===state.name?state.depth:0};
+    const switched=name!==state.name||hard!==state.hard;
+    s={...state,name,hard,depth:name===state.name?state.depth:0,
+      field:FX.battle(state.field,EffectData,state.relics,switched)};
   }
   const v=E.advise(STAGE.get(s.name),CARD.get(s.name),s,D,[]);
-  return {view:v,crew:FX.roster(Ops,Book,EffectData,s,v),choices,code:(v.hard?'1':'0')+s.name};
+  const base=FX.life(s.field?.life);
+  const roster=current=>{
+    const raw=FX.life({...base,current}),field={...s.field,life:raw};
+    return {raw,report:FX.condition(raw,EffectData,s.relics),
+      crew:FX.roster(Ops,Book,EffectData,{...s,field},v)};
+  };
+  const initial=roster(base.current);
+  const life=initial.report.needs.length?initial:null;
+  return {view:v,crew:initial.crew,choices,life,roster,code:(v.hard?'1':'0')+s.name};
 }
 const reader=window.LensReader({watchContext,offerUI,book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target?(native.selection||1)+'|'+native.target:'',
   send:m=>bridge&&bridge.postMessage(m),apply:pictureCommit,stateOf:()=>state,esc,opts,$,
@@ -855,7 +879,7 @@ document.addEventListener('click',ev=>{
     case 'swap':{
       const {name,hard,other,otherHard}=state;changeBattle(other);state.hard=otherHard;state.other=name;state.otherHard=hard;[state.depth,state.otherDepth]=[state.otherDepth||0,state.depth];floor='全';$('query').value='';break;
     }
-    case 'mode':state.hard=v==='hard';break;
+    case 'mode':if(state.hard!==(v==='hard'))state.field.life=FX.life();state.hard=v==='hard';break;
     case 'otherMode':state.otherHard=v==='hard';break;
     case 'roster':roster();return;
     case 'checkRoster':roster(true);return;
@@ -895,7 +919,11 @@ document.addEventListener('click',ev=>{
     case 'lotusLab':closeModal();tryLotus();return;
     case 'teamStats':lineup.show();return;
     case 'relicCondition':case 'environment':runSettings();return;
-    case 'applyRun':Object.assign(state,readSettings());closeModal();main();return;
+    case 'applyRun':{
+      const settings=readSettings();
+      if(lineup.lifeCheck(settings.field))return;
+      Object.assign(state,settings);closeModal();main();return;
+    }
     case 'sandbox':sandbox();return;
     case 'sim':simulate(+v);return;
     case 'simNext':simulate((+v+1)%view.enemies.length);return;
