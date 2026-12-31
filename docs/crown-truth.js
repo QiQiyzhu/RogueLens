@@ -85,18 +85,19 @@ function interval(p,seconds,t,h){
   const chain=p.buffUntil>t?p.buffSpeed:0;
   const extra=p.kind==='oath'?p.kit.gear.attack_speed||0:0;
   const speed=Math.max(10,Math.min(600,v.speed+initial+chain+extra+(h.haste||0)));
-  return Math.max(1,Math.round(Math.max(.1,seconds)*100/speed*FPS));
+  return Math.max(1,(h.frameTime||Math.round)(Math.max(.1,seconds)*100/speed*FPS));
 }
 function firstInterval(p,seconds,h,healing){
   // Charge through one complete attack interval before the first SP or
   // hit. While healing, Tactical Coordination refreshes every jump.
   const own=healing?p.kit.two.attack_speed||0:0;
   const speed=Math.max(10,Math.min(600,p.u.v.speed+own+(h.haste||0)));
-  return Math.max(1,Math.round(seconds*100/speed*FPS));
+  return Math.max(1,(h.frameTime||Math.round)(seconds*100/speed*FPS));
 }
 function related(p,q){return p!==q&&alive(q)&&near(pos(p),pos(q));}
 function hurt(p,amount){p.hp-=amount;p.lost+=amount;}
 function heal(p,amount){
+  if(p.isFire){p.heals++;amount*=p.fraction;}
   const actual=Math.max(0,Math.min(cap(p)-p.hp,amount));
   p.hp+=actual;
   p.healed=(p.healed||0)+actual;
@@ -210,7 +211,7 @@ function create(party,all,places,h,plan){
       {at:first,bank:null,free:true,low:core};
   }
   function remind(t,low=null){
-    if(!doctor||!alive(doctor)||token||pending)return;
+    if(plan.once||!doctor||!alive(doctor)||token||pending)return;
     const reserve=low||doctor.m.core;
     const after=Math.max(t+frame(.8),lastCore+frame(D.core.cool)+(low?frame(plan.tokenDelay||0):0));
     if(after>plan.steps)return;
@@ -279,19 +280,19 @@ function create(party,all,places,h,plan){
       remind(t);
     }
   }
-  function hitThreshold(p,t){
+  function hitThreshold(p,t,cause='意志震荡'){
     if(p.hp>EPS)return;
     if(p===doctor&&p.using){conclude(p,t,'致命伤');return;}
     if(p===doctor&&p.shieldUntil>t){p.hp=1;return;}
-    p.up=false;p.dead=true;p.end=t/FPS;p.fallsTo='意志震荡';
+    p.up=false;p.dead=true;p.end=t/FPS;p.fallsTo=cause;
     if(p.using)conclude(p,t,p.fallsTo);
   }
-  function shock(t,damage){
-    if(token){
+  function shock(t,damage,within=null,cause='意志震荡'){
+    if(token&&(!within||within(token.anchor))){
       hurt(token,damage*(1-D.core.res/100));
-      if(token.hp<=EPS){remove(t,'意志震荡');remind(t);}
+      if(token.hp<=EPS){remove(t,cause);remind(t);}
     }
-    for(const q of crowns)if(q.up){
+    for(const q of crowns)if(q.up&&(!within||within(T.cell(q.key)))){
       hurt(q,damage*(1-D.oath.res/100));
       if(q.hp<=EPS)q.up=false;
     }
@@ -359,6 +360,7 @@ function create(party,all,places,h,plan){
       p.pressAt??=t+frame(plan.castDelay);
       if(t<p.pressAt)return;
     }
+    if(plan.command&&!plan.command(p,t))return;
     p.using=true;p.form=p.m.spec.active;p.cover=p.m.active;p.began=t;
     p.off=t+frame(p.u.skill.duration);
     const cast={at:t/FPS,hits:0,damage:0,charged:p.manaEvents};
@@ -376,16 +378,20 @@ function create(party,all,places,h,plan){
       const used=occupied();
       for(const tile of plan.ground){
         if(used.has(tile.key)||!near(tile.pos,pos(p)))continue;
-        crowns.push({key:tile.key,hp:D.oath.high,lost:0,up:true});
+        crowns.push({key:tile.key,hp:D.oath.high,lost:0,up:true,at:t});
       }
       cast.oaths=crowns.map(q=>q.key);
     }else scale(p,p.u.v.hp*(1+p.kit.ability.max_hp));
   }
+  // Scenario-specific patients are valid healing targets only. They
+  // never use a deployment slot or count as allies for Vina's talent.
+  const patients=()=>plan.wards?.extra.length?all.concat(plan.wards.extra):all;
   function treat(p,t){
     if(t<p.ready||t<p.enter)return;
-    const q=select(all,token,null,z=>p.m.idle.has(local(z)));
+    const party=patients();
+    const q=select(party,token,null,z=>p.m.idle.has(local(z)));
     if(!q)return;
-    jump(p,q,all,token,power(p),t);
+    jump(p,q,party,token,power(p),t);
     p.ordinary++;
     if(p.sp<p.u.skill.sp){
       charge(p,1+(p.u.field?.spHit||0));
@@ -394,16 +400,19 @@ function create(party,all,places,h,plan){
     p.ready=t+interval(p,p.u.v.seconds,t,h);
   }
   function strike(p,t,foe,deal){
-    if(t<p.ready||t<p.enter||!foe||foe.life<=EPS||!p.cover.has(foe.pos.key))return;
+    if(t<p.ready||t<p.enter||!foe||foe.life<=EPS)return;
+    const list=plan.wave?plan.wave.targets(p,foe):p.cover.has(foe.pos.key)?[foe]:[];
+    if(!list.length)return;
     const a=power(p),s=p.u.skill;
     if(p.using){
       const cast=p.casts.at(-1);
-      const amount=deal(p,foe,Math.round(a),'true',t,h);
+      let amount=0;
+      for(const target of list)amount+=deal(p,target,Math.round(a),'true',t,h);
       p.real+=amount;
       cast.hits++;cast.damage+=amount;cast.last=t/FPS;p.skillHits++;
-      if(p===doctor)jump(p,p,all,token,a*p.kit.ability.heal_scale,t);
+      if(p===doctor)jump(p,p,patients(),token,a*p.kit.ability.heal_scale,t);
     }else{
-      deal(p,foe,a,'arts',t,h);
+      deal(p,list[0],a,'arts',t,h);
       p.ordinary++;
       if(p.kind==='chimera'&&p.sp<s.sp){
         charge(p,(p.kit.one['amiya_t_1[atk].sp']||0)+(p.kit.gear.sp||0)+(p.u.field?.spHit||0));
@@ -425,7 +434,10 @@ function create(party,all,places,h,plan){
   }
   // The caller never transports these functions through a worker message.
   // Only scalar summaries and timed actions are kept on the actor records.
-  return {hitThreshold,shock,clock,stop,act,boost};
+  function summons(){
+    return {token,crowns};
+  }
+  return {hitThreshold,shock,clock,stop,act,boost,summons};
 }
 
 const api={who,cost,medic,conflict,describe,pairTiles,tokenHealth,create};

@@ -43,7 +43,7 @@ function preview(view){
   const note=r?S.coord(r.start)+' → '+S.coord(r.end)+'　'+(r.goal?'约 '+S.title(r.eta)+' 到达':'特殊目标'):'选敌后查看进攻方向';
   const link=btn('open',chart(s,r,{mini:true}),'laneLaunch');
   node.innerHTML=`<div class="between"><h2>路线与站位</h2><span class="tiny">${duel?'狭路相逢':s.clock.waves.length+' 波'}　·　${s.board.extra.length} 段触发分支</span></div>
-    ${s.board.title==='授法'?'<div class="cLink"><button class="primary" data-action="sermonLab">推演送船与决战</button><button data-action="sermonLab" data-v="demo">试 N18 示例</button></div>':''}
+    ${s.board.title==='授法'?'<div class="cLink"><button class="primary" data-action="sermonLab">推演送船与决战</button><button data-action="sermonLab" data-v="demo">试 N18 示例</button><button data-action="sermonLab" data-v="power">试决战火力</button></div>':''}
     ${T.twin(s.board)?'<div class="cLink"><button class="primary" data-action="crownLab">推演双王转场</button><button data-action="crownLab" data-v="demo">试 N18 示例</button><button data-action="crownLab" data-v="truth">试真伤阵容</button><button data-action="crownLab" data-v="guard">查挡球与挥砍</button></div>':''}
     <div class="lanePreview">${link}<div class="laneLead">
     <span class="laneSmall">${duel?'选择目标':r?.goal?'开局先看这一路':'首批出场'}</span>
@@ -281,7 +281,7 @@ function mechanics(){
       ${v.relics.some(x=>x.name==='十戒')?'<p>十戒降低尊主残影的生命。优先利用空出的地面格。</p>':''}`;
   }else if(b.title==='授法'){
     body=`<b>${scene.part==='final'?'无忧觉 · 只排已送达干员':'奎隆 · 先安排过图人选'}</b>
-      <div class="cLink"><button class="primary" data-action="sermonLab">推演送船、清火与决战</button><button data-action="sermonLab" data-v="demo">试 N18 示例</button></div>
+      <div class="cLink"><button class="primary" data-action="sermonLab">推演送船、清火与决战</button><button data-action="sermonLab" data-v="demo">试 N18 示例</button><button data-action="sermonLab" data-v="power">试决战火力</button></div>
       <p>入定 95 秒，约每 25 秒出现尼卢火，约 55 秒有增援。自在阶段每降到 75%、50%、25% 触发一次承三身。莲座退场后才继续输出。</p>
       <div class="row">${[18,19,20].map((x,i)=>btn('jump','莲座 '+[75,50,25][i]+'%',status.trigger===x?'selected':'',x)).join('')}
       ${btn('jump','决战',status.trigger===0?'selected':'',0)}</div>

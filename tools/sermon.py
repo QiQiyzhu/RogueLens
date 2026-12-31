@@ -24,6 +24,7 @@ def extract(cache):
     enemies = {v['Key']: v['Value'][0]['enemyData']
                for v in read('enemy_database')['enemies']}
     enemy = enemies['enemy_2089_skzjkl']
+    envy = enemies['enemy_1128_spmage_2']
     props = bb(enemy['talentBlackboard'])
     skills = {v['prefabKey']: v for v in enemy['skills']}
     carrier = bb(enemies['enemy_2090_skzjbc']['talentBlackboard'])
@@ -71,6 +72,7 @@ def extract(cache):
                   time=stats['live_duration'], shield=stats['born_duration'], resistance=stats['damage_scale'],
                   expiry=stats['value'], debuff=stats['atk'], duration=stats['atk_down_duration'],
                   reach=[[v['col'], -v['row']] for v in offsets]),
+        escort=dict(envyRadius=envy['rangeRadius']['m_value'], anger='1129_spklr_2', envy='1128_spmage_2'),
         storm={k: env[k] for k in ['interval', 'delay', 'cnt', 'value']}
     )
 

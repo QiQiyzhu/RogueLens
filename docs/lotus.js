@@ -191,14 +191,15 @@ function watch(crew,foes,t,h){
   }
 }
 
-// The two flyers and the Crown boss have weight 5 and no elemental
-// resistance. Talents without a modelled trigger are omitted.
-function settle(p,f,amount,t,h){
+// Only the focus worksheet can attach a hit ledger. Omit talents
+// without a modelled trigger and leave the independent duel path alone.
+function settle(p,f,amount,t,h,type){
   const n=clamp(amount,0,f.life);
   if(n<=EPS)return;
   if(f.firstHit==null){f.firstHit=t/h.fps;f.firstHitBy=p.u.name;}
   if(p.first==null)p.first=t/h.fps;
   p.damage+=n;
+  if(h.log)h.log(t,p,type,n,f);
   f.life-=n;
   if(f.life<EPS){
     f.life=0;f.death=t/h.fps;p.kills++;
@@ -213,7 +214,7 @@ function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1){
     if(boost)rawAtk*=1+boost*p.u.v.atk/Math.max(1,strength(p,t,h));
   }
   if(type==='true'||type==='element'){
-    return settle(p,f,rawAtk*h.output*(type==='true'?h.mod.true:1),t,h)||0;
+    return settle(p,f,rawAtk*h.output*(type==='true'?h.mod.true:1),t,h,type)||0;
   }
   if(p.u.name==='逻各斯'&&p.kit.two.duration&&arts){
     f.hex=t+step(p.kit.two.duration,h.fps);
@@ -235,7 +236,7 @@ function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1){
   }
   if(h.brand.has(f.pos.key))mul*=.5;
   f.hits++;
-  const n=settle(p,f,rawHit*mul,t,h)||0;
+  const n=settle(p,f,rawHit*mul,t,h,type)||0;
   if(arts&&p.kit.gear.ep_damage_ratio&&f.decayEnd<=t&&alive(f)){
     f.decay+=n*p.kit.gear.ep_damage_ratio;
     if(f.decay>=(e.rank==='领袖'?2000:1000)){
@@ -266,14 +267,15 @@ function strength(p,t,h){
   if(p.kind==='liberator'&&p.using){
     return meleePower(p.m.spec,p.charge,p.casts.length===1,p.reduced);
   }
-  return p.form.atk;
+  return p.form.atk+(h.wave&&p.kind==='agent'?p.steal||0:0);
 }
 function acceleration(p,t,h){
   const v=p.u.v;
   const bump=(t/h.fps-p.m.at<10?(p.u.field?.haste||0):0)+(h.haste||0)+(p.buffUntil>t?p.buffSpeed:0);
   const extra=p.using?p.m.spec.a.speed||0:0;
   const speed=clamp(v.speed+extra,10,600);
-  return p.form.interval*speed/clamp(speed+bump,10,600);
+  const stolen=h.wave&&p.using&&p.kind==='agent'?p.haste||0:0;
+  return p.form.interval*speed/clamp(speed+bump+stolen,10,600);
 }
 function canReach(p,f,skill){
   if(!alive(f)||!f.pos)return false;
@@ -299,6 +301,7 @@ function skillReady(p,foes,t,h){
 function activate(p,foes,t,h){
   const s=p.m.spec,at=t/h.fps;
   p.using=true;p.form=s.active;p.cover=p.m.active;p.shots=0;
+  if(h.wave&&p.kind==='agent')p.haste=0;
   p.ammo=skillAmmo(s,at-p.m.at);
   p.charge=at-p.placed;p.reduced=0;p.contact=[0,0];
   p.off=p.ammo||p.kind==='arrows'&&p.casts.length?Infinity:t+step(s.length,h.fps);
@@ -481,7 +484,11 @@ function defaultHit(p,targets,t,h){
   }
   // Trait reduction occurs after the entire strike and excludes assists.
   if(reduction)p.reduced+=reduction;
-  if(mode==='agent')p.perHitDP+=s.a.perHit||1;
+  if(mode==='agent'){
+    const earned=s.a.perHit||1;
+    p.perHitDP+=earned;
+    if(h.earn)h.earn(t,p,earned);
+  }
 }
 function act(p,foes,t,h){
   if(!p.up||t<p.start||p.ready>t||!p.form.attack||!h.ground&&!p.form.air)return;
@@ -499,10 +506,11 @@ function act(p,foes,t,h){
     targets.push(f);
   }
   if(!targets.length)return;
-  if(targets.length===2&&priority(targets[1])+EPS<priority(targets[0]))targets.reverse();
+  if(h.wave&&targets.length>1)h.wave.sort(p,targets);
+  else if(targets.length===2&&priority(targets[1])+EPS<priority(targets[0]))targets.reverse();
   if(p.kind==='salute'&&p.using){lock(p,targets,t,h);return;}
   const before=p.damage;
-  const dt=Math.max(1,Math.round(acceleration(p,t,h)*h.fps));
+  const dt=Math.max(1,(h.frameTime||Math.round)(acceleration(p,t,h)*h.fps));
   if(p.kind==='ammo'&&p.using)wisdel(p,targets[0],foes,t,h);
   else if(p.u.name==='提丰')typhon(p,targets,t,h);
   else defaultHit(p,targets,t,h);
@@ -978,7 +986,7 @@ function protocolCheck(w,opts,roster,context){
 function focus(moves,enemy,positions,waves,opts){
   const fps=30,steps=opts.steps;
   const h={fps,ground:true,mod:opts.mod,queue:[],rain:[],aim:0,castDelay:0,control:false,
-    rand:opts.seed==null?null:rng(opts.seed),output:opts.output??1,brand:new Set()};
+    rand:opts.seed==null?null:rng(opts.seed),output:opts.output??1,brand:new Set(),log:opts.log,earn:opts.earn,frameTime:opts.frameTime};
   const party=moves.map((m,i)=>{
     const p=unit(m,i,h);
     if(m.leave!=null)p.leave=step(m.leave,fps);
@@ -1037,7 +1045,11 @@ function focus(moves,enemy,positions,waves,opts){
       direct.act(t,null,punch);
     }
   }
-  const f=foe({r:{enemy,eta:Infinity}},0),foes=[f];
+  const f=foe({r:{enemy,eta:opts.wave?(steps+1)/fps:Infinity}},0),foes=[f];
+  if(opts.wave){
+    h.wave=opts.wave;
+    h.wave.attach(foe);
+  }
   h.lm=party.find(p=>p.u.name==='蕾缪安');
   h.knight=party.find(p=>p.kind==='liberator');
   const life=opts.record?[]:null;
@@ -1046,6 +1058,8 @@ function focus(moves,enemy,positions,waves,opts){
     f.pos=positions[Math.min(t,positions.length-1)];
     f.lastPos=f.pos;
     board(t);
+    opts.wards?.tick(t,all,direct,f);
+    if(h.wave)h.wave.advance(t,foes,all,direct);
     while(waves[next]?.t===t){
       const pulse=waves[next++];
       for(const p of all)if(p.up){
@@ -1062,18 +1076,19 @@ function focus(moves,enemy,positions,waves,opts){
     }
     h.haste=angel?.up?angel.speed:0;
     if(direct)direct.act(t,f,punch);
+    opts.wards?.update(t,f);
     for(const p of party)if(p.up&&!p.special){
       if(p.using&&t>=p.off)finish(p,t,h);
-      if(skillReady(p,foes,t,h))activate(p,foes,t,h);
+      if(skillReady(p,foes,t,h)&&(!opts.command||opts.command(p,t)))activate(p,foes,t,h);
     }
     watch(party,foes,t,h);
     for(const p of party)if(!p.special)act(p,foes,t,h);
     land(foes,t,h);
     if(h.rain.length)rain(foes,t,h);
-    if(alive(f)&&t===f.dot&&t<=f.decayEnd&&f.decaySource){
-      if(t===f.decayEnd-14*fps)bursts++;
-      punch(f.decaySource,f,800,'element',t,h);
-      f.dot+=fps;
+    for(const enemy of foes)if(alive(enemy)&&t===enemy.dot&&t<=enemy.decayEnd&&enemy.decaySource){
+      if(enemy===f&&t===f.decayEnd-14*fps)bursts++;
+      punch(enemy.decaySource,enemy,800,'element',t,h);
+      enemy.dot+=fps;
     }
     if(life&&(life.at(-1)?.remaining!==f.life||!(t%fps)||t===steps||!alive(f)||waves[next-1]?.t===t))
       life.push({t,remaining:f.life,living:party.filter(p=>p.up).length});

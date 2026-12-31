@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.14.0.0")]
+[assembly: AssemblyVersion("0.15.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -251,6 +251,24 @@ sealed class Lens : Form {
             if(sermon!="true")throw new Exception("Sermon transfer mismatched");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".sermon.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('#sermonBoard [data-sact=close]').click();" +
+                "document.querySelector('[data-action=sermonLab][data-v=power]').click()");
+            done=false;
+            for(int i=0;i<300 && !done;++i){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "!!document.querySelector('#sermonBoard[open][data-computing=false] [data-sact=fAction]')")=="true";
+            }
+            if(!done)throw new Exception("Quilon action plan unavailable");
+            string quilon=await view.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('#sMessage').textContent.includes('25.57') && " +
+                "document.querySelectorAll('#sPanel [data-sact=fAction]').length===9 && " +
+                "document.querySelector('#sPanel').textContent.includes('1,709,322')");
+            if(quilon!="true")throw new Exception("Quilon costs or damage mismatched");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".quilon.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

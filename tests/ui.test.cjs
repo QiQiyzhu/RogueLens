@@ -995,3 +995,43 @@ scenario('授法送船排位、减员与清火跨两区联动，无外部请求'
   assert.match(await text('#sSource'),/本局队伍/);
   await cmd('close');
 });
+
+scenario('授法火力按真实费用和操作间隔复算，可切换队形、复测与源石锭',async({page,$,text,change})=>{
+  page.setDefaultTimeout(45000);
+  await page.goto(url+'#demo=quilon');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const cmd=(k,v)=>b(k,v).click();
+  const ready=()=>$('#sermonBoard[data-computing=false] [data-sact=fAction]').first().waitFor();
+  await ready();
+  assert.match(await text('#sStrip'),/95 源石锭/);
+  assert.match(await text('#sMessage'),/25\.57 秒 击倒首领 · 尚有 2 个增援 · 只算第二条生命/);
+  assert.equal(await $('#sPanel [data-sact=fAction]').count(),9);
+  assert.match(await text('#sPanel'),/1,709,322/);
+  await cmd('fAction','3/60');
+  assert.match(await text('#sfNext'),/维什戴尔 开技\s*余 0 费/);
+  await cmd('fAction','2/95');
+  assert.match(await text('#sNow'),/322\.37/);
+  await cmd('fSide',1);
+  assert.match(await text('#sMessage'),/408,688/);
+  await cmd('fSide',0);
+  await cmd('fPanel','test');
+  assert.match(await text('#sPanel .sfCase.miss'),/5,205/);
+  assert.match(await text('#sPanel .sStats'),/0 \/ 24[\s\S]+24 \/ 24/);
+  await cmd('fPanel','damage');
+  assert.match(await text('#sPanel'),/维娜·维多利亚[\s\S]*724,730/);
+  assert.match(await text('#sPanel'),/170,932/);
+  assert.match(await text('#sPanel'),/113,003/);
+  await page.setViewportSize({width:335,height:740});
+  for(const v of ['moves','damage','test','params']){
+    await cmd('fPanel',v);
+    for(const k of ['#sermonBoard','#sPanel','#sTabs','.sChart'])
+      assert.ok(await $(k).evaluate(e=>e.scrollWidth<=e.clientWidth+1),v+' '+k);
+  }
+  await change('[data-sparam=sf_ore]','80');
+  await cmd('fRun');await ready();
+  assert.match(await text('#sStrip'),/80 源石锭/);
+  assert.match(await text('#sMessage'),/34\.63 秒 击倒首领/);
+  await cmd('fPanel','test');
+  assert.match(await text('#sPanel .sStats'),/联排击倒\s*0 \/ 24/);
+  await cmd('close');
+});

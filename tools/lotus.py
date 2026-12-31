@@ -23,11 +23,12 @@ SPECS = {
         0: "attack@main_atk_scale attack@bomb_atk_scale attack@range_radius",
         "gear": "attack@append_atk_scale attack@enable_third_attack",
     },
-    "玛恩纳": {0: "atk_scale_base", "gear": "init_atk"},
+    "玛恩纳": {0: "atk_scale_base cnt atk_scale_up damage_resistance", 1: "taunt_level", "gear": "init_atk"},
+    "伊内丝": {0: "steal_atk duration", 1: "move_speed"},
     "Mon3tr": {0: "atk attack@chain.extra_cnt", 1: "attack_speed buff_duration",
               "gear": "attack@chain.atk_scale attack@chain.max_target"},
     "阿米娅": {0: "amiya_t_1[atk].sp", "gear": "sp"},
-    "维娜·维多利亚": {0: "atk", "gear": "attack_speed"},
+    "维娜·维多利亚": {0: "atk damage_resistance", 1: "not_combat", "gear": "attack_speed"},
     "安洁莉娜": {0: "attack_speed", 1: "hp_recovery_per_sec"},
     "歌蕾蒂娅": {0: "hp_recovery_per_sec_by_max_hp_ratio damage_resistance"},
     "逻各斯": {
@@ -43,8 +44,9 @@ SKILLS = {
     "维什戴尔3": "attack@trigger_time",
     "玛恩纳3": "atk_scale per_kill_reduce",
     "阿米娅3": "atk max_hp",
-    "维娜·维多利亚3": "atk base_attack_time",
-    "Mon3tr3": "atk damage_per_second max_hp base_attack_time attack@heal_scale",
+    "维娜·维多利亚3": "atk base_attack_time attack@max_target",
+    "伊内丝2": "attack@steal_atk_speed attack@steal_atk_speed_max",
+    "Mon3tr3": "atk damage_per_second max_hp base_attack_time attack@heal_scale block_cnt",
 }
 
 
@@ -124,7 +126,8 @@ def compile_data(cache):
         low, high = phase["attributesKeyFrames"]
         a, b = low["data"], high["data"]
         direct[kind] = dict(low=a["maxHp"], high=b["maxHp"], level=high["level"],
-                            cost=a["cost"], cool=a["respawnTime"], res=a["magicResistance"])
+                            cost=a["cost"], cool=a["respawnTime"], res=a["magicResistance"],
+                            defense=b["def"], block=b["blockCnt"], attack=b["atk"], period=b["baseAttackTime"])
         if kind == "core":
             direct[kind].update(extract(unit["trait"]["candidates"][-1], "damage_per_second"))
     direct["chain"] = extract(chars["char_4179_monstr"]["trait"]["candidates"][-1],

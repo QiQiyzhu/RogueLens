@@ -151,3 +151,45 @@
  .sPeople .sPerson{padding-inline:3px}
  .sPart{flex-wrap:wrap}
 }
+/* Final battle worksheet */
+#sermonBoard[data-sermon=fight] .sChart{gap:10px}
+#sermonBoard[data-sermon=fight] #sMap{min-height:205px}
+#sermonBoard[data-sermon=fight] #sPanel>.sSwitch{justify-content:space-between}
+#sermonBoard[data-sermon=fight] #sPanel>.sSwitch button{flex:1}
+#sermonBoard[data-sermon=fight] #sPanel>.sSwitch+.sSwitch{background:none;gap:6px}
+#sermonBoard[data-sermon=fight] #sPanel>.sSwitch+.sSwitch button{padding:5px 9px;background:#232a30;border:1px solid #39414b}
+#sermonBoard[data-sermon=fight] #sPanel>.sSwitch+.sSwitch button[aria-pressed=true]{background:#443127;color:#ffc49d;border-color:#8c5b3b}
+#sermonBoard[data-sermon=fight] .sList .sLine{padding:8px 12px}
+#sermonBoard[data-sermon=fight] .sfEvents .sLine{font-size:13px;text-align:left;flex-wrap:nowrap}
+.sfEvents .sLine small{margin-top:0}
+.sfBand{position:relative;overflow:hidden}
+.sfBand i{height:3px;background:#8cceb9;position:absolute;bottom:0;left:0}
+.sMap .mCore circle{fill:#8fcbe5}
+.sfCase,.sfHp>div,#sfNext{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.sfCase{background:#141a1e;padding:10px 12px;border-radius:7px;color:#dce1e4}
+.sfCase b{font-family:var(--mono);color:var(--mint);text-align:right}
+.sfCase.miss b{color:#efb382}
+.sfHp>div:first-child{margin-bottom:3px}
+.sfHp>div b{color:var(--mint);font-size:15px}
+.sfHp>div span{color:#dae2e7}
+.sfHp svg{width:100%;height:60px;display:block}
+.sfHp small{font-size:11px;color:#a1acb4}
+#sfNext{color:#c8d6dd;margin:7px 0 0;line-height:1.6}
+#sfNext span:first-child{color:var(--gold)}
+.sfLoading{border:1px solid #3a514b;background:#1b2c27;border-radius:9px;padding:16px;line-height:1.75}
+.sfLoading p{margin-top:9px}
+.sfLoading b,#sfDamage{color:var(--mint)}
+@media(max-height:750px) and (min-width:901px){
+ #sermonBoard[data-sermon=fight] .sChart{gap:5px}
+ #sermonBoard[data-sermon=fight] #sMap{min-height:175px}
+ .sfHp svg{height:38px}
+ #sfNext{margin-top:2px}
+}
+@media(max-width:560px){
+ #sermonBoard[data-sermon=fight] #sPanel>.sSwitch button{padding-inline:4px}
+ #sermonBoard[data-sermon=fight] .sfEvents .sLine{font-size:12px;padding:7px}
+ .sfHp>div b{font-size:13px}
+ .sfHp svg{height:40px}
+ #sfNext,.sfHp>div span,.sfCase{font-size:12px}
+ #sfNext span:last-child{min-width:max-content}
+}

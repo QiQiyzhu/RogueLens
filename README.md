@@ -8,6 +8,7 @@
 
 | 现在遇到的问题 | 打开对应的独立示例 |
 | --- | --- |
+| 无忧觉费用够不够，哪一秒按技能 | [奎隆 · 部署、伤害与容错](https://qiqiyzhu.github.io/RogueLens/#demo=quilon) |
 | 第四结局带谁上船，决战该面向哪里 | [授法 · 送船、清火与决战](https://qiqiyzhu.github.io/RogueLens/#demo=sermon) |
 | 第一刀摆哪里，前三球谁接 | [开局 · 挥砍与挡球](https://qiqiyzhu.github.io/RogueLens/#demo=guard) |
 | 刚打空第一条血，怎么拉开双王 | [朝谒 · 拉位与开技](https://qiqiyzhu.github.io/RogueLens/#demo=crown) |
@@ -16,9 +17,20 @@
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
 
+打开[奎隆示例](https://qiqiyzhu.github.io/RogueLens/#demo=quilon)，点每一步看格子、朝向和余费。以奎隆在无忧觉现身为零点。示例先放玛恩纳、维娜、Mon3tr 与重构体，到 +2 秒才有 34 费放维什戴尔。+2.33、+2.87、+3.17、+7 秒依次开维什戴尔、维娜、Mon3tr、玛恩纳。先在「队伍」核对到场名单，再按自己本局的藏品、源石锭和操作间隔重新试算。
+
+**示例在 +25.57 秒打空第二条生命，仍有两名增援。** 这是满练、95 源石锭、多件指定藏品的演算。改成 80 锭重新搜索，原条件下能在 +34.63 秒击倒，但 24 组额外复测全部失败。看「容错」再决定是否跟这套操作。[假设、数据和验证](METHODS.md#无忧觉火力)
+
+![无忧觉中奎隆的位置、四人决战费用和开技时间表](media/quilon.png)
+
+<details>
+<summary>展开看授法送船与清火</summary>
+
 打开[授法示例](https://qiqiyzhu.github.io/RogueLens/#demo=sermon)，从奎隆血量到 75% 时开始计时。示例首船在 +30.87 秒把蕾缪安放到 D9。格子被占就点「禁用登船格」重排。如果有人没能到达，在「队伍」标记后再看「清火」和「决战」。时间轴上能逐个看敌人的出场、路线与无阻挡到达时刻。[授法的计算与限制](METHODS.md#授法)
 
 ![授法首船的登船次序和尼卢火范围](media/sermon.png)
+
+</details>
 
 <details>
 <summary>展开查看双王第一刀与前三球</summary>
