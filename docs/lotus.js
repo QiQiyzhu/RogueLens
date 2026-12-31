@@ -191,9 +191,8 @@ function watch(crew,foes,t,h){
   }
 }
 
-// Damage arithmetic applies to the two flyers only. Their source table
-// gives weight 5, 0 elemental resistance, and no attack. Talents whose
-// trigger cannot be estimated from these events are intentionally omitted.
+// The two flyers and the Crown boss have weight 5 and no elemental
+// resistance. Talents without a modelled trigger are omitted.
 function settle(p,f,amount,t,h){
   const n=clamp(amount,0,f.life);
   if(n<=EPS)return;
@@ -225,7 +224,7 @@ function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1){
     rawAtk+=(marked?f.flat:0);
   }
   const rawHit=arts?rawAtk*(1-resist/100):Math.max(rawAtk*.05,rawAtk-def);
-  let mul=h.output*(arts?h.mod.arts:h.mod.phys)*e.mitigation*bonus;
+  let mul=h.output*(arts?h.mod.arts:h.mod.phys)*e.mitigation*bonus*(f.pos.taken??1);
   if(f.wanted&&h.lm?.up&&p.kit.nation==='laterano'){
     const z=h.lm.kit.one;
     mul*=(z.damage_scale??1)+(p===h.lm?z.damage_scale_add||0:0);
@@ -235,7 +234,7 @@ function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1){
   const n=settle(p,f,rawHit*mul,t,h)||0;
   if(arts&&p.kit.gear.ep_damage_ratio&&f.decayEnd<=t&&alive(f)){
     f.decay+=n*p.kit.gear.ep_damage_ratio;
-    if(f.decay>=1000){
+    if(f.decay>=(e.rank==='领袖'?2000:1000)){
       f.decay=0;f.decayEnd=t+15*h.fps;f.dot=t+h.fps;
       f.decaySource=p;
     }
@@ -290,7 +289,7 @@ function skillReady(p,foes,t,h){
   if(gate!=null&&t<step(gate+h.castDelay,h.fps))return false;
   if(s.grant)return true;
   if(t<p.start)return false;
-  if(s.manual&&s.active.air&&s.active.attack&&(gate==null||p.kind==='mark'))return foes.some(f=>canReach(p,f,true));
+  if(s.manual&&(s.active.air||h.ground)&&s.active.attack&&(gate==null||p.kind==='mark'))return foes.some(f=>canReach(p,f,true));
   return true;
 }
 function activate(p,foes,t,h){
@@ -481,7 +480,7 @@ function defaultHit(p,targets,t,h){
   if(mode==='agent')p.perHitDP+=s.a.perHit||1;
 }
 function act(p,foes,t,h){
-  if(!p.up||t<p.start||p.ready>t||!p.form.attack||!p.form.air)return;
+  if(!p.up||t<p.start||p.ready>t||!p.form.attack||!h.ground&&!p.form.air)return;
   const aiming=p.using&&p.kind==='mark';
   const targets=[];
   if(aiming&&!p.mark){
@@ -968,7 +967,78 @@ function protocolCheck(w,opts,roster,context){
   return {sources:[...records.values()],alt:compact(measure({...trial,moves},context))};
 }
 
-const api={spread,reuse,guard,protocolCheck,TESTS,replayable,solve,utility,compact,expose,air,describe,talents,skillAmmo,trace,prepare,measure,tileOptions,schedule,run,meleePower};
+// A one-target drill after a phase change. Deployments follow a shared
+// budget or a supplied prepared state. The supplied frame samples govern range and physical
+// or arts mitigation. The only non-boss threats counted here are timed pulses and
+// carriers. Ally losses are applied before same-frame attacks.
+function focus(moves,enemy,positions,waves,opts){
+  const fps=30,steps=opts.steps;
+  const h={fps,ground:true,mod:opts.mod,queue:[],rain:[],aim:0,castDelay:0,control:false,
+    rand:opts.seed==null?null:rng(opts.seed),output:opts.output??1,brand:new Set()};
+  const party=moves.map((m,i)=>{
+    const p=unit(m,i,h);
+    p.up=p.at<=0;p.hp=opts.cold?Math.min(p.u.start??p.u.v.hp,p.u.v.hp):p.u.v.hp;p.lost=0;
+    return p;
+  });
+  const support=(opts.support||[]).map(({u,key,at})=>({
+    u,at:step(at,fps),up:at<=0,dead:false,key,lost:0,
+    hp:opts.cold?Math.min(u.start??u.v.hp,u.v.hp):u.v.hp
+  }));
+  const all=party.concat(support);
+  const places=new Map(all.map(p=>[p.m?.key??p.key,p]));
+  const visit=W.transportCheck(opts.rides,places);
+  function board(t){
+    for(const p of all)if(!p.dead)p.up=t>=p.at;
+    if(visit){
+      visit(t/fps);
+      for(const p of all)if(p.dead)p.up=false;
+    }
+  }
+  if(visit)for(let t=-(opts.prelude||0);t<0;t++)board(t);
+  const f=foe({r:{enemy,eta:Infinity}},0),foes=[f];
+  h.lm=party.find(p=>p.u.name==='蕾缪安');
+  h.knight=party.find(p=>p.kind==='liberator');
+  const life=opts.record?[]:null;
+  let next=0,last=0,bursts=0;
+  const recover=opts.recover??0;
+  for(let t=0;t<=steps;t++){
+    f.pos=positions[Math.min(t,positions.length-1)];
+    f.lastPos=f.pos;
+    board(t);
+    while(waves[next]?.t===t){
+      const pulse=waves[next++];
+      for(const p of all)if(p.up){
+        p.hp=Math.min(p.u.v.hp,p.hp+recover*(t-Math.max(p.at,last))/fps);
+        const hit=pulse.damage*Math.max(.05,1-p.u.v.res/100);
+        p.hp-=hit;p.lost+=hit;
+        if(p.hp<=EPS){
+          p.up=false;p.dead=true;p.end=t/fps;p.fallsTo='意志震荡';
+        }
+      }
+      last=t;
+    }
+    for(const p of party)if(p.up){
+      if(p.using&&t>=p.off)finish(p,t,h);
+      if(skillReady(p,foes,t,h))activate(p,foes,t,h);
+    }
+    watch(party,foes,t,h);
+    for(const p of party)act(p,foes,t,h);
+    land(foes,t,h);
+    if(h.rain.length)rain(foes,t,h);
+    if(alive(f)&&t===f.dot&&t<=f.decayEnd&&f.decaySource){
+      if(t===f.decayEnd-14*fps)bursts++;
+      punch(f.decaySource,f,800,'element',t,h);
+      f.dot+=fps;
+    }
+    if(life&&(life.at(-1)?.remaining!==f.life||!(t%fps)||t===steps||!alive(f)||waves[next-1]?.t===t))
+      life.push({t,remaining:f.life,living:party.filter(p=>p.up).length});
+    if(!alive(f))break;
+  }
+  return {party,support,remaining:f.life,damage:f.initial-f.life,fall:f.death,first:f.firstHit,bursts,
+    count:next,life,hits:f.hits};
+}
+
+const api={focus,spread,reuse,guard,protocolCheck,TESTS,replayable,solve,utility,compact,expose,air,describe,talents,skillAmmo,trace,prepare,measure,tileOptions,schedule,run,meleePower};
 if(common)module.exports=api;
 else root.LensLotus=api;
 })(globalThis);

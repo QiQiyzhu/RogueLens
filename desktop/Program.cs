@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.8.0.0")]
+[assembly: AssemblyVersion("0.9.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -157,6 +157,25 @@ sealed class Lens : Form {
             if(frame!="true")throw new Exception("Lotus time axis unavailable");
             await Task.Delay(250);
             using(var stream=new FileStream(test+".lotus.png",FileMode.CreateNew,FileAccess.Write))
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('[data-map=close]').click();" +
+                "document.querySelector('[data-action=crownLab][data-v=demo]').click()");
+            done=false;
+            for(int i=0;i<100 && !done;++i){
+                await Task.Delay(150);
+                done=await view.CoreWebView2.ExecuteScriptAsync(
+                    "document.querySelector('#crownBoard[open]')?.dataset.busy==='false' && " +
+                    "document.querySelectorAll('.cStep').length===5 && document.querySelector('#cCompare').textContent.includes('G8')")=="true";
+            }
+            if(!done)throw new Exception("Crown party or deployment unavailable");
+            string crown=await view.CoreWebView2.ExecuteScriptAsync(
+                "(()=>{const q=x=>document.querySelector('#crownBoard '+x);" +
+                "q('[data-cmd=jump]').click();q('[data-cmd=tab][data-value=waves]').click();" +
+                "return q('#cOffset').textContent.includes('10.97') && q('#cPage').textContent.includes('震荡')})()");
+            if(crown!="true")throw new Exception("Crown timing or reinforcements unavailable");
+            await Task.Delay(250);
+            using(var stream=new FileStream(test+".crown.png",FileMode.CreateNew,FileAccess.Write))
                 await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
             Close();
         }catch(Exception ex){Fail(ex.ToString());}

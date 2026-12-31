@@ -705,3 +705,54 @@ scenario('窄窗、平板、桌面布局与移动端查找', async ({page, $, cl
   assert.ok(await $('#modal').isHidden());
   assert.deepEqual(overflow, []);
 });
+
+scenario('双王转场独立示例能换地图、校时、传入本局且不污染战绩',async({page,$,text})=>{
+  page.setDefaultTimeout(12000);
+  const saved=()=>page.evaluate(()=>['rl2:state','rl2:log'].map(k=>localStorage.getItem(k)));
+  const before=await saved();
+  const ready=()=>$('#crownBoard[open][data-busy=false] #cReading').waitFor();
+  const cmd=(k,v)=>$('#crownBoard [data-cmd="'+k+'"]'+(v==null?'':'[data-value="'+v+'"]')).click();
+  const set=k=>$('[data-param="'+k+'"]');
+  await page.goto(url+'#demo=crown');
+  await ready();
+  assert.match(await text('#cCompare'),/G8↑/);
+  assert.match(await text('#cCompare'),/106\.1 秒/);
+  assert.match(await text('#cPage'),/共 76 费/);
+  await cmd('jump','0');
+  assert.match(await text('#cOffset'),/\+10\.97s/);
+  assert.match(await text('#cReading'),/10%/);
+  await cmd('side','base');
+  assert.equal(await $('.cStep').count(),5);
+  await cmd('side','chosen');
+  await cmd('who','3');
+  assert.match(await text('.cCaption'),/逻各斯/);
+  await cmd('tab','waves');
+  assert.match(await text('#cPage'),/5,000/);
+  await cmd('map','魂灵朝谒');await ready();
+  assert.match(await text('#cCompare'),/E11←/);
+  assert.match(await text('#cPage'),/38/);
+  await cmd('tab','opts');
+  await set('karma').check();await ready();
+  await set('confusion').check();await ready();
+  await cmd('tab','waves');
+  assert.match(await text('#cBands'),/阿纳萨羯磨/);
+  assert.match(await text('#cPage'),/裹骸死士 ×11/);
+  assert.match(await text('#cPage'),/托生莲座/);
+  await cmd('tab','moves');
+  await page.setViewportSize({width:350,height:640});
+  for(const k of ['#crownBoard','.cBody','.cVisual','#cPage','#cReading']){
+    assert.equal(await $(k).evaluate(n=>n.scrollWidth<=n.clientWidth+2),true,k);
+  }
+  await cmd('source');await ready();
+  assert.match(await text('#cPage'),/本局还没有干员/);
+  assert.doesNotMatch(await text('#cBands'),/独立示例|阿纳萨羯磨/);
+  await cmd('close');
+  assert.deepEqual(await saved(),before);
+  await page.goto(url+'#stage='+encodeURIComponent('朝谒')+'&n=18');
+  await $('#routes [data-action=crownLab]:not([data-v])').click();
+  await ready();
+  assert.match(await text('#cBands'),/本局试算/);
+  await page.keyboard.press('Escape');
+  await $('#crownBoard').waitFor({state:'hidden'});
+  assert.equal(await $('#crownBoard .cSteps').count(),0);
+});
