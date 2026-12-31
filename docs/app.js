@@ -544,7 +544,7 @@ function about(){
   <p>N5–18 的每层增幅依次为 1、2、3、5、6、7、8、10、13、16、20、21、22、22%。从第 1 层计，诡谲断章不增加层数。N4 起精英和领袖生命增 20%，N7 起攻击增 10%，N10 起物法减伤 10% 且我方少一个部署位。N14 起印痕内物法减伤 50% 仅在试算中按选项启用。</p>
   <p>同条件战斗满 10 次才显示个人历史比例及 Wilson 95% 区间。记录由你手动选择，不控制队伍、操作、藏品和重复样本的差异。没有训练出覆盖全部玩家的胜率模型。</p></section>
   <section><h2>本地数据与来源</h2>
-  <p>图像匹配分数用于排列候选，不能当成识别正确的概率。横卡只尝试识别干员、精英阶段、等级和技能槽，信赖、潜能与专精需要自行核对。强化图标相似时要手动选版本。${link(repo+'/blob/main/VISION.md','图像模型与检验')}</p>
+  <p>图像匹配分数用于排列候选，不能当成识别正确的概率。横卡会尝试识别干员、精英阶段、等级、技能槽、技能等级 1–7 和专三。请核对缺失的角标、专精、信赖、潜能和模组。桌面版可在编队横卡或底栏藏品页开启「连续收集」，每页停到两帧一致再翻页。识图关闭时清空暂存。强化图标相似时要手动选版本。${link(repo+'/blob/main/VISION.md','图像模型与检验')}</p>
   <p>配置和记录保存在当前浏览器或应用的本地存储里，清缓存会丢失。用 JSON 迁移，CSV 用于分析。程序不接管游戏，不读取内存，截图只在本机内存中识别。外部链接按点击在浏览器打开。</p>
   <p>${link('https://prts.wiki/w/萨卡兹的无终奇语','PRTS Wiki')}　${link('https://tomimi.dev/zh/sarkaz','Tomimi')}　${link('https://github.com/Kengxxiao/ArknightsGameData','游戏数据表')}　${link('https://github.com/SusieGlitter/arknights-timeline','Arknights Timeline')}　${link(repo+'/blob/main/DATA.md','计算细节')}</p></section>`;
 }
@@ -559,8 +559,8 @@ function pictureCommit(kind,list){
       if(!Ops.has(Book,name))continue;
       add.push(name);
       if(name!==hit.first||state.details[name]?.known||hit.h.phase===undefined||hit.inconsistent)continue;
-      const {phase,level,skill}=hit.h;
-      tentative[name]=Ops.normalize(Book,name,{phase,level:level||undefined,skill:skill||undefined,known:false});
+      const {phase,level,skill,rank}=hit.h;
+      tentative[name]=Ops.normalize(Book,name,{phase,level:level||undefined,skill:skill||undefined,rank:rank||undefined,known:false});
     }
     crew.open(state,add,tentative);
     return;
@@ -571,7 +571,7 @@ function pictureCommit(kind,list){
   state.relics=[...state.relics.filter(n=>!chosen.has(family(n))),...valid];
   main();toast('已核对 '+valid.length+' 件收藏品');
 }
-const reader=window.LensReader({book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target,
+const reader=window.LensReader({book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target?(native.selection||1)+'|'+native.target:'',
   send:m=>bridge&&bridge.postMessage(m),apply:pictureCommit,stateOf:()=>state,esc,opts,$,
   V:window.LensVision,C:window.LensCards});
 function chromeBar(){

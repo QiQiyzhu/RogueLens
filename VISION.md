@@ -1,40 +1,64 @@
-# 本机图像识别
+# 本机识图
 
-## 从一张图开始
+## 实战时怎么用
 
-1. 打开网页或桌面端，点击「识图」。选本地图片，拖入文件或在识图弹窗按 `Ctrl+V`。绑定窗口的 Windows 版也可以手动获取一帧。桌面连续读屏仍然走文字识别。
-2. 「编队横卡」在等比画面中搜索等级圆环，尝试读取头像、等级、精英化和技能槽。识别不到圆环时可改用「头像网格」。框住相同大小的头像，填行列数和间隙，点击识别。预览中只画候选框，不需要上传游戏画面。
-3. 「底栏藏品」默认框住 16:9 画面底边四格。「中央奖励」适合若有所悟的奖励页。布局不同可以拖动重画选区，或选择「藏品网格」。裁剪尽量保留完整图标，去掉格间文字。
-4. 查看小图和分数，改错项，取消不想加入的候选。空白格可以输入完整名称。藏品本体和 α、β、γ 共用候选，必须手动选具体版本。检测到招募界面时默认不勾选。干员识别结果还要核对携带技能、等级、信赖、潜能和专精。
-5. 关闭弹窗清除预览。可记住同一宽高比下的相对选框和行列，图像本身不写入配置、战绩或分享链接。手动获取的窗口图只接收当前请求，切换目标会清除旧预览。
+1. **Windows 连续收集**。绑定游戏窗口，在「识图」里选择「编队横卡」或「底栏藏品」，再点「连续收集」。自己翻页，每页停到两次读数一致。可以限制为仅收已选干员。如果没找到完整横卡，请把界面停在编队页，确保窗口未最小化。
+2. **单帧或跨图**。网页和桌面版都可以选择文件、拖入或在识图内按 `Ctrl+V`，桌面版还可获取已选窗口的一帧。手动修正识别错误，勾选需要的项目，点「暂存勾选，继续下一页」。点暂存中的名称即可移除。
+3. **干员**。横卡尝试读取干员、精英阶段、等级、技能槽和角标。只支持技能等级 1–7 和专三。专一、专二请自己核对。每个名字只计入一次，同页重复时请用单帧选择要保留的卡。没有完整横卡时用「头像网格」框等大头像，设置行列和间隙。请在练度页核对缺失项、潜能、模组及信赖，未确认的干员可能含有预设值。复扫不会覆盖已经核对过的练度。
+4. **藏品**。底栏前三格可连续收集。第四格被渐变遮挡，单帧识别只列候选，必须手选。点开更多藏品后可切到「藏品网格」重框选区，保留完整图标，去掉格间文字。「中央奖励」适合奖励页。20 组藏品的 60 个强化版需要手选，切换版本会替换同系列。
+5. **核对后合并**。连续收集先点「停止并核对」。连续模式只暂存高分、无冲突、两帧一致的项目，跳过识别到的招募页、重复名、遮挡格和强化版。识图中的连续收集与关名文字识别分开操作。两帧一致能减少翻页时的误读，同一错误也可能连续出现。
 
-不要把游戏外截图当作识别输入。图像分数用来排序，无法解释成正确概率。遮挡、换肤、压缩、异主题同图图标、天赋和技能选中框都会影响结果。
+暂停、失去可见性、超时或窗口异常时停止连续收集。关闭识图或切换目标窗口会丢弃预览和暂存。暂存只保留名称与候选练度。选区比例、行列可记忆。游戏截图不进入本地战绩、配置文件、分享链接或网络请求。
 
-## 模型和检查
+## 识别方法
 
-- 32×32 RGB 分类器有 451 名干员、290 个藏品本体及一个拒识类。共 1,394 张干员图和 290 张藏品图。20 组对应的 60 个强化版本用人工选择消歧。第二个 48×48 分类器复核藏品，另有一套用系统字体数字训练的小型分类器读等级。
-- 两个图标网络都使用四层步幅为 2 的卷积和两个全连接层。导出时折叠批归一化，按输出通道做有符号 8 位权重量化。浏览器在本机解码后用浮点数做前向计算。每个网络在 12 组固定合成输入上的首选与 PyTorch 一致。32 和 48 模型输出的最大绝对误差分别约 0.0000172、0.0000072。这只验证运行时实现。
-- 先检查裁剪尺寸和对比度，再比较原图与不同缩放的分类结果。两路藏品分类首选一致，各自得分至少 0.60、0.86，按 36% 和 64% 加权后至少 0.90，才标高分。低于 0.15 的最终候选不显示猜测姓名。高分格也要核对后提交。规则见 [vision.js](docs/vision.js)、[识图弹窗](docs/recognize.js)。
-- 目前没有用整局通关标签训练图像模型。头像识别、出怪计算、战斗复盘的指标各自独立。
+- **头像**。32×32 通用分类器覆盖 451 位干员的 1,394 张图和 290 个藏品本体。增加一个针对小图、偏移、压缩和遮挡训练的 32×32 头像分类器，两个首选一致且分数过线才有机会预选。
+- **横卡**。按等级圆环和职业标志底板定位。检测选中技能的亮下划线，比较厚度与对比度，利用下划线到圆环的距离修正缩放误差。数字使用本地字体训练的分类器，三角排列的三点标志单独判读。招募判断还检查希望价格条的宽度和高度，金色技能不会单独触发。
+- **藏品**。通用分类器与 48×48 藏品分类器、32×32 压缩图分类器加权。三路首选必须一致才可能预选。对相似封面、协议和论断再用 48×48 专用网络复核。小图还会检查裁剪位置略变后名称是否稳定。低于 0.15 的最终候选不展示名称。分数用于排序，不能解释成正确概率。详见 [vision.js](docs/vision.js)。
+- **遮挡格**。先找底栏位置并补偿暗色遮罩，末格只用左侧可见区域的 512 位指纹，比较 99 种位置偏移。最高分达到 0.82 才列出候选，前两名分差达到 0.065 才突出首选。两种情况都不勾选。详见 [belt.js](docs/belt.js)。
+- 五个图标网络按输出通道做有符号 8 位权重量化，本机解码后用浮点数推理。每个网络用 12 组固定合成输入和 PyTorch 比较，60 组首选一致，最大绝对误差小于 0.000026。这项检查只验证两个运行时算出的结果相符。
 
-## 测了什么
+## 公开游戏画面抽查
 
-下表是固定种子 483851 的浏览器模型回放。每一行的首选正确数包含需要人工核对的候选，统计点在界面隐藏低分结果之前。「高分错误」仅统计通过图像阈值后仍选错的格子。测试与训练使用相同图鉴本体，合成裁剪由另一段采样器生成。它只能反映对裁剪误差的耐受程度。
+没有收录玩家截图、录像或账号资料。以下均为公开材料的小样本回放。有的画面用于开发，同一设备、录像、干员、藏品会重复出现。JPEG 复测是同一组画面经过 Windows 版预览编码，不能把两组相加当作独立样本。
 
-| 输入 | 图标数 | 首选正确 | 高分 | 高分错误 |
-| --- | ---: | ---: | ---: | ---: |
-| 藏品，居中 | 290 | 290 | 278 | 0 |
-| 藏品，27–46 像素加 JPEG 压缩 | 290 | 280 | 157 | 0 |
-| 藏品，18–36 像素加遮挡和强偏移 | 290 | 156 | 3 | 0 |
-| 藏品，放大截边 | 290 | 288 | 71 | 0 |
-| 干员，居中 | 1,394 | 1,394 | 1,394 | 0 |
-| 干员，小图 | 1,394 | 1,382 | 1,069 | 0 |
-| 干员，强扰动 | 1,394 | 577 | 96 | 0 |
-| 干员，放大截边 | 1,394 | 1,262 | 593 | 1 |
+**横卡**。14 帧标注了 88 张完整可读横卡，含 48 张招募卡和 40 张编队卡。两种输入下，首选姓名、精英阶段、等级均与标注一致。原图 83 张、JPEG 85 张达到头像高分条件。40 张编队卡中 10 张无可读技能，30 张有技能角标。可读的槽位与角标在两种输入下均与标注一致，其中 S1 有 25 张，S2 有 4 张，S3 仅 1 张。等级分布为 1 级 1 张、6 级 3 张、7 级 22 张、专三 4 张。尚缺 2–5 级、专一和专二的实机样本。只统计这些卡，未测所有屏幕中漏检卡片的比例。
 
-- 将干员和藏品的输入类型互换 1,684 次，240 个空白、边框和噪声格，520 个助手自身界面裁剪，均未得到高分。异主题图标预先排除 11 个非常相似的图例，再固定划分 161 个训练、108 个留验。留验图标每个测两种裁剪，216 次中有 5 次被误判为本主题高分。跨主题复用图标不能依靠图像消歧。
-- **实机画面小样本**来自 MAA 公开问题 [10386](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/10386)、[10412](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/10412)、[14124](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/14124)、[17404](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/17404) 的五张截图和 [15563](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/15563) 录像。五图共 27 张完整横卡、四帧共 27 张完整横卡用于调试。最终每组首选姓名、等级和精英阶段符合人工标注，26 和 24 张达到姓名高分阈值。另留出同一录像的第 15 秒和第 25 秒，在 16 张完整横卡上三个字段均与人工标注一致。录像可能重复出现相同干员，分辨率与设备没有独立抽样。技能槽尚未单独计分，不可外推成所有玩家的实测准确率。
-- [13822](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13822) 公开截图用于调试底栏位置。前三个图标与人工比对一致，右侧遮挡的第四格首选错误且低分，界面留空。该样例不足以估计实机藏品的误报率。没有收录原始截图、录像或用户战绩。
+画面来源为 MAA 公开问题 [10386](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/10386)、[10412](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/10412)、[10949](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/10949)、[14124](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/14124)、[17276](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/17276)、[17404](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/17404) 及 [15563](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/15563) 的录像第 15、20、25、30、40、70 秒。
+
+**底栏**。18 张图的 72 个格子先用独立的颜色与位置模板比对记录参考名，1 格无法可靠标注，未计入命中率。参考名可能出错。原图和 JPEG 上，30 个完整图标首选与参考名均相符，旧版各为 17 个。7 个遮挡格从旧版 0 个相符提高到 7 个，JPEG 中有 2 个分差偏小。34 个空格均无候选。未标注的那格得分偏低，未预选。
+
+底栏抽查来自 [11972](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/11972)、[11982](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/11982)、[11992](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/11992)、[12255](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12255)、[12617](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12617)、[12762](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12762)、[12873](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/12873)、[13166](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13166)、[13169](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13169)、[13199](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13199)、[13397](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13397)、[13526](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13526)、[15661](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/15661)、[17211](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/17211)。另用 [13822](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/13822) 等定位底栏。
+
+## 固定种子的裁片测试
+
+种子 199736 在冻结图像模型后用于新旧对照。相同图鉴的同一个图标生成四种输入，训练与测试的图标身份有交集，增强样本由不同的程序生成。总共 8,876 个裁片，包括 6,736 个本主题图标、1,684 个类别互换、240 个空白或噪声、216 个跨主题。首选按分数排序，在界面隐藏弱候选之前统计。「可见正确」要求首选正确且分数至少 0.15。「高分」还需通过多路复核，实际预选另受页面、版本、重复名和练度约束。
+
+| 输入 | 数量 | v0.7 首选正确 | v0.8 首选正确 | v0.8 可见正确 | v0.8 高分 | 其中错误 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 藏品居中 | 290 | 290 | 290 | 290 | 288 | 0 |
+| 藏品小图 | 290 | 275 | 278 | 278 | 211 | 0 |
+| 藏品强扰动 | 290 | 139 | 245 | 229 | 18 | 0 |
+| 藏品截边 | 290 | 287 | 290 | 289 | 189 | 0 |
+| 干员居中 | 1,394 | 1,394 | 1,394 | 1,394 | 1,394 | 0 |
+| 干员小图 | 1,394 | 1,381 | 1,388 | 1,388 | 1,180 | 0 |
+| 干员强扰动 | 1,394 | 596 | 1,020 | 1,001 | 128 | 0 |
+| 干员截边 | 1,394 | 1,256 | 1,393 | 1,393 | 850 | 0 |
+
+小图为 27–46 像素并加 JPEG 压缩，强扰动为 18–36 像素并增加偏移、遮挡。全部输入中高分由 3,714 增至 4,260，高分错误由 6 降至 2。两次仍然出错的跨主题输入都被识别为「疗养体验卡」。跨主题复用相似图标不能靠分数消歧。跨主题参考图先排除 11 个极相似样本，固定分配 161 个训练、108 个留验，每个留验图标测两种裁剪。类别互换和噪声均未得到高分。开发时用过的种子 483851、185991、6731289 不计入上表。
+
+### 第四格遮挡
+
+另测 4 个种子 561973、604823、916317、106321，开发种子 7246 未计。每个种子用 290 个藏品按三种条件模拟右侧渐暗，再测 108 个跨主题负例。前三列检验排序，后几列对应界面筛选。**突出首选仍需手选**。
+
+| 图标与条件 | 总数 | 首选正确 | 前三含答案 | 列出候选 | 突出首选 | 突出但错误 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 62 像素，渐暗 | 1,160 | 1,058 | 1,106 | 1,154 | 925 | 0 |
+| 65–109 像素，压暗和 JPEG | 1,160 | 1,030 | 1,097 | 1,100 | 858 | 0 |
+| 34–49 像素，强压缩 | 1,160 | 1,004 | 1,075 | 882 | 598 | 0 |
+| 跨主题 | 432 | — | — | 36 | 1 | 1 |
+
+识图准确度、关卡推演和真实整局通关率是三个独立指标。以上结果不能用来推断玩家在 N18 的通关率。
 
 ## 离线复核和再训练
 
@@ -46,16 +70,24 @@ python tools/vision/check_runtime.py
 
 训练资料来自 [PRTS](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴) 图标目录 `roguelike_topic_itempic` 和 [ArknightsGameResource 的 avatar 目录](https://github.com/yuanyan3060/ArknightsGameResource/tree/main/avatar)。资源权利归相应权利人。本仓库只含权重、代码、名称和指纹。自行准备有权使用的本地参考图后，按 [inputs.json](tools/vision/inputs.json) 将 PNG 文件分别放入 `cache/faces`、`cache/icons` 和 `cache/rejects`。不要把私人游戏画面放进该目录。脚本不联网下载图片。
 
-以下命令从 `tools/vision` 运行。训练会生成本地权重和检查点，使用不同硬件或软件版本时结果会有波动。发布包中的模型可以用 `check_runtime.py` 单独检验。若需重测发布模型，用 `unpack_models.py` 在新目录提取两个 RLV 文件，跳过训练命令。
+以下命令从 `tools/vision` 运行。本地先执行 `python prepare.py`。只重测随附权重时，在空目录中用 `python unpack_models.py --out .` 提取五个 RLV 文件和 left.bin，跳过训练。提取脚本拒绝覆盖已有的同名文件。再训练时使用以下命令。不同硬件、库版本和本机字体会带来差异。
 
 ```sh
-python prepare.py
 python fit_model.py --out v3 --steps 21000 --batch 320 --seed 711 --interval 1000
 python fit_model.py --relic --out relic48 --steps 12800 --batch 224 --seed 1925 --interval 800 --rest 0.23
-python verify_model.py --model v3.rlv --expert relic48.rlv --negatives --exclude cache/excluded.json --seed 483851
+python train_noisy.py --out noise32
+python train_noisy.py --portraits --out portrait32 --seed 18413 --batch 320 --steps 26500 --rest .32
+python train_noisy.py --books --out book48 --seed 317752 --batch 224 --steps 15500 --rest .46
+python fit_signatures.py
 python package_models.py v3.rlv relic48.rlv --out local-models.js
 python check_runtime.py --bundle local-models.js
 python train_digits.py --out local-digits.js
 ```
 
-可用 `--ui` 传入一张自行截取的助手界面图测试负例。基准使用当时的开发版窗口，原始负例不随程序分发。缺省时跳过界面裁剪，此后的随机采样会变化。字体按本机可用文件选择。训练、评估和前端推理都不需要玩家登录或游戏进程。
+使用相同输入运行对照和遮挡格评估。将最后一条的种子和日志名换成上表其余三组即可汇总。不要额外传入 `--ui`，该选项会改变负例采样。每行日志只含类别、候选和计时等数值，不含图像。
+
+```sh
+python verify_model.py --model v3.rlv --expert relic48.rlv --seed 199736 --negatives --exclude cache/excluded.json --log old.ndjson
+python verify_model.py --model v3.rlv --expert relic48.rlv --noisy noise32.rlv --portrait portrait32.rlv --books book48.rlv --seed 199736 --negatives --exclude cache/excluded.json --log new.ndjson
+python verify_belt.py --seed 561973 --log belt-561973.ndjson
+```

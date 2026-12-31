@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyVersion("0.8.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -26,7 +26,7 @@ sealed class Lens : Form {
     uint targetPid;
     bool busy, live;
     Task<string> timedOutCapture;
-    int generation;
+    int generation,selection;
     Size oldSize;
     string targetName;
     delegate bool EnumProc(IntPtr handle,IntPtr arg);
@@ -170,7 +170,7 @@ sealed class Lens : Form {
         if(!IsDisposed&&view.CoreWebView2!=null)view.CoreWebView2.PostWebMessageAsJson(js.Serialize(value));
     }
     void State(string hint){
-        Post(new {type="state",target=targetName,live=live,pin=TopMost,hint=hint});
+        Post(new {type="state",target=targetName,selection=selection,live=live,pin=TopMost,hint=hint});
     }
     void Stop(){++generation;ticker.Stop();live=false;}
     async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs args){
@@ -227,7 +227,7 @@ sealed class Lens : Form {
             choices.DoubleClick+=(o,e)=>{if(ok.Enabled)dialog.DialogResult=DialogResult.OK;};
             dialog.Controls.Add(choices);dialog.Controls.Add(ok);dialog.AcceptButton=ok;
             if(dialog.ShowDialog(this)==DialogResult.OK&&choices.SelectedIndex>=0){
-                var item=ordered[choices.SelectedIndex];target=item.Key;targetPid=Reader.Owner(target);targetName=item.Value;
+                var item=ordered[choices.SelectedIndex];selection++;target=item.Key;targetPid=Reader.Owner(target);targetName=item.Value;
             }
         }
     }

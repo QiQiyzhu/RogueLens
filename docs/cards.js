@@ -105,7 +105,7 @@ function readCard(image,{x,y,s}){
   for(let a=-9;a<=9;a++)for(let b=-7;b<=7;b++){
     const z=light(a,b);
     if(z>.35)lit++;
-    if(z<.18)darkness++;
+    if(z<.18&&rgb(a,b).reduce((x,y)=>x+y,0)<282)darkness++;
   }
   if(lit<12||darkness<100||lit>172)return null;
   let selected=0;
@@ -113,32 +113,68 @@ function readCard(image,{x,y,s}){
     const [u,v,w]=rgb(a,b);
     if(v>u+24&&w>u+41&&w>v+7)selected++;
   }
-  const digits=root.LensDigits?.level(image,{x,y,s},selected>=18)??{level:0,certain:false};
-  // Only infer a selected skill when one slot has a bright bottom border.
+  let digits=root.LensDigits?.level(image,{x,y,s},selected>=18)??{level:0,certain:false};
+
+  // A selected skill has a wide bright underline, several pixels thick.
+  // Account for the blue overlay, and reject a competing thin white border.
   const skills=[];
   for(let j=0;j<3;j++){
-    let line=0;
-    for(let v=-16;v<=-8;v+=.7){
-      let streak=0;
+    if(x+(173+57*j)*s>width)break;
+    const lines=new Map();
+    for(let v=-17;v<=-6;v+=.5){
+      const py=Math.floor(y+v*s);
+      if(lines.has(py))continue;
+      const row=[];
       for(let u=128;u<=171;u+=2){
         const [r,g,b]=rgb(u+57*j,v);
-        if(Math.min(r,g,b)>185)streak++;
+        const z=selected>=18?Math.min(r*2.04,g*1.46,b*1.30):Math.min(r,g,b);
+        row.push(z);
       }
-      line=Math.max(streak,line);
+      row.sort((a,b)=>a-b);
+      lines.set(py,row[3]);
     }
-    if(line>=18)skills.push(j+1);
+    let best=0;
+    for(const [py,line] of lines){
+      const neighbor=Math.max(lines.get(py-1)||0,lines.get(py+1)||0);
+      best=Math.max(best,.62*line+.38*neighbor);
+    }
+    skills.push({slot:j+1,score:best});
+  }
+  skills.sort((a,b)=>b.score-a.score);
+  const chosen=skills[0]?.score>212&&skills[0].score-(skills[1]?.score||0)>19?skills[0].slot:0;
+  // Long-baseline measurement from the Lv ring to the selected skill.
+  // This avoids magnifying a half-pixel radius error on windowed captures.
+  const mark=root.LensDigits?.anchor?.(image,{x,y,s},selected>=18,chosen);
+  if(mark){
+    s=mark.spacing;
+    if(!digits.certain){
+      const adjusted=root.LensDigits.level(image,{x,y,s},selected>=18);
+      if(adjusted?.certain&&(!digits.level||digits.level===adjusted.level))digits=adjusted;
+    }
   }
   // Recruitment lists can dim portraits when hope is insufficient.
   // A price panel must accompany the dim class icon to trigger compensation.
-  let badge=0,amber=0,red=0;
-  for(let u=-37;u<-11;u++)for(let v=-88;v<-62;v++)
-    badge=Math.max(badge,Math.min(...rgb(u,v)));
-  for(let u=153;u<213;u++)for(let v=-31;v<-17;v++){
+
+  let badge=0,wide=0,red=0,plate=0;
+  for(let u=-37;u<-11;u++)for(let v=-88;v<-62;v++){
     const [r,g,b]=rgb(u,v);
-    if(r>92&&g>56&&r>g+14&&g>b+39&&b<83)amber++;
-    if(u>190&&r>114&&r>g+66&&r>b+45)red++;
+    badge=Math.max(badge,Math.min(r,g,b));
+    if((r+g+b)/3<100)plate++;
   }
-  const recruit=amber>170,dim=recruit&&badge<178&&red>=3;
+  // The job icon sits on a dark diamond. A round yellow motif on a portrait
+  // or skill without that backing is not a horizontal squad card.
+  if(plate<225)return null;
+  for(let v=-31;v<-17;v++){
+    let amber=0;
+    for(let u=153;u<213;u++){
+      const [r,g,b]=rgb(u,v);
+      if(r>92&&g>56&&r>g+14&&g>b+39&&b<83)amber++;
+      if(u>190&&r>114&&r>g+66&&r>b+45)red++;
+    }
+    if(amber>=25)wide++;
+  }
+  // A yellow skill is not a price tag. Require a wide, persistent price band.
+  const recruit=wide>=8&&!chosen,dim=recruit&&badge<178&&red>=3;
   // Count parallel strokes in the left arm of the elite mark, clear of the face.
   let on=0,twice=0;
   for(let a=10;a<=18;a++){
@@ -162,7 +198,10 @@ function readCard(image,{x,y,s}){
   const top=Math.max(...[-44,-43,-42,-41].map(b=>strength(23,b)));
   const center=Math.max(...[-40,-39,-38,-37,-36].map(b=>strength(23,b)));
   const phase=(twice>=4||dim)&&top>.71*white?2:(on>=4||dim)&&center>.7*white?1:0;
-  return {...digits,phase,selected:selected>=18,dim,recruit,skill:!recruit&&skills.length===1?skills[0]:0};
+  const skill=recruit?0:chosen;
+  const grade=skill?root.LensDigits?.rank?.(image,{x,y,s},selected>=18,skill,mark):null;
+  const rank=grade&&grade.rank<=[4,7,10][phase]?grade.rank:0;
+  return {...digits,phase,selected:selected>=18,dim,recruit,skill,rank};
 }
 
 function faceInput(image,hit){

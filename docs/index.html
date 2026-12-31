@@ -61,17 +61,25 @@
       <div class="row tools">
         <button class="selected" id="grabFile">选择截图</button>
         <button id="grabWindow" hidden>读取所选窗口</button>
+        <button id="walkToggle" aria-pressed="false" hidden>连续收集</button>
         <select id="readLayout" aria-label="识别模式">
           <option value="cards">编队 / 招募横卡</option><option value="grid">头像网格</option>
           <option value="belt">底栏藏品</option><option value="loot">中央奖励</option><option value="items">藏品网格</option>
         </select>
       </div>
       <p class="tiny" id="areaHint"></p>
+      <label class="selectedCards tiny" id="selectedCards" hidden><input type="checkbox" id="onlySelected"> 连续收集时仅收已选干员</label>
       <div id="dropField">
         <div id="noFrame">
           <svg width="55" height="49" viewBox="0 0 55 49" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 15V4h12m23 0h12v11m0 19v11H39M16 45H4V34M2 24h51"/><circle cx="27.5" cy="24.5" r="14" stroke-opacity=".45"/><circle cx="27.5" cy="24.5" r="6"/></svg>
           <button class="bare" id="openFirst">点选、拖入或粘贴游戏截图</button>
           <small>PNG / JPEG / WebP / BMP　≤ 32 MB</small>
+        </div>
+        <div id="walkInfo" hidden role="status">
+          <span class="watching">正在读取所选窗口</span>
+          <strong id="walkCount"></strong>
+          <span id="walkNames"></span>
+          <p>手动翻页，每页停到两次读数一致。关闭识图会停止读取并清空暂存。</p>
         </div>
         <canvas id="frameView" hidden aria-label="拖动画面以更改识别区域"></canvas>
       </div>
@@ -87,6 +95,12 @@
       <div class="between"><strong>核对结果</strong><span class="tiny" id="candidateCount"></span></div>
       <p id="emptyResults" class="tiny">高分结果会预选，确认后才写入本局。模糊图标可改选候选项。</p>
       <div id="candidates"></div>
+      <button id="stashFrame" class="bare" hidden>暂存勾选，继续下一页</button>
+      <section id="staged" hidden>
+        <div class="between"><strong id="stagedCount">已暂存</strong><button id="removeAll" class="bare" type="button">清空</button></div>
+        <div id="stagedNames" aria-label="已暂存，点名称移除"></div>
+        <p class="tiny">点名称移除。确认前不会改动当前队伍和藏品。</p>
+      </section>
       <button id="filterChosen" class="bare" hidden>仅保留画面中已选的高分项</button>
       <button class="primary wide" id="applyImage" disabled>确认选择</button>
     </div>
@@ -98,7 +112,7 @@
 <div id="toast" role="status" hidden></div>
 <script src="facts.js"></script><script src="atlas.js"></script><script src="schedule.js"></script><script src="engine.js"></script><script src="transit.js"></script><script src="profiles.js"></script><script src="operators.js"></script><script src="crew.js"></script>
 <script src="models.js"></script><script src="vision.js"></script><script src="digits.js"></script>
-<script src="digit-reader.js"></script><script src="cards.js"></script><script src="recognize.js"></script>
+<script src="digit-reader.js"></script><script src="cards.js"></script><script src="belt.js"></script><script src="observations.js"></script><script src="recognize.js"></script>
 <script src="unit-effects.js"></script><script src="field.js"></script><script src="lineup.js"></script>
 <script src="tempo.js"></script><script src="combat.js"></script><script src="planner.js"></script>
 <script src="pressure.js"></script><script src="policy-input.js"></script><script src="policy.js"></script>

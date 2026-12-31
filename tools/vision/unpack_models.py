@@ -9,7 +9,9 @@ import re
 def unpack(bundle, dest):
     source = bundle.read_text("ascii")
     jobs = []
-    for key, name in (("RLWeights", "v3.rlv"), ("RLRelics", "relic48.rlv")):
+    for key, name in (("RLWeights", "v3.rlv"), ("RLRelics", "relic48.rlv"),
+                      ("RLNoisy", "noise32.rlv"), ("RLPartial", "left.bin"),
+                      ("RLPortrait", "portrait32.rlv"), ("RLBooks", "book48.rlv")):
         target = dest / name
         if target.exists():
             raise FileExistsError(f"choose a new --out directory: {target}")
@@ -17,7 +19,10 @@ def unpack(bundle, dest):
         if not match:
             raise ValueError(f"missing {key}")
         data = base64.b64decode(match.group(1), validate=True)
-        if not data.startswith(b"RLV1"):
+        if key=="RLPartial":
+            if len(data)!=64*290:
+                raise ValueError("bad partial signature length")
+        elif not data.startswith(b"RLV1"):
             raise ValueError(f"bad header: {key}")
         jobs.append((target, data))
     dest.mkdir(parents=True, exist_ok=True)

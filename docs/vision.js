@@ -129,10 +129,86 @@ function identify(model,img,rect,kind,exhaustive=false){
   const accepted=pick.score>=threshold&&support>=2;
   return {items:ranked,accepted,reason:accepted?'多尺度一致':'需要核对'};
 }
-function identifyRelic(model,expert,img,rect){
+
+function combineRelic(first,second,noisy){
+  const [a,b,c]=[first,second,noisy].map(t=>t.items[0]);
+  const backed=a?.name===b?.name&&a?.score>.30&&b?.score>.50;
+  const pair=a?.name===b?.name&&Math.max(a?.score||0,b?.score||0)>.52&&(c?.score||0)<.80;
+  const weights=pair?[.32,.43,.25]:backed?[.24,.39,.37]:[.13,.21,.66];
+  const votes=new Map();
+  [first,second,noisy].forEach(({items},i)=>{
+    for(const it of items)votes.set(it.name,(votes.get(it.name)||0)+weights[i]*it.score);
+  });
+  const items=Array.from(votes,([name,score])=>({kind:'relic',name,score}))
+    .sort((x,y)=>y.score-x.score).slice(0,3);
+  if(!items.length)return {items,accepted:false,reason:'未匹配'};
+  const pick=items[0];
+  const [pa,pb,pc]=[a,b,c].map(x=>x?.name===pick.name?x.score:0);
+  const normal=pa>.60&&pb>.86&&pc>.82&&pick.score>.88;
+  // A compressed input may be clear to only two readers. Require the third
+  // one to corroborate the label, with a stricter score on the noise model.
+  const rescued=pc>.974&&Math.max(pa,pb)>.75&&Math.min(pa,pb)>.10&&pick.score>.76;
+  const accepted=normal||rescued;
+  return {items,accepted,reason:accepted?'三个模型一致':pa*pb*pc?'图像偏弱，待核对':'模型判断不同'};
+}
+
+function mergeScores(a,b,weight,kind){
+  const scores=new Map();
+  for(const [r,w] of [[a,1-weight],[b,weight]])for(const t of r.items)
+    scores.set(t.name,(scores.get(t.name)||0)+t.score*w);
+  return [...scores].map(([name,score])=>({kind,name,score}))
+    .sort((p,q)=>q.score-p.score).slice(0,3);
+}
+
+
+
+// Tiny cells can flip identity with a one- or two-pixel alignment error.
+// Require the two readers to stay on the same candidate under small shifts.
+function stable(model,extra,img,rect,kind,name){
+  if(Math.min(rect[2],rect[3])>=28)return true;
+  for(const [dx,dy] of [[-.08,0],[.08,0],[0,-.08],[0,.08]])for(const net of [model,extra]){
+    const logits=net.infer(sample(img,rect,1,dx,dy,net.side).input);
+    const [type,top]=net.names[logits.indexOf(Math.max(...logits))];
+    if(type!==kind||top!==name)return false;
+  }
+  return true;
+}
+function identifyPortrait(model,specialist,img,rect){
+  const first=identify(model,img,rect,'operator');
+  if(!specialist||first.reason==='空白或对比度过低'||first.reason==='区域过小')return first;
+  const second=identify(specialist,img,rect,'operator');
+  const items=mergeScores(first,second,.54,'operator');
+  if(!items.length)return {items,accepted:false,reason:'未匹配'};
+  const a=first.items[0],b=second.items[0];
+  const agree=!!a&&!!b&&a.name===b.name;
+  const accepted=agree&&((items[0].score>.875&&a.score>.59&&b.score>.67)||(a.score>.98&&b.score>.41));
+  if(accepted&&!stable(model,specialist,img,rect,'operator',items[0].name))
+    return {items,accepted:false,reason:'小图位置敏感，待核对'};
+  return {items,accepted,reason:accepted?'两路头像一致':agree?'图像偏弱，待核对':'头像判断不同'};
+}
+
+function bookCheck(general,detail,large=false){
+  // On large crops, keep more of the full-image evidence.
+  const items=mergeScores(general,detail,large?.42:.54,'relic');
+  const vote=detail.items[0];
+  const accepted=general.accepted&&vote?.name===general.items[0]?.name&&vote?.score>.80;
+  return {items,accepted:!!accepted,reason:accepted?'封面标记复核一致':'封面相似，请核对职业和图案'};
+}
+function readBooks(general,books,img,rect){
+  const first=general.items[0];
+  if(!books||!first||!books.names.some(([k,n])=>n===first.name))return general;
+  return bookCheck(general,identify(books,img,rect,'relic'),Math.min(rect[2],rect[3])>=48);
+}
+function identifyRelic(model,expert,img,rect,noisy,books){
   const first=identify(model,img,rect,'relic');
   if(!expert||Math.min(rect[2],rect[3])<14||first.reason==='空白或对比度过低')return first;
   const second=identify(expert,img,rect,'relic');
+  if(noisy){
+    const vote=readBooks(combineRelic(first,second,identify(noisy,img,rect,'relic')),books,img,rect);
+    if(vote.accepted&&!stable(expert,noisy,img,rect,'relic',vote.items[0].name))
+      return {...vote,accepted:false,reason:'小图位置敏感，待核对'};
+    return vote;
+  }
   const votes=new Map();
   for(const [sample,weight] of [[first,.36],[second,.64]]){
     for(const it of sample.items){
@@ -146,7 +222,7 @@ function identifyRelic(model,expert,img,rect){
   const accepted=agreed&&items[0].score>=.9&&first.items[0].score>=.60&&second.items[0].score>=.86;
   return {items,accepted,reason:accepted?'两次核对一致':agreed?'图像偏弱，待核对':'两个模型判断不同'};
 }
-const api={load,sample,grid,rank,identify,identifyRelic};
+const api={load,sample,grid,rank,identify,combineRelic,bookCheck,identifyRelic,identifyPortrait};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensVision=api;
 })(globalThis);

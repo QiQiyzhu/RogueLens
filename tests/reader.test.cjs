@@ -141,3 +141,108 @@ check('截图补录、核对技能和实测面板、切关、复盘与刷新后�
   assert.equal((await get()).field.inspiration,'');
   assert.equal((await get()).field.episode,true);
 });
+
+check('识图可跨图暂存、移除、换同系列，未点击合并前不改本局',async({page,$,act,txt,click,get,image})=>{
+  await act('picture','#relics');
+  const put=async names=>{
+    await $('#pictureFile').setInputFiles(await image());
+    await $('[data-manual="0"]').waitFor();
+    for(const [k,name] of names.entries())await $('[data-manual="'+k+'"]').fill(name);
+  };
+  await put(['地形图-α','原始痕迹']);
+  await click('#stashFrame');
+  assert.deepEqual((await get()).relics,[]);
+  assert.equal(await $('#frameView').evaluate(c=>c.width),1);
+  assert.equal(await $('#stagedNames button').count(),2);
+  assert.ok(await $('#readLayout option[value=cards]').isDisabled());
+  await put(['地形图-β','彩虹瓮']);
+  assert.match(await txt('#applyImage'),/3/);
+  await click('#stashFrame');
+  assert.equal(await $('#stagedNames button').count(),3);
+  await click('[data-remove="原始痕迹"]');
+  assert.equal(await $('#stagedNames button').count(),2);
+  await click('#applyImage');
+  assert.deepEqual((await get()).relics,['地形图-β','彩虹瓮']);
+  await act('picture','#relics');
+  assert.ok(await $('#staged').isHidden());
+  await put(['原始痕迹']);await click('#stashFrame');
+  await click('#escapeImage');
+  await act('picture','#relics');
+  assert.equal(await $('#stagedNames button').count(),0);
+  assert.ok(await $('#readLayout option[value=cards]').isEnabled());
+  assert.ok(!await page.evaluate(()=>JSON.stringify(localStorage).includes('原始痕迹')));
+});
+
+check('连续收集按请求匹配，只在两帧后暂存，断开和同名窗口切换都会清空',async({page,$,act,click,emit,txt,get})=>{
+  await emit({type:'state',target:'游戏',selection:1});
+  await act('picture','#relics');
+  const jpg=await page.evaluate(()=>{
+    // Test only message ordering and UI state with synthetic classifier outputs.
+    window.LensBelt.find=()=>({boxes:Array.from({length:4},()=>[0,0,50,50])});
+    window.LensBelt.readPixels=(image,b,i)=>({image,rect:[i,0,50,50]});
+    window.LensVision.identifyRelic=(m,e,img,r)=>({
+      accepted:true,items:[{name:['原始痕迹','地形图','彩虹瓮'][r[0]],score:.99}]
+    });
+    return window.fakeImage();
+  });
+  const request=async id=>page.waitForFunction(id=>window.sent.includes('preview:'+id),id);
+  const count=async n=>page.waitForFunction(n=>document.querySelector('#walkCount').textContent.includes('第 '+n+' 帧'),n);
+  await click('#walkToggle');await request(1);
+  await emit({type:'preview',id:8,jpg});
+  assert.equal(await txt('#walkCount'),'等候第一帧');
+  await emit({type:'preview',id:1,jpg});await count(1);
+  assert.equal(await $('#stagedNames button').count(),0);
+  await request(2);await emit({type:'preview',id:2,jpg});await count(2);
+  assert.equal(await $('#stagedNames button').count(),2);
+  assert.ok(await $('#applyImage').isDisabled());
+  assert.deepEqual((await get()).relics,[]);
+  await click('[data-remove="原始痕迹"]');
+  assert.match(await txt('#walkCount'),/已暂存 1/);
+  await request(3);await emit({type:'preview',id:3,jpg});await count(3);
+  assert.equal(await $('#stagedNames button').count(),1);
+  await emit({type:'state',target:'游戏',selection:2});
+  assert.equal(await $('#stagedNames button').count(),0);
+  assert.equal(await $('#walkToggle').getAttribute('aria-pressed'),'false');
+  assert.match(await txt('#readerMessage'),/已切换/);
+  await click('#walkToggle');await request(4);await click('#walkToggle');
+  await emit({type:'preview',id:4,jpg});
+  assert.equal(await txt('#walkCount'),'');
+  await click('#walkToggle');await request(5);
+  await emit({type:'preview',id:5,error:'目标窗口已关闭'});
+  assert.equal(await txt('#readerMessage'),'目标窗口已关闭');
+  assert.equal(await $('#walkToggle').getAttribute('aria-pressed'),'false');
+  await click('#walkToggle');await request(6);
+  await emit({type:'state',target:''});
+  await emit({type:'preview',id:6,jpg});
+  assert.ok(await $('#walkToggle').isDisabled());
+  assert.ok(await $('#staged').isHidden());
+  await click('#escapeImage');
+  assert.ok(!await page.evaluate(()=>JSON.stringify(localStorage).includes('/9j/')));
+});
+
+check('横卡的三技能专三随暂存传到练度面板，复扫不覆盖已确认配置',async({page,$,act,txt,click,get,image})=>{
+  await page.evaluate(()=>{
+    window.LensCards.findCards=()=>[{
+      box:[20,20,60,60],phase:2,level:90,certain:true,skill:3,rank:10
+    }];
+    window.LensVision.identifyPortrait=()=>({
+      accepted:true,items:[{name:'维什戴尔',score:.99}]
+    });
+  });
+  async function scan(){
+    await act('picture','#team');
+    await $('#pictureFile').setInputFiles(await image());
+    await click('#stashFrame');
+    assert.match(await txt('#stagedNames'),/S3 专三/);
+    await click('#applyImage');
+    await click('#opSummary [data-action=editOperator][data-v="维什戴尔"]');
+  }
+  await scan();
+  assert.equal(await $('#unit_skill').inputValue(),'3');
+  assert.equal(await $('#unit_rank').inputValue(),'10');
+  await $('#unit_rank').selectOption('7');
+  await act('confirmOperator');await act('applyRoster');
+  assert.equal((await get()).details['维什戴尔'].known,true);
+  await scan();
+  assert.equal(await $('#unit_rank').inputValue(),'7');
+});
