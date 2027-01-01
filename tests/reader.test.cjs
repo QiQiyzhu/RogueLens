@@ -774,3 +774,57 @@ check('从抓帧推到显示 · 用本机耗时推进下一只与进门时间，
   assert.match(await txt('#watchNext'),/3.2 秒后出现/);
   assert.deepEqual(await get(),before);
 });
+
+check('按需读模型 · 脚本保序并行下载，演练不拉取权重。失败可在原截图重试',async({page,act,click,$,image,txt,get})=>{
+  const before=await get(),requests=[];
+  assert.ok(await page.evaluate(()=>Array.from(document.scripts).filter(s=>s.src).every(s=>s.defer&&!s.async)));
+  await page.route('**/models.js?**',route=>{
+    const request=route.request();
+    requests.push([request.url(),request.method(),request.postData()]);
+    return requests.length===1?route.abort():route.fallback();
+  });
+  await act('hand','#capture');await click('#watchExample');
+  assert.equal(await page.evaluate(()=>window.RLWeights),undefined);
+  assert.deepEqual(requests,[]);
+  await click('#watchExit');
+  await page.evaluate(()=>{
+    LensHUD.read=(_image,options)=>({dp:23,slots:2,cards:[{fee:9,cooldown:true,coolTicks:85,
+      job:'先锋',box:[3,190,108,110],hit:options?.redeploy?{items:[{name:'伊内丝'}],accepted:true}:null}]});
+  });
+  await $('#pictureFile').setInputFiles(await image());
+  await page.waitForFunction(()=>document.querySelector('#readerMessage').textContent.includes('头像模型未加载'));
+  assert.match(await txt('#candidates'),/23[\s\S]*姓名待核[\s\S]*先锋[\s\S]*8.5 秒/);
+  await click('#runModel');
+  await page.waitForFunction(()=>document.querySelector('#candidates').textContent.includes('伊内丝'));
+  await click('#runModel');await $('.handCard').first().waitFor();
+  assert.equal(requests.length,2);
+  assert.deepEqual(requests[0],requests[1]);
+  assert.match(requests[0][0],/^https:\/\/roguelens\.local\/models\.js\?v=[0-9a-f]{12}$/);
+  assert.deepEqual(requests[0].slice(1),['GET',null]);
+  assert.deepEqual(await get(),before);
+});
+
+check('按需读模型 · 等待时关窗换图，只处理最后一帧',async({page,$,act,click,image,get})=>{
+  const before=await get();
+  let hits=0,done;
+  const waiting=new Promise(resolve=>{done=resolve;});
+  await page.route('**/models.js?**',async route=>{
+    hits++;await waiting;await route.fallback();
+  });
+  await page.evaluate(()=>{window.framesRead=0;LensHUD.read=()=>{framesRead++;return {dp:35,slots:2,cards:[]};};});
+  try{
+    await act('hand','#capture');
+    await $('#pictureFile').setInputFiles(await image());
+    await page.waitForFunction(()=>document.querySelector('#readerMessage').textContent.includes('加载识图模型'));
+    await click('#escapeImage');
+    assert.equal(await $('#frameView').evaluate(c=>c.width),1);
+    await act('hand','#capture');
+    await $('#pictureFile').setInputFiles(await image());
+    await page.waitForFunction(()=>document.querySelector('#readerMessage').textContent.includes('加载识图模型'));
+    done();
+    await page.waitForFunction(()=>document.querySelector('#candidates').textContent.includes('35'));
+    assert.equal(hits,1);
+    assert.equal(await page.evaluate(()=>framesRead),1);
+    assert.deepEqual(await get(),before);
+  }finally{done();}
+});

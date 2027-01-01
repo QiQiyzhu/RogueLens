@@ -195,6 +195,12 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     const sampledAt=Number.isFinite(event.age)&&event.age>=0?performance.now()-event.age:null;
     let source,canvas;
     try{
+      if(!ready()){
+        tell('正在加载识图模型，画面仅在本机处理。');
+        const loaded=await prepareWeights();
+        if(!running(ticket))return;
+        if(!loaded){stopWalk('识图模型加载失败，请检查安装文件后重试。',true);return;}
+      }
       const bytes=Uint8Array.from(atob(event.jpg),c=>c.charCodeAt(0));
       source=await createImageBitmap(new Blob([bytes],{type:'image/jpeg'}));
       if(!running(ticket))return;
@@ -275,6 +281,34 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
   $('escapeImage').onclick=finish;
   $('grabFile').onclick=()=>file.click();
   $('openFirst').onclick=()=>file.click();
+
+  // Model bytes are only needed for recognition. Keep one request even
+  // when a different picture replaces the first one while it is loading.
+  let weights=null;
+  const ready=()=>!!(window.RLWeights&&window.RLRelics&&window.RLPortrait&&
+    window.RLDeploy&&window.RLRedeploy&&window.RLCorner);
+  function prepareWeights(){
+    if(ready())return Promise.resolve(true);
+    if(!weights){
+      weights=new Promise(resolve=>{
+        const script=document.createElement('script');
+        const src=$('visionSource').dataset.src;
+        if(!/^models\.js\?v=[a-f0-9]{12}$/.test(src)){resolve(false);return;}
+        function settle(){
+          clearTimeout(timeout);
+          script.onload=script.onerror=null;
+          script.remove();
+          resolve(ready());
+        }
+        const timeout=setTimeout(settle,30000);
+        script.onload=script.onerror=settle;
+        script.referrerPolicy='no-referrer';
+        script.src=src;
+        document.head.append(script);
+      }).finally(()=>{weights=null;});
+    }
+    return weights;
+  }
   function loadModel(isItem){
     if(!model)model=V.load(Uint8Array.from(atob(window.RLWeights),c=>c.charCodeAt(0)));
     if(isItem&&!expert)expert=V.load(Uint8Array.from(atob(window.RLRelics),c=>c.charCodeAt(0)));
@@ -539,6 +573,19 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     const token=job;
     $('runModel').disabled=true;
     try{
+      if(!ready()){
+        tell('正在加载识图模型，截图仅在本机处理。');
+        const loaded=await prepareWeights();
+        if(token!==job||!data||!box.open)return;
+        if(!loaded){
+          if(isHand()){
+            showHand(window.LensHUD.read(data));
+            tell('头像模型未加载，只核对数字与职业。可点「重新识别」重试。','error');
+            return;
+          }
+          throw Error('识图模型加载失败，请检查网络或本地文件后重新识别。');
+        }
+      }
       if(isHand()){
         tell('正在读取费用、空位与卡片…');
         await new Promise(resolve=>setTimeout(resolve,12));
