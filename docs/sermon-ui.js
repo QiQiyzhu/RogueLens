@@ -72,16 +72,16 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     tab='ride';clock=0;trip=0;zone=0;edit=wanted[0]||'';row=0;focus='';track=null;mode='look';face='';activeSite='';
   }
   function open(standalone=false){
-    const chained=standalone==='chain',continuation=standalone==='bind'||chained;
+    const sky=standalone==='sky',chained=standalone==='chain',continuation=standalone==='bind'||chained||sky;
     sample=continuation?'front':standalone;
-    source=sample?example():structuredClone(read());
+    source=sample?example(sky):structuredClone(read());
     source.name='授法';source.depth=6;source.hard=false;
     if((sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'||sample==='recover'||sample==='hold'||sample==='front')){source.ore=sample==='late'||sample==='recover'||sample==='hold'||sample==='front'?90:95;source.relics.push(...lab.presets);}
     if(sample==='storm'||sample==='thunder'){source.confusion=true;source.relics.push('统帅肖像','投币玩具');}
     init();
     if((sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'))tab='fight';
     box.innerHTML=`<div class="sShell">
-      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${chained?'N18 两条生命联排':continuation?'N18 束缚接力示例':sample==='front'?'N18 正面压血示例':sample==='hold'?'N18 正面阻挡示例':sample==='recover'?'N18 送船重排示例':sample==='late'?'N18 莲座收尾示例':sample==='thunder'?'N18 阵雷示例':sample==='storm'?'N18 混乱示例':(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
+      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${sky?'N18 圣杯分路防守':chained?'N18 两条生命联排':continuation?'N18 束缚接力示例':sample==='front'?'N18 正面压血示例':sample==='hold'?'N18 正面阻挡示例':sample==='recover'?'N18 送船重排示例':sample==='late'?'N18 莲座收尾示例':sample==='thunder'?'N18 阵雷示例':sample==='storm'?'N18 混乱示例':(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
         <div class="sSpace"></div>${btn('source','',sample?'用本局队伍':'试 N18 示例')}${btn('close','','关闭　×',false,'bare')}</div>
       <div class="sStrip" id="sStrip"></div>
       <div class="sWork">
@@ -105,7 +105,8 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     refresh(true);
     if(sample==='recover'||sample==='hold'||sample==='front')repair.begin(0);
     if(sample==='hold')section('block');
-    if(chained)pressure.continueToEnd();
+    if(sky)pressure.continueToAir();
+    else if(chained)pressure.continueToEnd();
     else if(continuation)pressure.continueToHalf();
     if(sample==='front')section('front');
   }
@@ -169,7 +170,8 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     const formation=power?movie.stage(t):null;
     const guard=tab==='block'&&!final&&blocker.state(t);
     const teams=tab==='front'&&!final&&pressure.state(t);
-    const keyList=power?formation.find(q=>q.pick)?.shape:show?.shape;
+    const area=teams?.cups?.shots&&teams.marks.find(q=>S.coord(q.pos)===focus)?.shape;
+    const keyList=power?formation.find(q=>q.pick)?.shape:area||show?.shape;
     let tiles='',labels='',edges='',marks='';
     const text=(p,s,cl='sGlyph')=>`<text class="${cl}" x="${fmt(x(p[0]))}" y="${fmt(y(p[1]))}">${esc(s)}</text>`;
     const dot=(p,label,cl='mSmall',r=12)=>`<g class="${cl}"><circle cx="${fmt(x(p[0]))}" cy="${fmt(y(p[1]))}" r="${r}"/>${text(p,label,'sGlyph')}</g>`;
@@ -220,7 +222,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
       const [a,b]=cup.pos;
       edges+='<circle class="'+(cup.selected?'cpRange cpFocus':'cpRange')+'" cx="'+fmt(x(a))+
         '" cy="'+fmt(y(b))+'" r="'+fmt(chalices.radius*scale)+'"/>';
-      marks+=dot([a+.27,b-.3],'杯',cup.selected?'mCup cpChosen':'mCup',10);
+      marks+=dot([a-.27,b-.3],'杯',cup.selected?'mCup cpChosen':'mCup',10);
     }
     const shadows=new Map();
     for(const {r,pos} of visible){
@@ -281,7 +283,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     zone=+(t>=k.transfer);
     const fight=zone&&movie?.current(t);
     const guard=tab==='block'&&!zone&&blocker.state(t);
-    const fp=attack&&!zone&&t<k.ko&&pressure.state(t);
+    const fp=attack&&!zone&&(t<k.ko||attack.air)&&pressure.state(t);
     const file=guard?guard.r.file:z.files[zone],live=fp?fp.live:fight?fight.live:file.lights.filter(q=>q.t<=t&&q.stop>t);
     const cursor=fight?Math.min(t,k.debut+fight.now):t;
     const visible=[];
@@ -310,7 +312,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     $('sMode').textContent=stage+(relative>0?' +'+ft(relative):'');
     $('sBar').innerHTML=group('zone',areas,zone)+`<span>${esc(note)}</span>`;
     const msg=tail?.rear?.second?'蓝线为莲座路线 · 进门不扣生命':zone?'C20 → C21 停 15 秒 → G21':'C7 → A7 传送 → D10 → F10 → F7';
-    const bar=fp?.cups?'紫圈为圣杯保护范围 · 高亮为所选圣杯':fp?.status?'奎隆'+(fp.status==='束缚'?'被缚':fp.status)+' · 杂兵按无阻挡路线标出':fp?'箭头为朝向 · 红点按无阻挡路线标出':guard?'亮框可换格 · 箭头朝来路 · 红点按无阻挡标出':bolt?(bolt.heat?'红点为失守组合　黄点为新增倒下':'亮框为中心　角标为覆盖次数'):fight?'箭头为所选位置　红点为增援':tab==='end'?'数字为席位　箭头为朝向':tab==='ride'||tab==='crew'?'数字为登船顺序　亮框可登船':'红点为敌人　数字为同格数量';
+    const bar=fp?.cups?.shots?'紫圈为圣杯保护范围 · 绿格为所选射程':fp?.cups?'紫圈为圣杯保护范围 · 高亮为所选圣杯':fp?.status?'奎隆'+(fp.status==='束缚'?'被缚':fp.status)+' · 杂兵按无阻挡路线标出':fp?'箭头为朝向 · 红点按无阻挡路线标出':guard?'亮框可换格 · 箭头朝来路 · 红点按无阻挡标出':bolt?(bolt.heat?'红点为失守组合　黄点为新增倒下':'亮框为中心　角标为覆盖次数'):fight?'箭头为所选位置　红点为增援':tab==='end'?'数字为席位　箭头为朝向':tab==='ride'||tab==='crew'?'数字为登船顺序　亮框可登船':'红点为敌人　数字为同格数量';
     $('sMap').classList.toggle('sbBoard',!!bolt);
     $('sMap').innerHTML=draw(zone,cursor,live,visible,boss,movie,k)+`<div><span>${msg}</span><span>${bar}</span></div>`;
     const cell=focus&&ctx.board.grid[focus.charCodeAt(0)-65]?.[Number(focus.slice(1))-1];

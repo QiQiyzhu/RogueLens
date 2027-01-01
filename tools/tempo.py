@@ -62,6 +62,11 @@ def compile_skills(chars, skills, units):
             if mode:
                 attrs = {**FIELDS, **EXTRA.get(mode, {})}
                 records = [{out: round(v[src], 5) for src, out in attrs.items() if src in v} for v in values]
+                if key == '能天使3':
+                    # Overloading Mode applies the shared interval change twice.
+                    # PRTS gives -0.10, -0.16 and -0.22 for the three tiers.
+                    for row in records:
+                        row['interval'] = round(2 * row['interval'], 5)
                 info[key] = dict(mode=mode, ranks=records)
     assert set(info) == set(MODES), set(MODES)-set(info)
     return dict(info=info, gain=gain)

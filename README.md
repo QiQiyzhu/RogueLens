@@ -15,6 +15,7 @@
 | 在失与得交出哪一件损失小 | [交换前看部署位、费用和个人属性](https://qiqiyzhu.github.io/RogueLens/#demo=exchange) |
 | 怎么让识图按难度选对强化版 | [从本机读藏品和支援道具](https://qiqiyzhu.github.io/RogueLens/#demo=belt) · [看复核结果](VISION.md#藏品识别复核) |
 | 以前的 N18 最常在哪关失利 | [用历史记录找练习重点](https://qiqiyzhu.github.io/RogueLens/#demo=history) |
+| 一直漏飞行圣杯，左边给谁守 | [授法 · 能天使与逻各斯分路](https://qiqiyzhu.github.io/RogueLens/#demo=sky) |
 | 50% 后阿米娅该留还是送，转场能下几人 | [授法 · 两条生命联排与截图核费](https://qiqiyzhu.github.io/RogueLens/#demo=chain) |
 | 首船离场后，伊桑朝哪边，Mon3tr 何时回场 | [授法 · 束缚、避火和第二趟](https://qiqiyzhu.github.io/RogueLens/#demo=bind) |
 | 开场谁先上，何时撤了还能赶上自己的船 | [授法 · 逐段压血、费用和再部署](https://qiqiyzhu.github.io/RogueLens/#demo=front) |
@@ -33,6 +34,12 @@
 | 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+[看圣杯左右分守](https://qiqiyzhu.github.io/RogueLens/#demo=sky)。在「授法 → 压血 → 对空」点 **对照**，就能看到同一支队伍怎么从漏 9 只圣杯改到零漏杯。示例里，逻各斯在 E8 朝右，能天使在 E2 朝右，伊桑留到首船离场再部署。点「操作」定位射程，点「圣杯」核对具体哪一只进门。可在「换排法」填入生命与护盾合计，查看何时会耗尽。
+
+![能天使在 E2 朝右的射程和两路圣杯的保护圈](media/sky.png)
+
+这个示例带了 90 源石锭和多件强藏品，适合检查操作次序和漏怪原因。**正面地面杂兵与随机阵雷没有参与这次交火，零漏杯不能保证通关。** [排法、条件和独立检查](METHODS.md#圣杯分路防守)。
 
 [从第一条生命排到决战](https://qiqiyzhu.github.io/RogueLens/#demo=chain)。在「授法 → 压血 → 两条命」先点 **圣杯**。全留场时，示例连 50% 都达不到。点「先清前 3 只」和「先清前 7 只」比较，再点上面的血线看逐手操作。这个 N18 示例用第三趟乘客蕾缪安提前补开场，50% 后把阿米娅留在岸上。第一次上 **D9 朝下**，到 25% 后撤，第二次上 **D11 朝下**。站位不合适可在「换部署」手动调整。
 

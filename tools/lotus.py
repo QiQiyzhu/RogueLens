@@ -9,6 +9,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPECS = {
+    "能天使": {
+        0: "attack_speed def_penetrate_fixed max_stack_cnt duration",
+        1: "atk max_hp",
+        "gear": "atk_scale attack_speed cnt",
+    },
     "夜莺": {
         0: "magic_resistance heal_scale",
         "gear": "attack@max_target skill@max_target",

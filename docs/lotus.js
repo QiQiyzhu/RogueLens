@@ -26,6 +26,14 @@ function talents(u){
 function describe(u){
   const spec=C.descriptor(u),kit=talents(u);
   const kind=({'蕾缪安3':'salute','提丰3':'mark'})[spec.id]||spec.mode;
+  if(u.name==='能天使'){
+    // Angel's Blessing applies to the caster regardless of which other
+    // operator receives it. Do not assign an unobserved ally buff.
+    for(const mode of ['idle','active']){
+      const form=spec[mode];
+      form.atk+=u.v.atk*(kit.two.atk||0);
+    }
+  }
   const direct=kind==='salute'||kind==='mark';
   if(direct){
     spec.supports=true;
@@ -112,6 +120,7 @@ function unit(m,order,h){
 // progress variable is measured along the original route's time axis.
 // A single frame can straddle a corner or the start/end of the fixed wait.
 function sluggish(f,seconds,t,h){
+  if(h.wave?.sluggish)return h.wave.sluggish(f,seconds,t);
   if(!seconds||!h.control||!alive(f))return;
   if(f.progress==null){
     f.progress=t/h.fps-f.lag;
@@ -180,7 +189,11 @@ function watch(crew,foes,t,h){
   const lm=h.lm;
   if(!lm?.up||!lm.kit.one.interval)return;
   for(const f of foes){
-    if(!alive(f)||f.wanted||!f.pos)continue;
+    if(!alive(f)||f.wanted)continue;
+    if(!f.pos){
+      if(h.wave?.lowest)f.stamp=-1;
+      continue;
+    }
     let see=false;
     for(const p of crew)if(p.up&&p.kit.nation==='laterano'&&p.cover.has(f.pos.key)){see=true;break;}
     if(!see)f.stamp=-1;
@@ -228,7 +241,16 @@ function punch(p,f,rawAtk,type,t,h,pen=0,bonus=1,fixed=false){
   }
   const marked=f.hex>t;
   const resist=clamp(e.resistance+(marked?f.resMod:0),0,95);
-  const def=Math.max(0,f.armor-Math.min(e.armorStart||0,100*f.hits))*
+  const angel=p.u.name==='能天使';
+  let pierce=0;
+  if(angel&&p.kit.one.def_penetrate_fixed){
+    const k=p.kit.one;
+    if(t-p.last>=step(k.duration,h.fps))p.stacks=0;
+    pierce=p.stacks*k.def_penetrate_fixed;
+    p.last=t;p.stacks=Math.min(k.max_stack_cnt,p.stacks+1);
+  }
+  if(angel&&(e.flying||f.path?.airborne||f.path?.seat))rawAtk*=p.kit.gear.atk_scale||1;
+  const def=Math.max(0,f.armor-Math.min(e.armorStart||0,100*f.hits)-pierce)*
     (1-clamp(pen+(p.u.field?.pen||0),0,1));
   if(arts){
     rawAtk+=(marked?f.flat:0);
@@ -280,11 +302,12 @@ function acceleration(p,t,h){
   const extra=p.using?p.m.spec.a.speed||0:0;
   const speed=clamp(v.speed+extra,10,600);
   const stolen=h.wave&&p.using&&p.kind==='agent'?p.haste||0:0;
-  return p.form.interval*speed/clamp(speed+bump+stolen,10,600);
+  const angel=p.u.name==='能天使'?(p.kit.one.attack_speed||0)+(p.groundSpeed||0):0;
+  return p.form.interval*speed/clamp(speed+bump+stolen+angel,10,600);
 }
 function canReach(p,f,skill){
   if(!alive(f)||!f.pos)return false;
-  if(f.path?.seat&&!(skill?p.m.spec.active:p.m.spec.idle).air)return false;
+  if((f.path?.seat||f.path?.airborne)&&!(skill?p.m.spec.active:p.m.spec.idle).air)return false;
   if(p.u.name==='蕾缪安'&&f.wanted)return true;
   return (skill?p.m.active:p.m.idle).has(f.pos.key);
 }
@@ -382,7 +405,7 @@ function lock(p,targets,t,h){
   const fired=new Set(p.locks.slice(p.rounds));
   let fresh=targets.filter(f=>!fired.has(f));
   if(!fresh.length){p.rounds=p.locks.length;fresh=targets;}
-  p.locks.push(fresh.reduce(earlier));
+  p.locks.push(h.wave?.lowest?fresh[0]:fresh.reduce(earlier));
   activeHit(p,t,h);
   const a=p.kit.ability;
   if(p.locks.length<p.ammo){p.ready=t+step(a.aim_interval,h.fps);return;}
@@ -556,6 +579,9 @@ function act(p,foes,t,h){
     targets.push(f);
   }
   if(!targets.length)return;
+  if(p.u.name==='能天使'&&p.kit.gear.cnt){
+    p.groundSpeed=targets.some(f=>!f.path?.seat&&!f.path?.airborne&&!f.r.enemy.flying)?p.kit.gear.attack_speed:0;
+  }
   if(h.wave&&targets.length>1)h.wave.sort(p,targets);
   else if(targets.length===2&&priority(targets[1])+EPS<priority(targets[0]))targets.reverse();
   if(p.kind==='salute'&&p.using){lock(p,targets,t,h);return;}
@@ -1049,6 +1075,10 @@ function focus(moves,enemy,positions,waves,opts){
     const p=unit(m,i,h);
     if(m.leave!=null)p.leave=step(m.leave,fps);
     p.up=p.at<=0;p.hp=opts.cold?Math.min(p.u.start??p.u.v.hp,p.u.v.hp):p.u.v.hp;p.lost=0;
+    if(p.u.name==='能天使'&&p.kit.two.max_hp){
+      p.maxLife=p.u.v.hp*(1+p.kit.two.max_hp);
+      p.hp*=p.maxLife/p.u.v.hp;
+    }
     return p;
   });
   const support=(opts.support||[]).map(({u,key,at,leave,speed,regen,begin,until,self,shield})=>({
@@ -1115,6 +1145,7 @@ function focus(moves,enemy,positions,waves,opts){
     h.wave.attach(foe,(p,f,amount,t)=>settle(p,f,amount,t,h,'true'));
   }
   h.lm=party.find(p=>p.u.name==='蕾缪安');
+  const snipers=h.wave?.lowest&&h.lm?party.filter(p=>p.u.name==='蕾缪安'):null;
   h.knight=party.find(p=>p.kind==='liberator');
   const life=opts.record?[]:null;
   let next=0,last=opts.tactics?-(opts.prelude||0):0,bursts=0;
@@ -1129,6 +1160,13 @@ function focus(moves,enemy,positions,waves,opts){
     board(t);
     opts.wards?.tick(t,all,direct,f);
     if(h.wave)h.wave.advance(t,foes,all,direct);
+    if(snipers){
+      const current=snipers.find(p=>p.up);
+      if(current!==h.lm){
+        for(const e of foes){e.wanted=false;e.stamp=-1;}
+        h.lm=current;
+      }
+    }
     while(waves[next]?.t===t){
       const pulse=waves[next++];
       for(const p of all)if(p.up){

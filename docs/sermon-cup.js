@@ -44,9 +44,9 @@ function field(k,options={}){
   let last=null;
   const events=[];
   const summary={group,events,total:0,due:0,excess:0};
-  function split(t,p,amount,name,type){
+  function split(t,p,amount,name,type,live=null){
     if(amount<=0||type==='execute')return amount;
-    const active=near(group,t,p);
+    const active=live?live.filter(a=>a.unit.life>EPS):near(group,t,p);
     if(!active.length){last=null;return amount;}
     const target=active.find(q=>q.unit===last)||
       (options.newest?active.at(-1):active[0]);

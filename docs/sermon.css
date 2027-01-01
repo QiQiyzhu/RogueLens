@@ -513,3 +513,39 @@
 #sMap .cpChosen circle{stroke:#fff;stroke-width:2}
 #sMap .mCup text{fill:#2c153f;font-size:12px}
 @media(max-width:600px){#sPanel .cpRow button small{font-size:11px}.cpHero,.cpDue{padding:9px}.cpHero strong{font-size:16px}}
+
+/* Front-board aircraft and observed exits. */
+.syPanel{min-width:0;display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+.syPanel .sNote{margin:0}
+.syPanel .sPart{margin:3px 0}
+.syTop{padding:12px;border-radius:12px;border:1px solid #375c59;background:#163538;display:grid;gap:10px;font-variant-numeric:tabular-nums}
+.syTop.syRisk{background:#372b28;border-color:#6f503b}
+.syTop>div:not(.syClock),.syRow>div:not(.syBar){display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.syTop>div>b{font-size:16px;color:#a0f0cf}
+.syRisk>div>b{color:#ffcf94}
+.syTop>div:last-child,.syRow>div{font-size:12px;color:#cadcde}
+.syClock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}
+#sPanel .syClock button,.syClock>span{background:#0d1e26;border:1px solid #37535e;display:grid;gap:3px;align-content:center;min-height:54px;padding:5px 2px;border-radius:7px}
+#sPanel .syClock button:hover{border-color:#7cbcae}
+.syClock>span{opacity:.75}
+.syClock small{color:#abc4ce;font-size:12px}
+.syClock b{color:#f0faf7;font-size:13px}
+.syDots{display:grid;grid-template-columns:repeat(auto-fit,minmax(51px,1fr));gap:4px}
+#sPanel .syDots button{padding:5px 1px;font-variant-numeric:tabular-nums}
+#sPanel .syDots .syLost{color:#ffc592;border-color:#96684a}
+#sPanel .syDots .syLost[aria-pressed=true]{color:#1f2326;background:#ffc592}
+.syRow{display:grid;gap:7px;padding:6px 0 9px;border-bottom:1px solid #334654}
+.syRow b{font-size:14px;color:#e4edee}
+.syBar{background:#354758;height:5px;border-radius:5px;overflow:hidden}
+.syBar i{display:block;height:100%;background:#8cc5f7;border-radius:5px}
+.syTable{display:grid;gap:5px}
+.syTable>div,#sPanel .syTable button{display:grid;grid-template-columns:1.4fr .8fr .7fr .9fr;align-items:center;padding:8px 5px;text-align:center;font-size:12px;gap:3px;white-space:normal;font-variant-numeric:tabular-nums}
+.syTable>div{color:#a9bfc5;padding-bottom:1px}
+.syTable b{text-align:left;padding-left:3px}
+.syTable small{grid-column:2 / span 3}
+@media (max-width:550px){
+ .syTop{padding:9px}
+ .syClock b{font-size:12px}
+ .syClock small{font-size:11px}
+ #sPanel .syTable button{font-size:11px}
+}

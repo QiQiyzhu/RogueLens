@@ -93,12 +93,13 @@ function route(set,build,opts={}){
     }
     const bound=!!p&&t<hold;
     const slow=p&&rules&&ethan?.up&&opts.control!==false&&ethan.cover.has(p.key)?rules.slow:0;
-    const step=bound?0:units-Math.round(slow*units);
+    const paused=p&&t<state.slowUntil;
+    const step=bound?0:Math.round(units*(1-slow)*(paused?.2:1));
     const key=p?.key??null;
-    const kind=!p?'传送':bound?'束缚':slow?'减速':'移动';
+    const kind=!p?'传送':bound?'束缚':paused?'停顿':slow?'减速':'移动';
     if(!p){w.hidden++;rows[i].hidden++;}
     else if(bound){w.locked++;rows[i].hold++;}
-    else if(slow)w.slowed++;
+    else if(slow||paused)w.slowed++;
     else w.walk++;
     if(trace){
       const id=[i,key,kind].join('/');

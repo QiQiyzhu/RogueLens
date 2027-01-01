@@ -9,16 +9,22 @@ scripts('schedule.js','operators.js','tempo.js','combat.js','sermon-data.js','fe
   'sermon.js','sermon-run.js','sermon-sweep.js');
 self.onmessage=event=>{
   try{
-    const {ctx,z,options,sweep,guide,changes,bolt,front,chain}=event.data;
+    const {ctx,z,options,sweep,guide,changes,bolt,front,chain,flight}=event.data;
     const progress=info=>self.postMessage({info});
+    if(flight){
+      scripts('sermon-guide-data.js','sermon-guide.js','sermon-block.js','sermon-field.js',
+        'sermon-cup.js','sermon-sky.js','sermon-front.js','sermon-bind.js','sermon-chain.js','sermon-flight.js');
+      self.postMessage({report:LensSermonFlight.report(flight,RLSermonGuideData,progress)});
+      return;
+    }
     if(chain){
       scripts('sermon-guide-data.js','sermon-guide.js','sermon-block.js','sermon-field.js',
-        'sermon-cup.js','sermon-front.js','sermon-bind.js','sermon-chain.js');
+        'sermon-cup.js','sermon-sky.js','sermon-front.js','sermon-bind.js','sermon-chain.js');
       self.postMessage({report:LensSermonChain.report(chain,RLSermonGuideData,progress)});
       return;
     }
     if(front){
-      scripts('sermon-block.js','sermon-field.js','sermon-cup.js','sermon-front.js');
+      scripts('sermon-block.js','sermon-field.js','sermon-cup.js','sermon-sky.js','sermon-front.js');
       const W=self.LensSermonFront;
       self.postMessage({report:W.report(W.prepare(ctx,z,front.hold,front.options),progress)});
       return;

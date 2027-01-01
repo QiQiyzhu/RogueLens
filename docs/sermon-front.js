@@ -13,6 +13,7 @@ const N=node?require('./sermon-run'):root.LensSermonRun;
 const L=node?require('./lotus'):root.LensLotus;
 const V=node?require('./crown-truth'):root.LensCrownTruth;
 const G=node?require('./sermon-field'):root.LensSermonField;
+const Sky=node?require('./sermon-sky'):root.LensSermonSky;
 const Cup=node?require('./sermon-cup'):root.LensSermonCup;
 const {D,fr,FPS}=node?require('./ferry'):root.LensFerry;
 
@@ -230,6 +231,23 @@ function book(set,order=[]){
     const cast=spec.canPress&&spec.ready!=null?Math.max(start,at+spec.ready):null;
     return {...m,at,price,bank,start,cast,chargeAt:cast,notBefore:0};
   }
+
+  // The left-hand sniper can start charging early. Reuse Ethan's opening
+  // slot only when he can wait until the first boat clears. Keep his
+  // actual card, cost and cooldown in the ledger.
+  const wing=set.opts.sky?.wing;
+  const wait=wing&&order.find(m=>m.name==='伊桑'&&!m.loan);
+  if(wing){
+    const spec=set.specs.find(q=>q.u.name===wing.name);
+    const site=set.places.find(q=>q.key===wing.key&&q.type==='high');
+    if(!wait||!spec||!site||!spec.u.op.high||!spec.idle.air||
+        order.some(q=>q.name===wing.name)||!Number.isInteger(wing.dir)||wing.dir<0||wing.dir>3){
+      miss(0,'对空人选或高台冲突');
+    }else{
+      const m=P.shape(ctx.base,spec,site,wing.dir);
+      order=order.map(q=>q===wait?{...m,label:where(m),name:wing.name}:q);
+    }
+  }
   for(const m of order){
     const u=m.spec.u;
     const loan=m.loan;
@@ -268,6 +286,17 @@ function book(set,order=[]){
     if(token){core={at:sec(token.at),price:token.price,bank:token.bank};
       if(owner.loan&&owner.leave!=null)token.off=fr(owner.leave);
     }
+  }
+
+  if(wait&&!faults.length){
+    const at=k.trips[0].stop+spacing;
+    const row={name:wait.name,key:wait.key,kind:'unit',price:set.prices.get(wait.name),at,off:k.ko};
+    if(at>=k.trips[1].start||set.blocked.has(wait.key)||N.conflict(moves,wait)){
+      miss(at,'伊桑无法延后部署');
+    }
+    rows.push(row);latter.push(row);latter.sort((a,b)=>a.at-b.at);
+    moves.push(arm(wait,at,row.price,0));
+    moves.sort((a,b)=>a.at-b.at);
   }
   while(index<ahead.length)debit(ahead[index++]);
   const mark=receipt?k.trips[receipt.i].start+receipt.now:null;
@@ -326,7 +355,13 @@ function trial(set,order,over={},route=null){
   const {ctx,z,road}=set,{k}=z;
   const cfg={...set.opts,...over};
   const trace=cfg.trace===true;
-  const build=route?.build??book(set,order),{moves}=build;
+  const build=route?.build??book(set,order);
+  // When the exact fourth gate is known, flights have another 7.33 s
+  // before the transition removes all actors. Only an explicit retreat
+  // or a death can make an otherwise persistent operator leave early.
+  const rising=!!(cfg.sky&&route&&cfg.last===3&&route.until===k.ko);
+  const moves=rising?build.moves.map(m=>m.leave!=null&&fr(m.leave)===k.ko&&
+    !build.exits.some(e=>e.t===k.ko&&e.name===m.name)?{...m,leave:sec(k.transfer)}:m):build.moves;
   const prayer=G.sanctuary(set,cfg);
   const timeline=N.timeline({moves:build.rows.map(q=>({at:sec(q.at)}))},cfg);
   function reserve(t){
@@ -342,6 +377,7 @@ function trial(set,order,over={},route=null){
     reserve(at);
   }
   const command=(p,t)=>{
+    if(sky&&!sky.command(p))return false;
     if(p.m.spec.manual){
       const band=cfg.wait?.[p.u.name];
       if(Number.isInteger(band)&&band>=0&&t<(k.portions[band]?.a??Infinity))return false;
@@ -353,12 +389,14 @@ function trial(set,order,over={},route=null){
   const ledger=new Map(moves.map(m=>[m,{sum:0,hits:0,phases:zeros(),types:allDamage(),
     first:null,last:null}]));
   const strikes=[];
-  const shield=cfg.cups&&!ctx.enemy.flying?Cup.field(k,cfg.cups):null;
+  const shield=(cfg.cups||cfg.sky)&&!ctx.enemy.flying?Cup.field(k,cfg.cups):null;
+  const sky=cfg.sky&&shield?Sky.flight(shield,set,route,cfg):null;
   function log(t,p,type,amount,foe){
+    if(sky&&foe.cup)return sky.hit(t,p,type,amount,foe);
     const part=rows[road.ticks[t]];
     const u=ledger.get(p.m);
     if(!part||!foe.pos||!u)throw Error('Hit without an active attack window');
-    if(shield)amount=shield.split(t,foe.pos,amount,p.u.name,type);
+    if(shield)amount=(sky??shield).split(t,foe.pos,amount,p.u.name,type);
     const credit=Math.min(amount,Math.max(0,part.target-part.paid));
     part.sum+=amount;part.types[type]+=amount;part.count++;part.first??=t;
     part.paid+=credit;
@@ -375,7 +413,7 @@ function trial(set,order,over={},route=null){
   const positions=road.active;
   const guards={extra:fire.extra,tick(t,all,direct,f){
     if(route){
-      f.pos=route.position(t,all,rows);
+      f.pos=rising&&t>=k.ko?null:route.position(t,all,rows);
       if(f.pos)f.lastPos=f.pos;
     }
     if(f.pos){
@@ -383,7 +421,11 @@ function trial(set,order,over={},route=null){
       else f.pos={...f.pos};
     }
     fire.tick(t,all,direct,f);
-  },endFrame:route?((t,f)=>route.advance(t,f,rows)):null,update(t,f){
+  },endFrame:route?((t,f)=>{
+    if(rising&&t>=k.ko)return false;
+    const stop=route.advance(t,f,rows);
+    return stop&&!(rising&&t+1===k.ko&&rows[3].met===t&&!route.failed);
+  }):null,update(t,f){
     fire.update(t,f);
     if(f.pos){
       const part=rows[f.pos.i];
@@ -401,7 +443,7 @@ function trial(set,order,over={},route=null){
   const enemy={...ctx.enemy,health:1e12};
   const shot=L.focus(moves,enemy,positions,[],{
     board:ctx.board,zone:ctx.base.zone,mod:ctx.view.m,deploy:build,changes:[],support,ground,rules,
-    prelude:0,cold:true,steps:(route?.until??(cfg.firstOnly?k.first:k.ko))-1,seed:cfg.seed,command,once:true,wards:guards,log,
+    prelude:0,cold:true,steps:(rising?k.transfer:route?.until??(cfg.firstOnly?k.first:k.ko))-1,seed:cfg.seed,command,once:true,wards:guards,log,wave:sky,
     frameTime:cfg.roundUp?x=>Math.ceil(x-eps):null,visibleOnly:true
   });
   const all=shot.party.map(p=>{
@@ -595,11 +637,11 @@ function choose(set,notify=()=>{}){
 // On a successful opening, change only the first clock. The same ship
 // manifests and assumed subsequent intervals still need separate checks.
 // Index the hit as the final vulnerable frame; the boat follows on t + 1.
-function follow(set,stack,over={}){
+function follow(set,stack,over={},opening=trial){
   const options={...set.opts,...over};
   const original=restore(set,stack);
   if(!original)return null;
-  const base=trial(set,original,options),a=base.rows[0],old=set.z.k;
+  const base=opening(set,original,options),a=base.rows[0],old=set.z.k;
   const keep=why=>({set,result:base,base,stable:!why,why,adjust:0});
   if(a.met==null||a.met+1===a.b||options.fixed)return keep('');
   if(a.met+1<a.a||a.met+1>a.b)return keep('血线超出时间轴');
@@ -621,7 +663,7 @@ function follow(set,stack,over={}){
   const changed=prepare(ctx,next,hold,cfg);
   const replay=restore(changed,stack);
   if(!replay)return keep('时刻改变后，原站位不再适用');
-  const result=trial(changed,replay,options);
+  const result=opening(changed,replay,options);
   if(result.rows[0].met!==a.met)return keep('校时后首次命中血线的帧变化，保留原时间对照');
   return {set:changed,result,base,stable:true,why:'',adjust:old.first-k.first};
 }

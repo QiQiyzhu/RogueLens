@@ -125,8 +125,12 @@ function positions(scene,set,second=false){
   const target=second?k.trips[2].stop:k.trips[1].stop;
   const limit=target+fr(second?35:24);
   const slots=[];
+  // The visible flame interval is clipped to the board transition.
+  // Forced removal has no expiry burst. Use the intrinsic 50 s fuse to
+  // make the same deployment decision before and after the KO retime.
+  const flames=k.flames.filter(q=>q.i!==2).map(q=>({...q,until:q.t+fr(F.D.fire.time)}));
   for(const p of spots){
-    const risks=k.flames.filter(q=>q.i!==2&&q.until>=ready&&q.until<=limit&&
+    const risks=flames.filter(q=>q.until>=ready&&q.until<=limit&&
       U.touches(q,p.pos)&&!hot.has(q.key+'/'+q.t));
     const flare=risks.at(-1);
     const delay=flare&&rules.waitFire!==false?flare.until+fr(.5)-ready:0;
@@ -216,7 +220,10 @@ function book(scene,set,one,two){
 function play(scene,g3,g4,last=3){
   const set=clock(scene,g3,g4);
   const one=select(scene,set,false);
-  const two=last===3?select(scene,set,true):null;
+  let two=last===3?select(scene,set,true):null;
+  // The extra anti-air team can finish before the second redeployment.
+  // Replay the shorter schedule without reserving a post-KO card or tap.
+  if(scene.rules.sky&&two?.choice?.at>=set.z.k.ko)two=null;
   if(!one.choice||two&&!two.choice)return fail('空余高台无法覆盖剩余路线');
   const build=book(scene,set,one.choice,two?.choice);
   const cfg={...scene.rules,last};

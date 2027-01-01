@@ -1902,3 +1902,55 @@ scenario('两条生命联排 · 过岸卡费、决战地图、技能与重新部
   assert.match(await text('.fcPanel'),/请先在「续接」/);
   await click('close');assert.equal(await snapshot(),initial);
 });
+
+scenario('授法对空 · 左右分守、射程、进门生命和真伤时刻可以逐帧核实',async({page,$,text})=>{
+  const snapshot=()=>page.evaluate(()=>JSON.stringify({...localStorage}));
+  const initial=await snapshot();
+  await page.goto(url+'#demo=sky');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const click=(k,v)=>b(k,v).click();
+  const ready=()=>$('.syTop').waitFor({timeout:45000});
+  await ready();
+  assert.match(await text('.syTop'),/零漏杯[\s\S]*368\.4 s[\s\S]*击落 18 · 进门 0[\s\S]*转场清除 4 只/);
+  assert.match(await text('.syPanel'),/夜莺 E6→[\s\S]*开 逻各斯[\s\S]*伊桑 F10←[\s\S]*第二条命耗时 18\.47 秒/);
+  assert.match(await text('#sRead'),/能天使 E2→/);
+  assert.ok(await $('#sMap .sTile.reach').count()>0);
+  await click('syTab',1);
+  assert.equal(await $('.syDots button').count(),22);
+  await click('syCup',0);
+  assert.match(await text('.syPanel'),/开局 E4 1[\s\S]*直击 能天使/);
+  assert.ok(await $('#sMap .cpChosen').count());
+  await click('syCup',18);
+  assert.match(await text('.syPanel'),/转场清除[\s\S]*没有可记录/);
+  await click('syTab',2);
+  assert.match(await text('.syPanel'),/直接打杯[\s\S]*能天使 E2→[\s\S]*逻各斯 E8→/);
+  await click('syTab',0);
+  await click('syAt');
+  assert.match(await text('#sRead'),/等待首领现身|首领余/);
+  await click('zone',0);
+  await click('syTab',4);await ready();
+  assert.equal(await $('.syTable button').count(),6);
+  assert.match(await text('.syTable'),/提前开技[\s\S]*9 只[\s\S]*左右分守[\s\S]*0 只/);
+  await click('syPreset',3);await ready();
+  assert.match(await text('.syTop'),/扣 9 生命/);
+  await click('syTab',1);await click('syLeak');
+  assert.match(await text('#sNow'),/153\.5 秒/);
+  assert.match(await text('#sRead'),/进门 1[\s\S]*第 4 只 · 进门/);
+  await click('syTab',3);
+  const bank=$('[data-sparam="syBank"]');
+  await bank.fill('1');await bank.press('Tab');
+  assert.match(await text('.syPanel'),/153\.5 秒 耗尽/);
+  await $('[data-sparam="syWing"]').selectOption('能天使');await ready();
+  assert.match(await text('.syPanel'),/零漏杯[\s\S]*剩 1 点生命/);
+  await page.setViewportSize({width:335,height:780});
+  for(const p of [0,1,2,3,4]){
+    await click('syTab',p);await ready();
+    for(const s of ['#sPanel','.syPanel','.syClock','.syTop']){
+      assert.ok(await $(s).evaluate(el=>el.scrollWidth<=el.clientWidth+1),s+' · '+p);
+    }
+  }
+  await click('fpTab',0);
+  assert.equal(await $('.syTop').count(),0);
+  await click('close');
+  assert.equal(await snapshot(),initial);
+});

@@ -4,7 +4,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
   const W=window.LensSermonFront,T=window.LensTransit,U=window.LensSermon,
     P=window.LensPlanner,S=window.LensSchedule;
   const F=window.LensFerry,{fr,FPS}=F;
-  const names=['压血','逐手','风险','调整','续接','两条命'];
+  const names=['压血','逐手','风险','调整','续接','两条命','对空'];
   const stages=['75%','50%','25%','击倒'];
   const share=(v,n)=>pct(Math.max(0,Math.min(1,v/n)));
   const ratio=v=>v>0&&v<.0005?'&lt;0.1%':v<1&&v>.9995?'&gt;99.9%':pct(v);
@@ -14,12 +14,15 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
   const medName=m=>m?m.u.name+' '+S.coord(m.pos)+P.ARROW[m.dir]:'无专职医疗';
   const continuation=window.LensSermonBindUI({esc,btn,group,part,note,warn,ft,sec,pct,num,move,paint,at});
   const chain=window.LensSermonChainUI({$,esc,btn,number,group,stats,part,note,warn,ft,sec,pct,num,move,paint,at,playback,hand});
+  const flight=window.LensSermonFlightUI({$,esc,btn,number,group,stats,part,note,warn,ft,sec,pct,num,move,paint,at,playback});
+  let preset=false;
   function resume(){
+    if(slot===6){flight.open(set,search.items[choice].order,preset);return;}
     if(slot!==4&&slot!==5)return;
     if(!continuation.active())continuation.open(view);
     if(slot===5)chain.open(continuation.active());
   }
-  const secondary=()=>slot===5?chain.active():slot===4?continuation.active():null;
+  const secondary=()=>slot===6?flight.active():slot===5?chain.active():slot===4?continuation.active():null;
   const active=()=>secondary()||view;
   const stock=()=>({skip:[],helpers:2,reserve:0,delay:0,tap:.3,guard:true});
   let ctx,z,cfg,set,settings,search,choice,view,r,events,slot,band,worker,task,waiting,error,delays;
@@ -29,20 +32,20 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     task={};
   }
   function drop(){
-    stop();continuation.clear();chain.clear();
+    stop();continuation.clear();chain.clear();flight.clear();
     error='';
     search=set=view=r=events=delays=null;
     choice=0;band=0;
   }
   function clear(){
-    drop();settings=stock();slot=0;ctx=z=cfg=null;
+    drop();settings=stock();slot=0;preset=false;ctx=z=cfg=null;
   }
   clear();
   function bind(c,y,params){
     drop();ctx=c;z=y;cfg=params;slot=0;
   }
   function load(i,reset=true){
-    choice=i;continuation.clear();chain.clear();
+    choice=i;continuation.clear();chain.clear();flight.clear();
     const item=search.items[i];
     if(!item){error='当前队伍没有可复看的组合。';return;}
     view=W.follow(set,item.order,{trace:true});
@@ -103,6 +106,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     return secondary()?.result.build.repeat?.at??view?.set.z.k.open??z.k.open;
   }
   function summary(){
+    if(slot===6)return flight.summary();
     if(slot===5&&chain.active())return chain.summary();
     if(secondary())return continuation.summary();
     if(!r)return '正在核对第一条血与送船时间';
@@ -248,13 +252,14 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
        <p id="fpProgress">先检查船道和费用</p><progress></progress></div>
        ${note('首段达到 75% 后会用新的触发时刻重新检查船次与冷却。')}`;
     return `<div class="fpPanel">${group('fpTab',names,slot)}
-      ${[aim,sequence,risks,controls,continuation.panel,chain.panel][slot]()}
+      ${[aim,sequence,risks,controls,continuation.panel,chain.panel,flight.panel][slot]()}
     </div>`;
   }
   function rerun(){
     begin();paint(true);
   }
   function action(k,v){
+    if(slot===6&&flight.action(k,v))return true;
     if(slot===5&&chain.action(k,v))return true;
     if(slot===4&&continuation.action(k,v))return true;
     if(!k.startsWith('fp'))return false;
@@ -265,6 +270,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
       move(+t,id?S.coord(T.cell(+id)):'');paint(false,true);return true;
     }
     if(k==='fpTab'){
+      if(slot===6&&+v!==6)flight.clear();
       if(slot===5&&+v!==5){
         chain.clear();
         move(continuation.active()?.met??view.set.z.k.open,'');
@@ -302,6 +308,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     paint(true);return true;
   }
   function edit(k,v){
+    if(slot===6&&flight.edit(k,v))return true;
     if(slot===5&&chain.edit(k,v))return true;
     if(slot===4&&continuation.edit(k,v))return true;
     const key={fpMoney:'dp',fpSlots:'reserve',fpLimit:'helpers',fpLag:'delay',fpTap:'tap'}[k];
@@ -313,10 +320,11 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     const view=active(),r=view?.result;
     if(!view||!r)return null;
     const s=view.set,{k}=s.z,guard=s.guard;
-    const cups=slot===5?chain.shield(t):null;
+    const cups=slot===6?flight.overlay(t):slot===5?chain.shield(t):null;
     const marks=[];
     for(const e of r.build.rows){
-      if(t<e.at||t>=e.off)continue;
+      const off=slot===6&&e.off===k.ko?k.transfer:e.off;
+      if(t<e.at||t>=off)continue;
       const q=r.all.find(p=>p.name===e.name&&p.at===e.at);
       const med=e.kind==='medic',boat=e.kind==='boat';
       if(med&&r.fires.death!=null&&t>=r.fires.death)continue;
@@ -329,24 +337,27 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
       const cast=q?.casts.find(c=>c.t<=t&&(c.end==null||t<c.end)&&c.key!=null);
       const key=boat?e.key:cast?.key??e.key;
       const dir=med?s.road.file.medic.dir:q?.dir;
-      const shape=med?s.road.file.medic.shape:null;
+      const m=slot===6&&q?r.build.moves.find(m=>m.name===e.name&&fr(m.at)===e.at):null;
+      const skill=q?.casts.some(c=>c.t<=t&&(c.end==null||t<c.end));
+      const shape=med?s.road.file.medic.shape:cast&&m?.core?m.core.active:skill?m?.active:m?.idle;
       const glyph=boat?'船':dir==null?'核':P.ARROW[dir];
       marks.push({name:e.name,key,pos:T.cell(key),glyph,shape,med,boat});
     }
     const cursor=window.LensSermonBind.point(view,t);
     const p=U.walk(ctx,cursor?.age??(U.advance(k,t)-(guard?.holds||[]).reduce((n,q)=>n+Math.max(0,Math.min(q.end,t)-q.t),0)));
-    const mobile=t>=k.open&&p&&!p.hidden;
+    const mobile=t>=k.open&&t<k.ko&&p&&!p.hidden;
     const visible=mobile?p.pos:t<k.open?U.position(ctx,k,t):null;
     const live=r.fires.patients.filter(q=>q.t<=t&&t<q.stop);
     return {marks,cups,live,position:visible,leak:r.leak!=null&&t>=r.leak,status:cursor?.kind};
   }
   function tile(name,t){
+    if(slot===6&&flight.tile(name,t)){paint(false,true);return;}
     if(slot===5)chain.tile(name,t);
     paint(false,true);
   }
   function legend(t,focus){
     const view=active(),r=view.result;
-    const cup=slot===5&&chain.guardGraph(t);
+    const cup=slot===6?flight.legend(t,focus):slot===5&&chain.guardGraph(t);
     if(cup)return cup;
     if(slot===5&&view.ending&&t>=view.set.z.k.ko)return chain.legend(t,focus);
     const next=(view.events||events).find(q=>q.t>t);
@@ -369,5 +380,5 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     return {html,fast:at(k.open,null,'解禁')+r.rows.map(q=>at(q.met??q.b-1,null,stages[q.i]+(q.met==null?' 检查':''))).join('')};
   }
   return {clear,bind,enter,panel,action,edit,state,legend,tile,summary,active,continueToHalf:()=>{slot=4;},
-    continueToEnd:()=>{slot=5;settings.helpers=3;}};
+    continueToEnd:()=>{slot=5;settings.helpers=3;},continueToAir:()=>{slot=6;preset=true;settings.helpers=3;}};
 };
