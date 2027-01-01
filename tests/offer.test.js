@@ -134,3 +134,34 @@ test('灰屏、没有底栏、单一色块和分辨率过小不触发奖励或�
   for(let k=0;k<image.data.length;k+=4)image.data.set([191,147,71,255],k)
   assert.equal(photos.find(image,bar),null)
 })
+
+test('朝谒 · 同一站位可按首人第二轮比较，支持筛出两种时刻之间的敌人',()=>{
+  const team=['逻各斯','玛恩纳','维什戴尔','伊内丝']
+  const order=team.slice(0,2)
+  const s={...a,relics:[],squad:team,details:Object.fromEntries(team.map(n=>
+    [n,{...a.details['锏'],skill:n==='伊内丝'?2:3}]))}
+  const orig=structuredClone(s),pair=['衣卡兹','叙拉古人的愤怒']
+  const evaluate=names=>model.compare(s,'choice',pair,{order:names})
+  const r=evaluate(order),[l,right]=r.lines
+  assert.deepEqual([l,right].map(x=>O.metric(x,team[0],'again')),[71,101])
+  assert.deepEqual([l,right].map(x=>O.metric(x,team[0],'skill')),[26,26])
+  assert.deepEqual(O.advise(r,'again').indices,[0])
+  assert.equal(O.between(r,'again').count,15)
+  assert.equal(O.between(r,'skill'),null)
+  assert.equal(l.after.line.picks[0].wait,15)
+  assert.match(right.delta.table[0].entries[0].text,/首秒额外攻击 0 → 761/)
+  assert.equal(O.metric(evaluate(['伊内丝']).lines[0],'伊内丝','again'),18.1)
+  const missing=evaluate(['维什戴尔'])
+  assert.equal(O.advise(missing,'again').indices,undefined)
+  assert.match(O.advise(missing,'again').reason,/弹药/)
+  assert.equal(O.between(missing,'again'),null)
+  for(const span of [NaN,-1,null,0,Infinity,.01,601,30,35.77]){
+    const test=model.compare(s,'choice',pair,{order:['维什戴尔'],ammoSeconds:span})
+    const x=test.lines.map(v=>O.metric(v,'维什戴尔','again'))
+    if(span===30||span===35.77){
+      assert.deepEqual(x,span===30?[75,105]:[80.8,110.8])
+      assert.deepEqual(O.advise(test,'again').indices,[0])
+    }else assert.deepEqual(x,[null,null])
+  }
+  assert.deepEqual(s,orig)
+})

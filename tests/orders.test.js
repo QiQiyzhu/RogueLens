@@ -122,3 +122,15 @@ test('同关总数 28 不能套 27 的试排，四种额外目标各可构造，
     assert.ok(O.read(q,report(),panel()).blocked);
   }
 });
+
+test('跟随试排提示第二轮实际充满时间，动作仍定在接敌时刻',()=>{
+  const w=structuredClone(answer);
+  const p=w.team.find(x=>x.u.name==='玛恩纳');
+  const cast=p.rounds[1];
+  cast.ready=cast.at-3;
+  const cues=all(O.compile(scene,w)).filter(x=>x.type==='skill'&&x.name===p.u.name);
+  assert.equal(cues[0].ready,undefined);
+  assert.equal(cues[1].ready,cast.at-3);
+  assert.equal(cues[1].at,cast.at);
+  assert.equal(O.title(cues[1]),'玛恩纳 · E5 开 3 技能 · 第 2 次');
+});

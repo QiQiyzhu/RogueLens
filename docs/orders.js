@@ -55,7 +55,9 @@ function compile(scene,w,{demo=false,conflict=false,history=false}={}){
       m.cast==null?[]:[m.cast+(p.stall||0)];
     for(const [j,at] of times.entries()){
       if(!valid(at)||at<m.at-EPS||at>=until-EPS||valid(p.end)&&at>=p.end-EPS)continue;
-      cues.push({...base,at,type:'skill',round:j+1});
+      const ready=j&&p.rounds?.[j]?.ready;
+      const held=j&&valid(ready)&&at-ready>.05?{ready}:{};
+      cues.push({...base,at,type:'skill',round:j+1,...held});
     }
   }
   if(!cues.some(c=>c.type==='deploy'))return null;

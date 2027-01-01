@@ -455,9 +455,16 @@ function timing(row,form,lock,ready,manual=false){
   const bank=balance(row);
   const plan={bank,ready,locked:!!lock,prior:!!actor,manual:false};
   if(lock){
-    const again=(cost,begin)=>u.skill.everySP?
-      C.recharge(cost,u.skill.rate,u.skill.everySP,begin-actor.at/FPS,FPS)??Infinity:
-      cost/Math.max(.01,u.skill.rate);
+    const again=(cost,begin,number=0)=>{
+      const s=u.skill,elapsed=begin-actor.at/FPS;
+      if(C.refund(s,number)&&s.source==='time')return C.rearm(s,elapsed,number,FPS,s.sp-cost)??Infinity;
+      const wait=need=>s.everySP?C.recharge(need,s.rate,s.everySP,elapsed,FPS)??Infinity:
+        Math.max(0,need)/Math.max(.01,s.rate);
+      const left=wait(cost);
+      const pending=actor.refundAt/FPS-begin;
+      if(pending>EPS&&s.firstSP&&!number)return Math.min(left,Math.max(pending,wait(cost-s.firstSP)));
+      return left;
+    };
     const remain=actor.using?Math.max(0,actor.off/FPS-bar):0;
     if(active){
       if(remain>0)plan.ongoing=remain;
@@ -465,15 +472,15 @@ function timing(row,form,lock,ready,manual=false){
       if(actor.kind==='chimera'&&remain){
         plan.ready=Infinity;
       }else if(actor.special){
-        plan.ready=Math.max(ready,remain+again(u.skill.sp-(actor.sp||0),bar+remain));
+        plan.ready=Math.max(ready,remain+again(u.skill.sp-(actor.sp||0),bar+remain,remain?actor.casts.length:0));
       }else if(actor.casts){
-        plan.ready=Math.max(ready,remain?remain+again(u.skill.sp,bar+remain):
+        plan.ready=Math.max(ready,remain?remain+again(u.skill.sp,bar+remain,actor.casts.length):
           (actor.next??0)/FPS-bar);
       }else{
         // The puller and Angelina have only one modelled cast.
         const path=row.set.path;
         const begin=u.name==='安洁莉娜'?path.order.angelAt:path.order.hit-1;
-        plan.ready=Math.max(ready,begin+u.skill.duration+again(u.skill.sp,begin+u.skill.duration)-bar);
+        plan.ready=Math.max(ready,begin+u.skill.duration+again(u.skill.sp,begin+u.skill.duration,1)-bar);
       }
     }else{
       plan.ready=Math.max(ready,remain);

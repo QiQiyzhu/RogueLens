@@ -99,7 +99,7 @@ function bonus(p,f,now,params,source=null){
   const reflect=!source;
   const kit=p.knight.kit,rate=reflect?kit.two.atk_scale:kit.ability.atk_scale;
   if(!rate)return;
-  const hit=knightAttack(p,now)*rate*(f.r.truth??1)*params.output;
+  const hit=(knightAttack(p,now)+C.castBonus(p.u,now,p.rounds.at(-1)?.at))*rate*(f.r.truth??1)*params.output;
   const n=Math.min(f.life,hit);
   if(n<=0)return;
   if(f.firstHit==null){f.firstHit=now;f.firstHitBy=p.u.name;}
@@ -111,6 +111,9 @@ function bonus(p,f,now,params,source=null){
     f.death=now;p.kills++;
     if(reflect||source!==p)p.talentKills++;
   }
+}
+function dynamic(s){
+  return s.u.name==='山'||s.supports&&s.canPress&&repeatable.has(s.mode)&&!s.grant;
 }
 function rotation(p){
   const m=p.m,s=m.spec,skill=p.u.skill;
@@ -126,6 +129,7 @@ function release(p,now,reason){
   q.damage=p.damage-q.baseline;
   delete q.baseline;
   a.live=false;a.from=now;a.sp=0;
+  if(reason!=='out'&&C.refund(p.u.skill,p.rounds.length))a.grant=now+C.refundDelay;
 }
 // During a skill SP cannot regenerate. During decay the lock also applies
 // to timed pulses. Recheck every frame because a charged, manually held
@@ -134,7 +138,22 @@ function recover(p,now,dt){
   const a=p.cycle,s=p.u.skill,m=p.m;
   let from=Math.max(now-dt,a.from,a.held);
   const count=t=>s.everySP?Math.floor((t-m.at)/s.everySP+EPS):0;
-  function gain(to){
+  function gain(to,lock=false){
+    if(a.grant!=null&&a.grant<=to+EPS){
+      const q=p.rounds[0],t=a.grant;
+      delete a.grant;
+      q.refundAt=t;
+      // A delayed grant inside a decay lock is lost, never deferred.
+      if(t+EPS<a.held||lock&&t+EPS>=to)q.refund=0;
+      else{
+        if(from+EPS<t){
+          a.sp=Math.min(s.sp,a.sp+(t-from)*s.rate+count(t)-count(from));
+          from=t;
+        }
+        q.refund=Math.min(s.sp-a.sp,s.firstSP);
+        a.sp+=q.refund;
+      }
+    }
     if(from+EPS>=to)return;
     a.sp=Math.min(s.sp,a.sp+(to-from)*s.rate+count(to)-count(from));
   }
@@ -142,7 +161,7 @@ function recover(p,now,dt){
     if(b>now+EPS)break;
     if(b+15<=now-dt+EPS)continue;
     if(b>now-dt+EPS){
-      gain(b);
+      gain(b,true);
       a.sp=Math.max(0,a.sp-15);
     }
     a.held=b+15;
@@ -222,6 +241,11 @@ function advance(p,now,dt,flow,team){
   }else if(p.using&&s.mode==='liberator'&&p.kills){
     const loss=p.kills-(p.cycle?.kills||0);
     p.form={...active,atk:Math.max(s.idle.atk,active.atk-.1*loss*active.stack)};
+  }
+  if(p.u.field?.startAtkPct&&p.started){
+    const cast=p.cycle?p.rounds.at(-1)?.at:m.cast+stall;
+    const extra=C.castBonus(p.u,now,cast);
+    if(extra)p.form={...p.form,atk:p.form.atk+extra};
   }
   const recovery=(p.form.regen+(p.u.field?.regenPct||0))*p.cap+(p.u.field?.regen||0);
   const extra=p.u.field?.everyHP?C.pulseHP(p.u,now-dt-m.at,now-m.at,p.cap):0;
@@ -364,7 +388,11 @@ function heal(p,team,now){
   once(chosen);
   if(p.secondHeal&&other&&p.rollHeal(p.secondHeal)){once(other);p.pairs++;}
   p.ready=now+p.form.interval;
-  if(p.using&&p.cycle)p.rounds.at(-1).shots++;
+  if(p.using&&p.cycle){
+    const q=p.rounds.at(-1);
+    q.shots++;
+    if(C.castBonus(p.u,now,q.at))q.burstShots=(q.burstShots||0)+1;
+  }
 }
 function strike(p,flow,now,params){
   const form=p.form;
@@ -382,7 +410,14 @@ function strike(p,flow,now,params){
   const firstRain=scaling==='rain'&&p.used===0;
   if(p.first==null)p.first=now;
   p.attacks++;
-  if(p.using){p.used++;if(p.cycle)p.rounds.at(-1).shots++;}
+  if(p.using){
+    p.used++;
+    if(p.cycle){
+      const q=p.rounds.at(-1);
+      q.shots++;
+      if(C.castBonus(p.u,now,q.at))q.burstShots=(q.burstShots||0)+1;
+    }
+  }
   if(scaling==='agent')p.perHitDP+=s.a.perHit||1;
   const critical=!!p.fist?.prob&&p.rollStrike(p.fist.prob);
   if(critical)p.crits++;
@@ -693,7 +728,7 @@ function improve(search,opts={}){
   }
   return {best,baseline,accepted,probes};
 }
-const api={rideDelay,transportCheck,measure,choose,improve,harmBudget,safer,cashier};
+const api={dynamic,rideDelay,transportCheck,measure,choose,improve,harmBudget,safer,cashier};
 if(common)module.exports=api;
 else root.LensPressure=api;
 })(globalThis);

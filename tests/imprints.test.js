@@ -241,3 +241,23 @@ test('印痕缓解时机改变桃金娘技能和后续可支配费，15 秒锁�
   assert.equal(C.delayed(skill,0,20,[10],100),45)
   assert.equal(C.delayed(skill,0,20,[10,35,60,85],100),null)
 })
+
+test('印痕 · 衣卡兹在爆发同帧被阻回，锁定结束后不能补发',()=>{
+  function total(end){
+    const zone={intervals:new Map([[1,[{begin:0,end:10}]]])}
+    const p={u:{skill:{initial:0,sp:45,firstSP:30,source:'time',rate:1},v:{res:20}},
+      at:0,m:{key:1,spec:{},cast:0},kit:{gear:{}},hp:2500,up:true,lost:0,next:Infinity,
+      casts:[{at:0}],attacks:0}
+    for(let t=0;t<=750;t++){
+      p.using=t<end
+      if(!p.using)p.casts[0].end=end/30
+      L.necrosis(p,t,{zone,fps:30})
+    }
+    return p.injury.sp
+  }
+  // (296,300] includes four natural-recovery intervals. An instant
+  // delivery at tick 300 is suppressed by the lock on that very tick.
+  approx(total(296),15+4/30)
+  approx(total(297),0)
+  approx(total(298),0)
+})

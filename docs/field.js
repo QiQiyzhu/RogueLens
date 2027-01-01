@@ -2,7 +2,8 @@
 'use strict';
 const clamp=(v,lo,hi)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):lo;
 const round=v=>Math.round(v*1000)/1000;
-const names={block:'阻挡',atkPct:'攻击',defPct:'防御',hpPct:'生命',redeployPct:'再部署',dp:'部署费',def:'防御',res:'法抗',speed:'攻速',regen:'每秒生命',regenPct:'每秒生命',healPct:'治疗倍率',initial:'初始技力',spRatio:'技力消耗',charge:'自然回技 / 秒',chargePct:'自然回技',spHit:'每次攻击回技',spHurt:'每次受击回技',pulse:'攻回与受回被动补技',haste:'限时攻速',pen:'忽略防御'};
+const names={block:'阻挡',atkPct:'攻击',defPct:'防御',hpPct:'生命',redeployPct:'再部署',dp:'部署费',def:'防御',res:'法抗',speed:'攻速',regen:'每秒生命',regenPct:'每秒生命',healPct:'治疗倍率',initial:'初始技力',spRatio:'技力消耗',charge:'自然回技 / 秒',chargePct:'自然回技',spHit:'每次攻击回技',spHurt:'每次受击回技',pulse:'攻回与受回被动补技',haste:'限时攻速',pen:'忽略防御',
+  startAtkPct:'开技首秒攻击',firstSP:'首次技能结束 0.1 秒后技力'};
 const sign=x=>(x>0?'+':'')+round(x);
 // Current objective life and maximum life are different counters. The
 // shield condition is sampled at battle start and is independent of both.
@@ -147,6 +148,7 @@ function effective(M,db,u,list,cfg,state,a){
         ignored.push(name+' · '+reason+gates[rule.when]);
         continue;
       }
+      if((rule.firstSP||rule.startAtkPct)&&(!s||s.type==='passive'))continue;
       if(rule.endTile){
         m.endTile={name,hpPct:rule.hpPct,block:rule.block};
         continue;
@@ -187,6 +189,7 @@ function effective(M,db,u,list,cfg,state,a){
     s.initial=Math.max(0,s.initial+(m.initial||0));
     s.sp=Math.max(1,Math.round(s.sp*(m.spRatio||1)));
     s.need=Math.max(0,s.sp-s.initial);
+    if(m.firstSP)s.firstSP=m.firstSP;
     if(s.source==='time'&&s.rate>0){
       s.rate=round((s.rate+(m.charge||0))*(1+(m.chargePct||0))*(collapse?.8:1));
       s.delay=M.recharge(s.need,s.rate,m.everySP);

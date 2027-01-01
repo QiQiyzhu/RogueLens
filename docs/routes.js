@@ -451,7 +451,7 @@ function compute(){
   const run=job;
   const opts={lotus:window.LensLotus.air(scene),frames:true,sent:status.sent,declared:status.declared,pins:status.placement,brand:scene.view.d>=14?status.brand:[],
     fixedCrew:!!status.placement[0]?.original,fires:status.fires,spread:status.spread,dp:status.dp,horizon:status.horizon||undefined,
-    fps:30,width:5,probes:12,ruleOnly:status.quick,testHands:status.testHands};
+    fps:30,width:5,probes:12,auditRotations:true,ruleOnly:status.quick,testHands:status.testHands};
   const output=$('planAnswer');
   output.innerHTML='<div class="laneBlank">'+(status.quick?'正在核算费用与射程…':opts.lotus?'正在比较双莲座的落点、交会和技能回转…':'正在比较规则与模型方案，复核漏怪和费用…')+'</div>';
   function complete(data){
@@ -514,6 +514,24 @@ function tip(f){
   if(!f.firstHitBy)return '该路线没有吃到伤害，优先调整前两手的落点或朝向。';
   if(f.r.enemy.armor>900&&f.r.enemy.resistance<50)return '高防低法抗，换法伤覆盖经过的路段。';
   return f.blockedAt==null?'核对早期费用，尝试提前拦截。':'已经接敌，检查阻挡位生存与集火时机。';
+}
+function rotationCard(a){
+  if(!a)return '';
+  const label=a.reason==='improved'?'多轮复核，换用新站位':a.reason==='stress'?'变化条件有退步，保留原站位':'多轮复核，保留原站位';
+  const cell=x=>`<span>${x.leaks} / ${x.threats}</span><span>${x.short}</span><span>${x.first==null?'—':S.title(x.first)}</span>`;
+  const note=a.before.leaks===a.after.leaks?'两套漏怪数相同':a.after.leaks<a.before.leaks?
+    '新方案少漏 '+(a.before.leaks-a.after.leaks)+' 个':'新方案多漏 '+(a.after.leaks-a.before.leaks)+' 个';
+  return `<details class="policyCard rotating"><summary><span>${label}</span> · ${note}</summary>
+    <div class="stressTable">
+      <b>候选</b><b>抵达 / 目标</b><b>缺费</b><b>首漏</b>
+      <span>原站位${a.reason!=='improved'?' ✓':''}</span>${cell(a.before)}
+      <span>新站位${a.reason==='improved'?' ✓':''}</span>${cell(a.after)}
+      <span>选定 · 加速</span>${cell(a.chosen[0])}
+      <span>选定 · 延后</span>${cell(a.chosen[1])}
+    </div>
+    <p>原站位按首轮技能挑选，新站位按多轮挑选。表中两者都以多轮接敌复算。若费用、首漏、关键目标或生命损失有退步，保留原方案。</p>
+    <p>还要检查敌速 +6%、敌攻 +8%、我方输出 −10%，以及敌速 −6%、晚出场两组条件。在两组里都没有额外漏怪、缺费、漏掉关键目标或损失更多生命，才允许替换。</p>
+  </details>`;
 }
 function auditCard(info){
   if(!info)return '';
@@ -688,6 +706,23 @@ function duelReport(w){
 
 function castAt(p){
   return p.m.cast==null?null:p.m.cast+(p.stall||0);
+}
+function skillLog(p){
+  const rows=p.rounds||p.casts;
+  if(!rows?.length)return '';
+  const notes=[];
+  const first=rows[0];
+  if(first.refundAt!=null&&first.refund!=null){
+    const amount=Number(first.refund.toFixed(2));
+    notes.push(secondsAt(first.refundAt)+' 秒 · 衣卡兹'+(amount>0?'预计回 '+amount+' 技力':'未补入技力'));
+  }
+  for(const [i,q] of rows.entries()){
+    if(i&&Number.isFinite(q.ready)&&q.at-q.ready>.05)
+      notes.push('第 '+(i+1)+' 轮 '+secondsAt(q.ready)+' 秒已满，等到 '+secondsAt(q.at)+' 秒再开');
+    if(p.u.field?.startAtkPct&&q.shots!=null&&q.end!=null)
+      notes.push('第 '+(i+1)+' 轮首秒加成 '+(q.burstShots||0)+' 次出手');
+  }
+  return notes.length?'<small>'+esc(notes.join(' · '))+'</small>':'';
 }
 function linkCasts(p,w){
   if(p.short)return '缺费';
@@ -865,7 +900,7 @@ function showAnswer(){
       <button data-map="step" data-key="${i}" aria-pressed="${i===status.step}">
       <span class="moveIndex">${i+1}</span><span><b>${esc(u.name)} <small>· ${u.v.dp} 费</small></b>
       <small>${esc(window.LensOps.describe(u))}</small></span><span class="moveTime"><b>${S.coord(m.pos)} ${P.ARROW[m.dir]}</b><small>${S.title(m.at)} 部署</small></span></button>
-      <small>${bits}</small>${note?`<small class="danger">${note}</small>`:''}
+      <small>${bits}</small>${skillLog(p)}${note?`<small class="danger">${note}</small>`:''}
       ${i===status.step?`<div class="moveInspect"><span>剩 ${Math.floor(m.wallet.dp+1e-6)} 费　${p.healed?'治疗 '+num(p.healed):(measures.lotus?'累计伤害 ':'直接伤害 ')+num(p.damage)}</span>
         <div class="row">${btn('layer','普攻','bare','idle')}${btn('layer','技能','bare','skill')}${btn('pin','固定至此步','bare',i)}</div></div>`:''}</div>`;
   }).join('');
@@ -883,9 +918,9 @@ function showAnswer(){
     <div class="tiny">预计处理 ${w.cleared}　·　抵达 ${w.gaps.length}　·　仍在场 ${w.unfinished}</div></div>`;
   $('planAnswer').innerHTML=`${measures.conflict?`<p class="danger">${esc(measures.conflict)}</p>`:''}
     ${status.sheet?'<div class="orderLaunch">'+btn('follow','跟随试排 →','selected')+'<small>'+status.sheet.steps.length+' 步 · 练习计时或用战斗画面对照</small></div>':''}
-    ${measures.review&&!empty&&!unpaid&&!g&&!w.unfinished?`<div class="bindTotal"><b>常规处理 ${w.cleared} / ${w.list.length}</b><span>${w.deaths.length} 人离场 · 前 ${duration(w.until)}</span></div>`:report}${w.binds?bindPanel(w,measures.review):summaryOrder(w)}${lotusReview(w,measures.lotus)}${duelReport(w)}${auditCard(measures.summary)}<div class="laneAssume">候选顺序 · 时间按游戏秒${uncertain?'　有 '+uncertain+' 人使用预设练度':''}</div>${cards}
+    ${measures.review&&!empty&&!unpaid&&!g&&!w.unfinished?`<div class="bindTotal"><b>常规处理 ${w.cleared} / ${w.list.length}</b><span>${w.deaths.length} 人离场 · 前 ${duration(w.until)}</span></div>`:report}${w.binds?bindPanel(w,measures.review):summaryOrder(w)}${lotusReview(w,measures.lotus)}${duelReport(w)}${rotationCard(measures.rotations)}${auditCard(measures.summary)}<div class="laneAssume">候选顺序 · 时间按游戏秒${uncertain?'　有 '+uncertain+' 人使用预设练度':''}</div>${cards}
     <details class="laneDetails"><summary>怎么估算？　比较了 ${num(measures.checks)} 个落点与时机</summary>
-    ${measures.lotus?guidance(w,measures.lotus):`<p class="tiny">以当前序列和费用进行有限搜索，按 30 次/秒复核攻击机会、阻挡和在场生命。额外比较 ${measures.probes} 次局部调整，采用 ${measures.accepted} 次。只排首轮部署。${w.binds?'部分攻击技能和安赛尔一技能继续核对回转，其余只估首次施放。':'仅估首轮技能。'}固定回费假设到点开技，击杀、命中回费不提前支取。</p>
+    ${measures.lotus?guidance(w,measures.lotus):`<p class="tiny">以当前序列和费用进行有限搜索，按 30 次/秒复核攻击机会、阻挡和在场生命。额外比较 ${measures.probes} 次局部调整，采用 ${measures.accepted} 次。只排首轮部署。部分自回攻击技能和安赛尔一技能按整段接敌复核。第二轮起区分技力充满和实际建议时刻，其余技能仅估首次。固定回费假设到点开技，击杀、命中回费不提前支取。</p>
     <p class="tiny">条件波次是下限。未录入的技能仅计普攻。天赋、模组、召唤物、控制、特殊攻击与转场未完整建模。${mixed?'涉及 '+mixed+' 个混伤或伤害类型未知的目标，承伤估计误差可能较大。':''}结果不能换算成通关概率。</p>`}</details>`;
 }
 function inkPanel(){

@@ -274,14 +274,15 @@ function damageDistance(p,f){
   return 1+z.damage_scale*clamp((distance(p,f)-z.min_dist)/(z.max_dist-z.min_dist),0,1);
 }
 function strength(p,t,h){
+  const extra=p.u.field?.startAtkPct?C.castBonus(p.u,t/h.fps,p.casts?.at(-1)?.at):0;
   if(p.kind==='salute'){
     const b=p.kit.two;
-    return p.u.v.atk*(t/h.fps-p.m.at+EPS>=b.interval?1+b.atk:1);
+    return p.u.v.atk*(t/h.fps-p.m.at+EPS>=b.interval?1+b.atk:1)+extra;
   }
   if(p.kind==='liberator'&&p.using){
-    return meleePower(p.m.spec,p.charge,p.casts.length===1,p.reduced);
+    return meleePower(p.m.spec,p.charge,p.casts.length===1,p.reduced)+extra;
   }
-  return p.form.atk+(h.wave&&p.kind==='agent'?p.steal||0:0);
+  return p.form.atk+(h.wave&&p.kind==='agent'?p.steal||0:0)+extra;
 }
 function acceleration(p,t,h){
   const v=p.u.v;
@@ -342,6 +343,11 @@ function necrosis(p,t,h){
       return false;
     }
   }
+  // Returning early on an imprint burst consumes a coincident grant.
+  // Do not replay it when the 15-second lock ends.
+  const end=p.casts[0]?.end;
+  if(applies&&!p.using&&s.firstSP&&p.casts.length===1&&end!=null&&
+     t===step(end,fps)+step(C.refundDelay,fps))state.sp=Math.min(s.sp,state.sp+s.firstSP);
   state.shots=p.attacks;
   if(state.bursts.length&&applies&&!p.using)p.next=state.sp+EPS>=s.sp?t:Infinity;
   return true;
@@ -363,7 +369,7 @@ function activate(p,foes,t,h){
   p.ammo=skillAmmo(s,at-p.m.at);
   p.charge=at-p.placed;p.reduced=0;p.contact=[0,0];
   p.off=p.ammo||p.kind==='arrows'&&p.casts.length?Infinity:t+step(s.length,h.fps);
-  p.casts.push({at,ammo:p.ammo,hits:0,damage:0});
+  p.casts.push({at,ammo:p.ammo,hits:0,damage:0,...(p.u.skill?.firstSP&&p.casts.length?{ready:p.next/h.fps}:{})});
   p.locks=[];p.mark=null;
   if(p.kind==='salute')p.ready=t+step(p.kit.ability.aim_interval,h.fps);
   if(['liberator','rain','slash'].includes(p.kind))p.ready=t;
@@ -378,12 +384,13 @@ function finish(p,t,h){
   p.extraSP=0;
   const s=p.u.skill;
   p.next=s?.source==='time'&&s.rate>0&&!p.m.spec.grant?
-    t+step(C.recharge(s.sp,s.rate,s.everySP,(t-p.at)/h.fps,h.fps),h.fps):Infinity;
+    t+step(C.rearm(s,(t-p.at)/h.fps,p.casts.length,h.fps)??Infinity,h.fps):Infinity;
 }
 function activeHit(p,t,h){
   if(!p.using)return;
   const c=p.casts.at(-1);
   c.hits++;c.last=t/h.fps;
+  if(p.kind!=='salute'&&p.kind!=='mark'&&C.castBonus(p.u,t/h.fps,c.at))c.burstShots=(c.burstShots||0)+1;
   p.skillHits++;
 }
 // The launch points follow a marked target until the last lock. Once shells
@@ -434,7 +441,7 @@ function land(foes,t,h){
 // One shot may affect both lanes. Secondary victims need not be within the
 // operator's own attack range if their centres are inside the splash.
 function wisdel(p,main,foes,t,h){
-  const s=p.m.spec,kit=p.kit,atk=p.form.atk;
+  const s=p.m.spec,kit=p.kit,atk=strength(p,t,h);
   const echo=kit.gear.append_atk_scale??.5;
   const targets=foes.filter(f=>f.pos&&alive(f)&&d2(f.pos,main.pos)<=6.25+EPS);
   main.ghost=true;
@@ -465,7 +472,7 @@ function arrow(p,f,t,h){
   p.contact[f.index]??=0;
   const boost=p.using&&p.contact[f.index]++<(m.max_stack_cnt??1);
   if(boost)sluggish(f,m.sluggish,t,h);
-  const raw=p.form.atk*p.form.scale*(boost?m.atk_scale||1:1)*(g.atk_scale||1);
+  const raw=strength(p,t,h)*p.form.scale*(boost?m.atk_scale||1:1)*(g.atk_scale||1);
   const bonus=g.value?g.damage_scale||1:damageDistance(p,f);
   return punch(p,f,raw,'phys',t,h,p.stacks*(z.def_penetrate||0),bonus);
 }
@@ -512,9 +519,9 @@ function extraWord(p,targets,t,h){
     const choices=targets.filter(alive);
     if(!choices.length)break;
     const f=choices[h.rand?Math.floor(h.rand()*choices.length):p.rounds++%choices.length];
-    punch(p,f,p.form.atk*z.atk_scale,'arts',t,h);
+    punch(p,f,strength(p,t,h)*z.atk_scale,'arts',t,h);
     sluggish(f,z.sluggish,t,h);
-    if(z.element_atk_scale&&t<f.decayEnd)punch(p,f,p.form.atk*z.element_atk_scale,'element',t,h);
+    if(z.element_atk_scale&&t<f.decayEnd)punch(p,f,strength(p,t,h)*z.element_atk_scale,'element',t,h);
   }
 }
 function defaultHit(p,targets,t,h){
@@ -589,10 +596,11 @@ function act(p,foes,t,h){
   }else if(p.kit.gear.sp&&p.next<Infinity&&t<p.next&&
            (p.u.name==='逻各斯'||p.u.name==='蕾缪安'&&alive(targets[0]))){
     const s=p.u.skill;
-    if(s?.everySP&&s.rate>0){
+    if((s?.everySP||C.refund(s,p.casts.length))&&s.rate>0){
       p.extraSP=(p.extraSP||0)+p.kit.gear.sp;
-      const base=step(p.placed,h.fps),need=(p.casts.length?s.sp:s.need)-p.extraSP;
-      const dt=C.recharge(need,s.rate,s.everySP,(base-p.at)/h.fps,h.fps);
+      const base=step(p.placed,h.fps),elapsed=(base-p.at)/h.fps;
+      const dt=p.casts.length?C.rearm(s,elapsed,p.casts.length,h.fps,p.extraSP):
+        C.recharge(s.need-p.extraSP,s.rate,s.everySP,elapsed,h.fps);
       p.next=Math.max(t+1,Math.min(p.next,base+step(dt,h.fps)));
     }else p.next=Math.max(t+1,p.next-step(p.kit.gear.sp/(s?.rate||1),h.fps));
   }

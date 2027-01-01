@@ -353,3 +353,46 @@ test('安赛尔扩大治疗范围，分轮反应时间不提前兑现，试算�
   approx(clean.team[1].defense,33.7);
   assert.deepEqual(clean.team[3].rounds.map(p=>p.at),[78,149,220]);
 });
+
+test('衣卡兹按首次结束加三帧返技，充满仍要等目标。下一轮正常回技',()=>{
+  const opts={all:true,cycles:true,bind:false,until:240,extra:{relics:['衣卡兹']}};
+  const play=(alter=()=>{})=>replay([['逻各斯','C3',0,3,30]],{...opts,alter});
+  const p=play().team[0],[a,b,c]=p.rounds;
+  approx(a.at,30);approx(a.end,60);approx(a.refundAt,60.1);approx(a.refund,30);
+  approx(b.ready,75);approx(b.at,82+22/30);approx(c.ready-b.end,45);
+  assert.equal(b.refundAt,undefined);
+  // Keep the same deployment position and change only the decay trigger.
+  for(const [frames,gain,ready] of [[-3,0,119.9],[0,0,120],[3,0,120.1],[4,30,105]]){
+    const [one,two]=play(t=>{t.moves[0].bursts=[60+frames/30]}).team[0].rounds;
+    approx(one.refund,gain);approx(two.ready,ready);
+  }
+  for(const frame of [2,3,4]){
+    const blocked=replay([['逻各斯','C3',0,3,30]],{...opts,until:75+frame/30,
+      alter:t=>{t.moves[0].bursts=[60+frame/30]}}).team[0];
+    approx(blocked.cycle.sp,frame===4?15+4/30:0);
+  }
+  const fast=replay([['伊内丝','B5',0,2,9]],opts).team[0];
+  approx(fast.rounds[0].refund,19.9);
+  approx(fast.rounds[1].ready,21.1);
+  approx(fast.rounds[2].ready-fast.rounds[1].end,20);
+  const pulses=replay([['逻各斯','C3',0,3,30]],{...opts,extra:{
+    relics:['国王的延伸','衣卡兹'],field:{life:{current:1}},confusion:true}}).team[0];
+  approx(pulses.rounds[1].ready,72);
+  approx(pulses.rounds[2].ready,137);
+});
+test('绿叶菜罐头与叙拉古人的愤怒只加开技后首秒，持续时间和后续轮次不变',()=>{
+  const run=relics=>replay([['逻各斯','C3',0,3,30]],
+    {all:true,cycles:true,bind:false,until:240,extra:{relics},output:.1}).team[0];
+  const a=run([]),b=run(['绿叶菜罐头']),c=run(['叙拉古人的愤怒']),d=run(['绿叶菜罐头','叙拉古人的愤怒']);
+  assert.equal(a.u.v.atk,d.u.v.atk);
+  assert.equal(d.u.field.startAtkPct,1.6);
+  for(const dt of [-1/30,1,1.2])approx(C.castBonus(d.u,dt+60,60),0);
+  for(const dt of [0,29/30])approx(C.castBonus(d.u,dt+60,60),d.u.v.atk*1.6);
+  for(const [i,base] of a.rounds.entries()){
+    const boosted=d.rounds[i];
+    assert.equal(boosted.burstShots,1);
+    approx(boosted.at,base.at);approx(boosted.end,base.end);
+    assert.ok(boosted.damage>base.damage);
+    approx(boosted.damage-base.damage,b.rounds[i].damage+c.rounds[i].damage-2*base.damage);
+  }
+});

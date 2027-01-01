@@ -3,6 +3,7 @@
 // Wiš'adel S3 and her separate, non-blocking summons. Deployment cells
 // are taken from the current board, never from a picture or a fixed lane.
 const node=typeof module==='object'&&module.exports;
+const C=node?require('./combat'):root.LensCombat;
 const data=node?require('./lotus-data'):root.RLLotusData;
 const {FPS,fr}=node?require('./ferry'):root.LensFerry;
 const base=data.direct.shade;
@@ -123,7 +124,7 @@ function setup(model,move,cfg){
   function shot(p,main,foes,t,h,punch){
     const active=p.using,range=active?2.5:1.1;
     const scale=active?p.form.scale:1;
-    const atk=p.form.atk;
+    const atk=p.form.atk+C.castBonus(p.u,t/FPS,p.casts.at(-1)?.at);
     const targets=foes.filter(f=>alive(f)&&(active||!f.cup)&&apart(f.pos,main.pos)<=range*range+eps);
     main.ghost=true;
     const hit=factor=>{

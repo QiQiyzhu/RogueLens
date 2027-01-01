@@ -66,6 +66,33 @@ function recharge(need,rate,period=0,elapsed=0,fps=30){
   }
   return b/fps;
 }
+// 衣卡兹 grants SP once per deployment, three game frames after the
+// first skill ends. Pulses keep their phase relative to deployment.
+// Extra SP already earned outside the lock (e.g. module hits) can
+// complete the cost even before the delayed grant arrives.
+const refundDelay=.1;
+function refund(s,number){
+  return number===1&&s?.type!=='passive'?s?.firstSP||0:0;
+}
+function rearm(s,elapsed,number=1,fps=30,extra=0){
+  if(!s||s.type==='passive'||s.source!=='time')return null;
+  const need=s.sp-extra;
+  const granted=refund(s,number);
+  const wait=n=>recharge(n,s.rate,s.everySP,elapsed,fps);
+  if(!granted)return wait(need);
+  const first=wait(need-granted);
+  if(first==null)return null;
+  const delay=Math.ceil(refundDelay*fps-1e-7)/fps;
+  if(first>=delay)return first;
+  return Math.min(wait(need)??Infinity,delay);
+}
+// A conditional wait after a fixed first duration, not a second cast
+// prediction. Ammo, target checks and manual holds need the replay.
+function intervalAfter(u){
+  const s=u?.skill;
+  if(!(s?.duration>0)||s.ammo||s.max!==1||s.delay==null||s.source!=='time')return null;
+  return rearm(s,Math.max(u.freeze||0,s.delay)+s.duration);
+}
 function skillData(op,c){
   if(!c.skill)return null;
   const a=op.skills[c.skill-1],r=a.ranks[c.rank-1];
@@ -167,7 +194,7 @@ function readiness(skill){
 function rotate(cells,dir){
   return cells.map(([x,y])=>dir===1?[-y,x]:dir===2?[-x,-y]:dir===3?[y,-x]:[x,y]);
 }
-const api={recharge,moduleChoices,moduleFor,normalize,profile,trait,tags,has,clean,describe,readiness,rotate,fields};
+const api={recharge,refundDelay,refund,rearm,intervalAfter,moduleChoices,moduleFor,normalize,profile,trait,tags,has,clean,describe,readiness,rotate,fields};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensOps=api;
 })(globalThis);

@@ -48,7 +48,7 @@ function compare(scene,old,proposal,opts,prepared,previous){
 // Give the model the stronger of two guarded rules searches to beat. Neither
 // challenger's nominal score can compensate for added losses in the probes.
 // An optional observer is used only by the offline paired benchmark.
-function solveCore(scene,crew,opts,model,observe){
+function solveCore(scene,crew,opts,model,observe,ranks=null){
   if(opts.lotus&&!opts.ruleOnly&&Lotus?.air(scene)){
     const before=opts.pins?.length?null:solveCore(scene,crew,{...opts,lotus:false},model);
     const outcome=Lotus.solve(scene,crew,opts,before?.answer);
@@ -56,7 +56,8 @@ function solveCore(scene,crew,opts,model,observe){
     if(before)return before;
   }
   function search(key,settings){
-    const ranked=P.rank(scene,crew,settings);
+    const ranked=ranks?.get(key)||P.rank(scene,crew,settings);
+    ranks?.set(key,ranked);
     const out=W.improve(ranked,settings);
     if(!out)throw Error('No initial plan');
     const branch={answer:out.best,checks:ranked.tests,probes:out.probes,accepted:out.accepted,
@@ -230,8 +231,39 @@ function hands(scene,crew,opts,answer,n=24,seed=104729){
   return {seed,count,groups,benefits,saves};
 }
 
+function samePlan(a,b){
+  const list=b.trial.moves;
+  return a.trial.moves.length===list.length&&a.trial.moves.every((x,i)=>{
+    const y=list[i];
+    return x.spec.id===y.spec.id&&x.key===y.key&&x.dir===y.dir&&x.at===y.at&&x.cast===y.cast;
+  });
+}
+// The quick estimate and the final measure rank the same beam candidates.
+// Preserve the best single-use plan as a fallback, but score it with real
+// rotations before comparing it to any multi-cast proposal. Never compare
+// one simulator's loss to the other simulator's loss.
+function regular(scene,crew,opts,model,observe){
+  const settings={cycles:true,...opts};
+  const check=!!(settings.auditRotations&&settings.cycles&&!settings.ruleOnly&&
+    !(settings.lotus&&Lotus?.air(scene)));
+  const ranks=check?new Map():null;
+  const out=solveCore(scene,crew,settings,model,observe,ranks);
+  if(!check||out.conflict||!out.cap||!out.answer.list.length)return out;
+  const req=ranks.get('base').request;
+  if(!ranks.get('base').pools.some(pool=>W.dynamic(pool.spec)))return out;
+  const old=solveCore(scene,crew,{...settings,cycles:false},model,null,ranks);
+  out.probes+=old.probes;
+  if(samePlan(out.answer,old.answer))return out;
+  const base=W.measure(old.answer.trial,req,settings);
+  const audit=compare(scene,base,out.answer,settings);
+  const chosen=audit.use?out.answer:base;
+  const reason=audit.use?'improved':!audit.safe?'nominal':'stress';
+  return {...out,answer:chosen,summary:audit.use?out.summary:null,
+    rotations:{reason,before:audit.regular,after:audit.next,probes:audit.probes,chosen:audit.chosen,
+      source:out.summary?.source||'base',prior:old.summary?.source||'base'}};
+}
 function solve(scene,crew,opts={},model,observe){
-  if(!L.enabled(scene))return solveCore(scene,crew,opts,model,observe);
+  if(!L.enabled(scene))return regular(scene,crew,opts,model,observe);
   const settings={...opts,cycles:true,horizon:opts.horizon??240};
   const base=solveCore(scene,crew,settings,model,observe);
   if(opts.ruleOnly||base.conflict||!base.answer?.list.length||!base.answer.binds)return base;

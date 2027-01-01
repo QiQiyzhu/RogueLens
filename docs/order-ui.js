@@ -122,7 +122,9 @@ window.LensOrderView=function({$,esc,desktop,target}){
     $('orderName').textContent=blocked?note:item?label(item):'核对场上剩余敌人';
     $('orderNext').textContent=next?'接着　'+fmt(next.at)+' 秒　'+label(next):'';
     $('orderRisk').textContent=when(hazard);
-    $('orderCheck').textContent=blocked?'':note||'';
+    const ready=item?.cues?.filter(c=>c.type==='skill'&&Number.isFinite(c.ready))
+      .map(c=>c.name+'预计 '+fmt(c.ready)+' 秒回满，等到 '+fmt(c.at)+' 秒再开')||[];
+    $('orderCheck').textContent=blocked?'':[...ready,note].filter(Boolean).join(' · ');
     if(mode==='drill'){
       $('orderSeek').value=String(at);
       diagram(result);

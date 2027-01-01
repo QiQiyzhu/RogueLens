@@ -7,6 +7,7 @@ const T=node?require('./transit'):root.LensTransit;
 const P=node?require('./planner'):root.LensPlanner;
 const U=node?require('./sermon'):root.LensSermon;
 const L=node?require('./lotus'):root.LensLotus;
+const C=node?require('./combat'):root.LensCombat;
 const {D,fr,FPS}=node?require('./ferry'):root.LensFerry;
 
 const eps=1e-8;
@@ -82,7 +83,8 @@ function wards(set,opts,trace){
     return (p.u.v.res+prayer.aura)*(wide?1+prayer.ability.magic_resistance:1);
   }
   function power(p,t){
-    if(p===caregiver)return p.u.v.atk*(1+(wide?prayer.ability.atk:0)+(p.weaken||0));
+    if(p===caregiver)return p.u.v.atk*(1+(wide?prayer.ability.atk:0)+(p.weaken||0))+
+      (wide?C.castBonus(p.u,sec(t),sec(boostAt)):0);
     if(!p.m)return p.u.v.atk;
     if(p.kind==='liberator'&&!p.using){
       const stacks=(p.casts.length?0:p.kit.gear.init_atk||0)+Math.floor(sec(t)-p.placed+eps)*.05;

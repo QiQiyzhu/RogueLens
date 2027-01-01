@@ -251,7 +251,7 @@ function create(party,all,places,h,plan){
     if(!token||!alive(doctor)||!near(pos(p),token.anchor))return 0;
     return doctor.kit.one.atk||0;
   }
-  function power(p){
+  function power(p,t){
     let extra=boost(p);
     if(p===queen){
       let n=0;
@@ -260,7 +260,8 @@ function create(party,all,places,h,plan){
       for(const q of crowns)if(q.up)n++;
       extra+=n*(p.kit.one.atk||0);
     }
-    return p.u.v.atk*Math.max(0,1+extra+(p.using?p.kit.ability.atk:0)+(p.weaken||0));
+    const add=C.castBonus(p.u,t/FPS,p.casts.at(-1)?.at);
+    return Math.max(0,p.u.v.atk*(1+extra+(p.using?p.kit.ability.atk:0)+(p.weaken||0))+add);
   }
   function conclude(p,t,reason){
     const cast=p.casts.at(-1);
@@ -273,6 +274,7 @@ function create(party,all,places,h,plan){
       return;
     }
     p.sp=0;
+    if(p.up&&C.refund(p.u.skill,p.casts.length))p.refundAt=t+frame(C.refundDelay);
     if(p===queen){crowns.length=0;return;}
     if(p===doctor){
       p.anchor=p.m.pos;p.onTile=p.m.key;
@@ -337,6 +339,12 @@ function create(party,all,places,h,plan){
         if(p!==doctor)charge(p,p.u.skill.rate/FPS);
         const every=p.u.field?.everySP;
         if(every&&(t-p.at)%frame(every)===0)charge(p,1);
+      }
+      if(p.refundAt===t&&!p.using){
+        const before=p.sp;
+        charge(p,p.u.skill.firstSP);
+        p.casts[0].refund=p.sp-before;
+        p.casts[0].refundAt=t/FPS;
       }
     }
     if(!doctor||!alive(doctor))return;
@@ -412,7 +420,7 @@ function create(party,all,places,h,plan){
     const party=patients();
     const q=select(party,token,null,z=>p.m.idle.has(local(z)));
     if(!q)return;
-    jump(p,q,party,token,power(p),t);
+    jump(p,q,party,token,power(p,t),t);
     p.ordinary++;
     if(p.sp<p.u.skill.sp){
       charge(p,1+(p.u.field?.spHit||0));
@@ -424,13 +432,14 @@ function create(party,all,places,h,plan){
     if(t<p.ready||t<p.enter||!foe||foe.life<=EPS&&foe.pos)return;
     const list=plan.wave?plan.wave.targets(p,foe):p.cover.has(foe.pos.key)?[foe]:[];
     if(!list.length)return;
-    const a=power(p),s=p.u.skill;
+    const a=power(p,t),s=p.u.skill;
     if(p.using){
       const cast=p.casts.at(-1);
       let amount=0;
       for(const target of list)amount+=deal(p,target,Math.round(a),'true',t,h);
       p.real+=amount;
       cast.hits++;cast.damage+=amount;cast.last=t/FPS;p.skillHits++;
+      if(C.castBonus(p.u,t/FPS,cast.at))cast.burstShots=(cast.burstShots||0)+1;
       if(p===doctor)jump(p,p,patients(),token,a*p.kit.ability.heal_scale,t);
     }else{
       const hit=deal(p,list[0],a,'arts',t,h);

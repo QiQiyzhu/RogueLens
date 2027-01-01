@@ -198,3 +198,16 @@ test('编队内五名狙击的增益不能直接当作双人宣告结果',()=>{
   const pins=x.answer.team.map(p=>({name:p.u.name,at:p.m.at,key:p.m.key,dir:p.m.dir,times:p.casts.map(c=>c.at)}));
   assert.deepEqual(L.compact(L.run(scene,party,pins)),report.alt);
 });
+
+test('衣卡兹只在锁定结束以后回技。首秒加攻不覆盖最后一次锁定才发射的弹药',()=>{
+  const tryIt=(relics,who=ammo(4))=>fixture(relics).run([who],{horizon:120,output:.1}).team[0];
+  const p=tryIt([]),a=tryIt(['衣卡兹']),b=tryIt(['叙拉古人的愤怒']);
+  near(p.casts[0].end,6.5);
+  near(p.casts[1].at,34.5);near(a.casts[1].at,12.5);near(a.casts[2].at,43);
+  near(p.casts[0].damage,b.casts[0].damage);
+  const w=items=>tryIt(items,tile('维什戴尔','C16',0,10)).casts[0];
+  const base=w([]),tin=w(['绿叶菜罐头']),mix=w(['绿叶菜罐头','叙拉古人的愤怒']);
+  assert.equal(mix.burstShots,1);
+  assert.ok(base.damage<tin.damage&&tin.damage<mix.damage);
+  near(base.end,mix.end);
+});

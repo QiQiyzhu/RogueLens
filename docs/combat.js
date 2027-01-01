@@ -124,6 +124,12 @@ function meleePower(s,cast,initial=true,kills=0){
   return s.u.v.atk*(1+trait);
 }
 
+// On-cast bonuses share the percentage pool with skill ATK. They use
+// the in-run panel, not attack after the active skill or a damage scale.
+function castBonus(u,now,start){
+  return u?.field?.startAtkPct&&start!=null&&now+EPS>=start&&now+EPS<start+1?
+    u.v.atk*u.field.startAtkPct:0;
+}
 function power(spec,time){
   const a=spec.active;
   if(spec.mode!=='liberator')return a;
@@ -219,7 +225,7 @@ function delayed(s,at,desired,bursts,until){
   }
   return press;
 }
-const api={talents,meleePower,nearGoal,atTile,placeSpec,delayed,recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
+const api={castBonus,refundDelay:M.refundDelay,refund:M.refund,rearm:M.rearm,talents,meleePower,nearGoal,atTile,placeSpec,delayed,recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
 if(common)module.exports=api;
 else root.LensCombat=api;
 })(globalThis);

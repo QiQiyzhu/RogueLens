@@ -213,3 +213,19 @@ test('授法首船 · 复测与逐帧重放一致，第四轮已手选的雷不�
     assert.equal(M.progress(q,q.e.until).paid,q.r.paid);
   }
 });
+
+test('首船维什戴尔 · 追加伤害引用干员开技首秒的攻击力，召唤物面板保持独立',()=>{
+  const u={v:{atk:800},field:{startAtkPct:1.6},c:{phase:2,skill:3,level:90}};
+  const kit={ability:{prob:1},gear:{append_atk_scale:.5},one:{main_atk_scale:1,bomb_atk_scale:2,range_radius:1}};
+  const move={spec:{u,kit},idle:new Set(),pos:[1,1]};
+  const roster=R.setup({sites:new Map()},move,{});
+  const actor={u,using:true,form:{scale:2,atk:1600},casts:[{at:10}]};
+  function attack(t){
+    const values=[],target={life:1e6,pos:{x:1,y:2}};
+    roster.shot(actor,target,[target],t,{fps:30},(_p,_f,x)=>values.push(x));
+    return values;
+  }
+  assert.deepEqual(attack(329),[5760,2880,5760]);
+  assert.deepEqual(attack(330),[3200,1600,3200]);
+  assert.equal(roster.data.values.atk,777);
+});

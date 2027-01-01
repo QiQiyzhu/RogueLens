@@ -6,12 +6,12 @@ const M=require('../docs/operators'),E=require('../docs/engine'),F=require('../d
 const S=require('../docs/schedule'),T=require('../docs/transit');
 const Q=require('../docs/crown'),J=require('../docs/crown-fire'),V=require('../docs/crown-truth');
 const near=(a,b,eps=1e-6)=>assert.ok(Math.abs(a-b)<eps,`${a} vs ${b}`);
-function bench(){
+function bench(relics=[]){
   const mod={'Mon3tr':'XAH-X','维娜·维多利亚':'AFT-X','阿米娅':'CCR-Y'};
   const details=Object.fromEntries(Object.entries(mod).map(([n,key])=>[n,{
     phase:2,level:90,trust:100,potential:1,skill:3,module:key+'/3',rank:10,known:true
   }]));
-  const s={d:0,depth:5,roles:{},ore:0,relics:[],squad:Object.keys(mod),details};
+  const s={d:0,depth:5,roles:{},ore:0,relics,squad:Object.keys(mod),details};
   const book=window.FACTS,stage=book.stages.find(q=>q.name==='魂灵朝谒');
   const v=E.advise(stage,null,s,book,[]);
   const crew=F.roster(M,window.RLProfiles,window.RLEffects,s,v);
@@ -142,4 +142,25 @@ test('二转四真伤示例应从回台点避开两次接触，预留一格，�
   assert.equal(r.variants.length,4);
   assert.ok(r.variants.find(v=>v.active).worst<r.variants.find(v=>v.swap.length===1).worst);
   assert.ok(structuredClone(r).shot.life.length>0);
+});
+
+test('魂灵朝谒 · 返还技力受上限和重构体限制，维娜的真伤只在首秒提高',()=>{
+  function actor(items,index,options={}){
+    const c=bench(items);
+    const opts={charged:true,tactics:true,until:120,dp:18,...options};
+    const set=J.setup(c,Q.displacement(c,null,opts),opts);
+    set.line.pulses=[];
+    const all=J.choices(set,c.crew[index]);
+    const m=index?all[0]:all.find(m=>S.coord(m.pos)==='G6'&&S.coord(m.core.pos)==='F7');
+    return J.scoreShot(set,[m]).party[0];
+  }
+  const q=actor(['衣卡兹'],1),a=actor(['衣卡兹'],2),m=actor(['衣卡兹'],0);
+  near(q.casts[0].refund,30);near(q.casts[1].at,45);near(q.casts[2].at,120);
+  assert.equal(a.casts.length,1);assert.equal(a.casts[0].refund,undefined);
+  near(m.casts[0].refund,15);near(m.casts[1].at,25.1);
+  assert.equal(actor(['衣卡兹'],0,{second:false}).casts[1].at>=25.8,true);
+  const p=actor(['绿叶菜罐头','叙拉古人的愤怒'],1),base=actor([],1);
+  assert.equal(p.casts[0].burstShots,2);
+  assert.equal(p.casts[1].burstShots,1);
+  near(p.casts[0].damage-base.casts[0].damage,2*(p.casts[1].damage-base.casts[1].damage));
 });

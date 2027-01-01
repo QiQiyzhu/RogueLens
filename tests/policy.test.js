@@ -69,3 +69,29 @@ test('无法按要求部署时保留冲突信息，模型不能擅自改动锁�
   assert.ok(blocked.conflict);
   assert.equal(blocked.summary,undefined);
 });
+
+test('多轮复核 · 保留单轮挑选的站位作为对照，两边都用多轮战斗测漏怪',()=>{
+  const B=require('../tools/policy/rotation-check.cjs');
+  const seen=new Set();
+  for(const i of [5,18,31]){
+    const x=B.fixture(i,3747251,'test');
+    const opts={...x.opts,auditRotations:true};
+    const result=L.solve(x.scene,x.crew,opts,net);
+    const a=result.rotations;
+    assert.ok(a);
+    seen.add(a.reason);
+    const choose=a.reason==='improved';
+    const output=L.compact(result.answer);
+    assert.deepEqual(output,choose?a.after:a.before);
+    assert.ok(L.noMoreLoss(output,a.before));
+    assert.ok(result.answer.team.some(p=>p.rounds));
+    for(const [j,test] of a.probes.entries()){
+      assert.deepEqual(a.chosen[j],choose?test.other:test.base);
+      assert.ok(L.noMoreLoss(a.chosen[j],test.base));
+    }
+    if(!choose)assert.equal(result.summary,null);
+    if(a.reason==='stress')assert.ok(a.probes.some(v=>!v.pass));
+    assert.equal(structuredClone(result).answer.gaps.length,output.leaks);
+  }
+  assert.deepEqual([...seen].sort(),['improved','nominal','stress']);
+});

@@ -187,6 +187,8 @@ function mark(loc,wallet,prev,request,manual){
   }
   const on=cast??Infinity,off=cast==null?Infinity:on+spec.length;
   const form=C.power(spec,cast==null?0:cast-at),idle=spec.idle;
+  const bonus=cast==null?0:C.castBonus(u,on,on);
+  const opening=bonus?{...form,atk:form.atk+bonus}:null;
   const indexes=[],chunks=[],chokes=[];
   let score=0,pressure=0,first=Infinity,held=0;
   for(const t of tracks){
@@ -194,6 +196,7 @@ function mark(loc,wallet,prev,request,manual){
     const remaining=Math.max(.08,prev.rem[j]);
     const armor=Math.max(1,r.enemy.health||1);
     const basic=C.harm(idle,r),heavy=C.harm(form,r);
+    const delta=opening?C.harm(opening,r)-heavy:0;
     let raw=0,work=0,boost=0,moment=Infinity,delay=0;
     for(const w of t.windows){
       const a=Math.max(w.start,start),b=Math.min(w.end,until);
@@ -208,7 +211,8 @@ function mark(loc,wallet,prev,request,manual){
         work+=ordinary;
       }
       if(active>0&&heavy){
-        boost+=active*heavy/form.interval*w.taken*(w.far ? .2:1);
+        const first=delta?overlap(a,b,on,Math.min(off,on+1)):0;
+        boost+=(active*heavy+first*delta)/form.interval*w.taken*(w.far ? .2:1);
         moment=Math.min(moment,Math.max(a,on));work+=active;
       }
     }
@@ -222,7 +226,9 @@ function mark(loc,wallet,prev,request,manual){
         if(active&&!t.canBlock)delay=Math.min(delay,Math.max(0,off-t.at));
         const dps=(active?heavy:basic)/stance.interval;
         const dim=r.zone?.halve?T.coveredFor(r.zone,loc.key,t.at,t.at+delay):0;
-        raw+=(delay-dim*.5)*dps*(r.twin?T.sisters(r.twin,loc.pos).taken:1);
+        const span=active&&delta?overlap(t.at,t.at+delay,on,Math.min(off,on+1)):0;
+        const shade=span&&r.zone?.halve?T.coveredFor(r.zone,loc.key,t.at,t.at+span):0;
+        raw+=((delay-dim*.5)*dps+(span-shade*.5)*delta/stance.interval)*(r.twin?T.sisters(r.twin,loc.pos).taken:1);
         moment=Math.min(moment,t.at);
         if(delay>.3)chokes.push(j);
         held++;

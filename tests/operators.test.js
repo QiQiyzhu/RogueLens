@@ -192,8 +192,8 @@ test('诡谲断章限定项、职业论断和王关条件分开生效',()=>{
 });
 
 test('所有修正都对应已有藏品，叠层受实际限制',()=>{
-  assert.equal(Object.keys(R).length,152);
-  assert.equal(Object.values(R).flat().length,185);
+  assert.equal(Object.keys(R).length,155);
+  assert.equal(Object.values(R).flat().length,188);
   assert.ok(Object.keys(R).every(n=>db.relics.some(v=>v.name===n)));
   for(const rule of Object.values(R).flat())assert.ok(F.label(rule));
   const f=F.config({counts:{'圆石祭坛':999,'乱填':8},thought:-1},R);
@@ -225,4 +225,11 @@ test('框选拒绝越界、零尺寸与过多行列',()=>{
   assert.ok(!Cards.validRect({width:55,height:45},[0,0,56,44]));
   assert.ok(!Cards.validRect({width:55,height:45},[-1,0,44,44]));
   assert.ok(!Cards.validRect({width:55,height:45},[0,0,NaN,NaN]));
+});
+
+test('首次结束后返技和周期相位与 30,240 组独立逐帧时钟一致',()=>{
+  assert.equal(require('../tools/check_rearm.cjs').verify(),30240);
+  assert.deepEqual(R['绿叶菜罐头'],[{startAtkPct:.6}]);
+  assert.deepEqual(R['叙拉古人的愤怒'],[{startAtkPct:1}]);
+  assert.deepEqual(R['衣卡兹'],[{firstSP:30}]);
 });

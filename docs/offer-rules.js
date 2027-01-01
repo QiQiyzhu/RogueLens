@@ -9,6 +9,7 @@ const common=typeof module==='object'&&module.exports;
 const Road=common?require('./transit'):root.LensTransit;
 const Schedule=common?require('./schedule'):root.LensSchedule;
 const Game=common?require('./engine'):root.Engine;
+const OpsTime=common?require('./operators'):root.LensOps;
 const locked=new Set(R.locked);
 const eligible=name=>!!name&&!locked.has(name)&&!T.support.has(name);
 const acquisition=new Set([...R.acquisitionOnly,'无主的回忆']);
@@ -43,13 +44,14 @@ const stat=goal=>Object.hasOwn(stats,goal)?stats[goal]:null;
 function metric(line,first,goal){
   const key=stat(goal)?.[0];
   return key?line.after.units.find(u=>u.name===first)?.v[key]:
-    goal==='skill'?line.after.line.picks[0]?.ready:line.after.line.end;
+    goal==='skill'?line.after.line.picks[0]?.ready:
+    goal==='again'?line.after.line.picks[0]?.again:line.after.line.end;
 }
 function describeLife(v){
   return (v.current??'?')+'/'+(v.max??'?')+' · '+(v.shield==='yes'?'有护盾':v.shield==='no'?'无护盾':'护盾待核对');
 }
 
-function opening(units,a,order){
+function opening(units,a,order,ammoSeconds=null){
   const picks=[];
   let now=0,dp=a.dp,reason='';
   const supply=[];
@@ -74,7 +76,12 @@ function opening(units,a,order){
     }
     const at=reason?null:now;
     const ready=at==null||p.skill?.delay==null?null:at+Math.max(p.freeze||0,p.skill.delay);
-    picks.push({name,cost,at,ready,reason,dp:reason?null:dp});
+    const ammo=!picks.length&&!!p.skill?.ammo&&p.skill.max===1&&p.skill.source==='time';
+    const custom=ammo&&Number.isFinite(ammoSeconds)&&ammoSeconds>=.1&&ammoSeconds<=600;
+    const span=custom?Math.ceil(ammoSeconds*30-1e-7)/30:p.skill?.duration;
+    const wait=custom&&ready!=null?OpsTime.rearm(p.skill,ready-at+span):OpsTime.intervalAfter(p);
+    const again=ready==null||wait==null?null:ready+span+wait;
+    picks.push({name,cost,at,ready,again,wait,ammo,custom,reason,dp:reason?null:dp});
   }
   return {picks,end:picks.at(-1)?.at??null,reason,left:supply.at(-1)??null};
 }
@@ -92,6 +99,12 @@ function changes(before,after){
     for(const [k,label] of keys)add(label,unit.v[k],next.v[k]);
     add('自然暖机',unit.skill?.delay,next.skill?.delay,t=>Number(t.toFixed(2))+' 秒');
     add('待回技力',unit.skill?.need,next.skill?.need);
+    const open=u=>Math.round((u.field?.startAtkPct||0)*u.v.atk);
+    add('开技首秒额外攻击',open(unit),open(next));
+    const beforeWait=OpsTime.intervalAfter(unit),afterWait=OpsTime.intervalAfter(next);
+    add('首轮结束后等',beforeWait,afterWait,t=>Number(t.toFixed(2))+' 秒');
+    if(beforeWait==null||afterWait==null)
+      add('首次结束返还上限',unit.skill?.firstSP||0,next.skill?.firstSP||0,t=>t+' 技力');
     add('初始冻结',unit.freeze,next.freeze,t=>t+' 秒');
     add('每秒回技',unit.skill?.rate,next.skill?.rate);
     if(entries.length)table.push({name:unit.name,known:unit.c.known,entries});
@@ -155,7 +168,7 @@ function create({Engine,Field,Ops,db,book,rules}){
     const a=Engine.advise(stages.get(s.name),cards.get(s.name),state,db,[]);
     const units=Field.roster(Ops,book,rules,state,a);
     const order=opts.order??units.slice(0,2).map(x=>x.name);
-    const line=opening(units,a,order);
+    const line=opening(units,a,order,opts.ammoSeconds);
     return {a,units,line,ore,field,report:Field.condition(field.life,rules,bag)};
   }
   function compare(state,mode,labels,settings={}){
@@ -190,6 +203,8 @@ function create({Engine,Field,Ops,db,book,rules}){
       const notes=[];
       if(name==='文学的开端'&&!preview.a.enemies.some(e=>e.sarkaz))notes.push('本关已知敌人没有萨卡兹标签');
       if(name==='雕词錾刀'&&+preview.a.fx.thorns===0)notes.push('当前预览没有已定位的刺');
+      if(rules[name]?.some(x=>x.startAtkPct))notes.push('只加开技后的前 1 秒。没在窗口内出手就没有这次加成');
+      if(rules[name]?.some(x=>x.firstSP))notes.push('首次技能结束后等 0.1 秒回技，溢出不保留，阻回中失效');
       if(name==='老蒲扇'&&preview.units.length){
         const n=new Set(preview.units.map(u=>u.op.job)).size;
         notes.push('当前编队 '+n+' 个不同职业，攻击 +'+n*10+'%');
@@ -256,8 +271,8 @@ function advise(result,goal='start'){
   const gap=before.line.picks.length>1?'两人到位':'第一人入场';
   const get=(line,g)=>metric(line,first,g);
   const value=(g,v)=>stat(g)?String(v):time(v);
-  const name=g=>stat(g)?first+'面板'+stat(g)[1]:g==='skill'?first+'首次技能就绪':gap;
-  const allGoals=['start','skill',...Object.keys(stats)];
+  const name=g=>stat(g)?first+'面板'+stat(g)[1]:g==='skill'?first+'首次技能就绪':g==='again'?first+'第二轮就绪':gap;
+  const allGoals=['start','skill',...Object.keys(stats),'again'];
   const objective=allGoals.includes(goal)?goal:'start';
   const wins=[];
   for(const g of allGoals){
@@ -271,9 +286,13 @@ function advise(result,goal='start'){
   const missing=all.some(line=>!Number.isFinite(get(line,objective)));
   if(result.hasInspiration&&!before.field.inspiration)
     return {title:'先确认这场是否用灵感',reason:'当前仅计入可确认的部分。选择「用了」或「没用」后再比较取舍。'};
+  if(missing&&objective==='again'&&before.line.picks[0].ammo&&!before.line.picks[0].custom)
+    return {title:first+'第二轮时刻待核对',reason:'请填从第一次开技到弹药全部打完用了多少游戏秒，范围 0.1 到 600。不确定时可先留空。'};
+  if(missing&&objective==='again')return {title:first+'第二轮时刻待核对',
+    reason:'需要首人能入场，且是持续时间固定的单次自回技能。弹药、接敌回技和永久技能请看实际消耗或回放。'};
   if(!top)return {title:name(objective)+(missing?'暂时无法比较':'相同'),
     reason:other?other.detail+'。':'再看下方的触发条件、队伍和敌方面板。'};
-  const priority=stat(objective)?'提高'+first+stat(objective)[1]:objective==='skill'?'让'+first+'早开技能':'优先铺场';
+  const priority=stat(objective)?'提高'+first+stat(objective)[1]:objective==='skill'?'让'+first+'早开技能':objective==='again'?'让'+first+'第二轮更早就绪':'优先铺场';
   return {title:priority+'，选「'+all[top.better].name+'」',
     reason:top.detail+'。'+(other?other.detail+'。':''),indices:[top.better]};
 }
@@ -302,7 +321,7 @@ function between(result,goal='start'){
   if(result.mode!=='choice'||result.lines.length!==2||result.lines.some(t=>t.blocked)
     ||stat(goal)||result.lifePending||(result.hasInspiration&&!result.before.field.inspiration))return null;
   const [a,b]=result.lines;
-  const mark=x=>goal==='skill'?x.after.line.picks[0]?.ready:x.after.line.end;
+  const mark=x=>metric(x,result.before.line.picks[0]?.name,goal);
   const x=mark(a),y=mark(b);
   if(!Number.isFinite(x)||!Number.isFinite(y)||x===y)return null;
   const lo=Math.min(x,y),hi=Math.max(x,y);

@@ -16,6 +16,7 @@ function summarize(w){
   return {...L.compact(w),merit:round(w.merit),first:w.earliest?round(w.earliest.arrival):null};
 }
 function fixed(scene,crew,opts,model){
+  opts={cycles:true,...opts};
   const start=performance.now(),runs={},ms=[];
   const selected=L.solve(scene,crew,opts,model,(key,branch)=>{
     runs[key]=branch;ms.push(Math.round(performance.now()-start));
@@ -76,7 +77,7 @@ async function run(split,rounds,count,filename,weights,salt){
   fs.writeFileSync(filename,JSON.stringify(rows));
   report(rows);
 }
-if(!isMainThread){
+if(!isMainThread&&require.main===module){
   const {weights,split,count,id,n,salt}=workerData;
   const model=L.compile(weights);
   // Rotate assignment between rounds for groups with expensive long waves.

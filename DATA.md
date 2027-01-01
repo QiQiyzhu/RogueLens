@@ -26,7 +26,7 @@
 - [正面压血](METHODS.md#正面压血)沿用同一份公开数值快照。用 `python tools/lotus.py <cache>` 更新天赋、模组和技能。对照 [尼卢火](https://prts.wiki/w/尼卢火)、[夜莺](https://prts.wiki/w/夜莺)、[玛恩纳](https://prts.wiki/w/玛恩纳)与[奎隆](https://prts.wiki/w/奎隆，摩诃萨埵权化)核查怒目、熄灭、圣域与第一条生命的门槛。仅收录计算所用参数，未附游戏图片或录像。
 - [正面阻挡](METHODS.md#正面阻挡)用 `python tools/lotus.py <cache>` 提取十名干员指定天赋、模组与二技能的参数，再按干员当前精英阶段、潜能和装配筛选。藏品加到基础面板，天赋再按[属性计算](https://prts.wiki/w/单位属性)估算。阻挡、五连命中帧和切换用时见方法说明。
 - 城墙之子取自 `rogue_4_finalDefense[end_tile]`。以蓝门周围的八格判定，多个蓝门只生效一次。部署后在其他藏品生命百分比上加 50 个百分点，地面干员另加 2 阻挡。强制零阻挡的状态单独处理。未指定格子时不加成。运行 `node tools/check_wall.cjs` 检查 78 张地图 7,485 格，255 个可部署格在范围内，其中 27 格邻接多个蓝门。另对 451 人、1,001 组技能配置检查移进、移出和再次放回。
-- [干员修正生成器](tools/unit_effects.py)读取 roguelike_topic_table.json 中主题 rogue_4 的结构化效果。152 件藏品有 185 条干员规则。加上敌人、关卡和条件修正后，合计 187 件藏品含计算项。6 种支援道具另计，仅记录每场可用数量。一个计算项不代表全部效果已实现。参见 [想象实体图鉴](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴)。
+- [干员修正生成器](tools/unit_effects.py)读取 roguelike_topic_table.json 中主题 rogue_4 的结构化效果。155 件藏品有 188 条干员规则。加上敌人、关卡和条件修正后，合计 190 件藏品含计算项。6 种支援道具另计，仅记录每场可用数量。一个计算项不代表全部效果已实现。参见 [想象实体图鉴](https://prts.wiki/w/萨卡兹的无终奇语/想象实体图鉴)。
 - [模组](https://prts.wiki/w/干员模组一览)由 uniequip_table.json 的干员归属表和 battle_equip_table.json 的单级数据连接。精英阶段、等级、潜能与信赖按拥有者核对，favor_table.json 提供信赖换算。选择高等级时只用该等级的整行，未选择则不增加数值。特限效果与可量化的常驻面板分开，双莲座仅实现[所列天赋](METHODS.md#双莲座多轮推演)。
 - 历史重构来自主题资料 customizeData 下的 commonDevelopment。每项由 1%、1%、四个 2%、四个 5% 的节点组成，合计 30%。[生成器](tools/unit_effects.py)会核对三项总量、矛头分队加成与魂灵护送 II 的灵感条件。强化矛头须 N9 以上含 N9 且已点亮对应节点。所有条件由玩家核对，初次使用不假设点满。
 - 按[游戏数据基础的藏品符文](https://prts.wiki/w/游戏数据基础#特殊：藏品符文)先给局外面板加固定数值，再乘以 1 加同类百分比之和，最后应用对应的后置修正。战中技能再使用该结果。已实现的属性使用整数面板近似，可能与实际小数有差异。
@@ -39,6 +39,12 @@ python tools/profiles.py character_table.json skill_table.json range_table.json 
 python tools/lotus.py .
 python tools/unit_effects.py roguelike_topic_table.json
 ```
+
+### 触发时机和局内面板
+
+- [衣卡兹](https://prts.wiki/w/衣卡兹)。国服表的 `charge_sp_when_first_skill_end` 给出 30 技力。社区机制说明补充了 0.1 秒延迟。按一次在场经历记录是否用过。算到主动离场或倒下即停止，不模拟傀儡师切换形态刷新。没有按本局所有技能永久减费。
+- [绿叶菜罐头](https://prts.wiki/w/绿叶菜罐头)与[叙拉古人的愤怒](https://prts.wiki/w/叙拉古人的愤怒)。`atk_up_on_skill_start` 分别给出 0.60、1.00，持续 1 秒。同一时间两件合计为局内攻击面板的 160% 额外值。直接攻击类百分比相加后，再计算技能的伤害倍率和敌人防御。实际加成取决于是否在这 1 秒内取到攻击力。
+- [凋亡损伤](https://prts.wiki/w/凋亡损伤)的阻回会拦下延迟技力。[维什戴尔](https://prts.wiki/w/维什戴尔)、[魂灵之影](https://prts.wiki/w/魂灵之影)、[蕾缪安](https://prts.wiki/w/蕾缪安)和 [Mon3tr](https://prts.wiki/w/Mon3tr)的锁定、召唤、移动和技能结束方式不同。[逐帧约定和局限](METHODS.md#第二轮技能与首秒攻击)单列。没有穷举所有技能、变身与提前结束的情况。
 
 ## 生命条件与回技
 

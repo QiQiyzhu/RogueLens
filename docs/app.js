@@ -485,7 +485,7 @@ const relicInfo=x=>{
   if(RT.support.has(x.name))return '支援道具 · '+x.usage+'。单独部署，未计入自动试排';
   const note=relicNotes[x.name]||E.modLabel(x.m);
   const fx=(EffectData[x.name]||[]).filter(rule=>!(x.m.cost&&rule.dp)&&!(x.m.speed&&rule.stack==='gold')).map(r=>'我方 '+FX.label(r));
-  const expanded=EffectData[x.name]?.some(r=>r.when||r.stack==='jobs');
+  const expanded=EffectData[x.name]?.some(r=>r.when||r.stack==='jobs'||r.firstSP||r.startAtkPct);
   const gift=window.LensOfferGuide.gain(window.RLGains,x.name);
   const reward=expanded?(gift?'获取时 '+gift:''):window.LensOfferGuide.describe(window.RLGains,x.name);
   return [note,...fx,reward].filter(Boolean).join(' · ')||('仅记录 · '+(x.t.join(' / ')||'特殊效果'));

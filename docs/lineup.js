@@ -106,6 +106,13 @@ window.LensLineup=function makePanel({stateOf,viewOf,book,Ops,FX,db,dialog,$,opt
     if(m.healPct)details.push('治疗倍率 +'+Math.round(100*m.healPct)+'%');
     if(m.regen||m.regenPct)details.push('每秒回血约 '+Math.round((m.regen||0)+(m.regenPct||0)*v.hp));
     if(m.pen)details.push('忽略 '+Math.round(100*m.pen)+'% 防御');
+    if(m.startAtkPct)details.push('开技后 1 秒攻击约 +'+Math.round(m.startAtkPct*v.atk)+'，需在这 1 秒内出手');
+    if(s?.firstSP){
+      const wait=Ops.intervalAfter(a);
+      details.push('首次结束 0.1 秒后回 '+s.firstSP+' 技力，受阻回和上限影响');
+      if(wait!=null)details.push('按首次就绪即开，结束后再等约 '+Number(wait.toFixed(2))+' 秒充满');
+      else if(s.ammo)details.push('弹药打完才开始计算');
+    }
     if(m.spHit)details.push('攻击额外回技 '+m.spHit);
     if(m.spHurt)details.push('受击额外回技 '+m.spHurt);
     if(m.everySP)details.push('每 '+m.everySP+' 秒补 1 技力');

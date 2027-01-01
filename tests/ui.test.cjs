@@ -2233,7 +2233,7 @@ scenario('演练目录 · 搜索、分类、入口与跟随试排时钟，关窗
   await $('#practice').waitFor();
   const entries=$('#practiceChoices button');
   const ids=await entries.evaluateAll(nodes=>nodes.map(n=>n.dataset.demo));
-  assert.equal(ids.length,33);
+  assert.equal(ids.length,34);
   assert.equal(new Set(ids).size,ids.length);
   for(const key of ['shackle','follow','bind','relay','history','belt','exchange','lotus'])assert.ok(ids.includes(key));
   await $('#practiceQuery').fill('伊桑 首船');
@@ -2287,3 +2287,35 @@ scenario('演练目录 · 搜索、分类、入口与跟随试排时钟，关窗
   assert.equal(await $('#practiceQuery').inputValue(),'五人部署');
   assert.equal(await state(),before);
 });
+
+scenario('二次开技 · 同组藏品切换首人，弹药制不猜就绪时刻，窄屏不溢出',async({page,$,text})=>{
+  const state=()=>page.evaluate(()=>localStorage.getItem('rl2:state'))
+  const initial=await state()
+  await page.goto(url+'#demo=again')
+  await $('#trialOffers .offerVerdict').waitFor()
+  assert.match(await text('.offerVerdict'),/逻各斯第二轮.*选「衣卡兹」/)
+  assert.deepEqual(await $('.offerMeter b').allTextContents(),['+71 秒','+101 秒'])
+  assert.match(await text('.offerWave'),/仁慈之触 × 15/)
+  assert.match(await text('.offerWave'),/A3/)
+  await $('[data-cfg=first]').selectOption('伊内丝')
+  assert.deepEqual(await $('.offerMeter b').allTextContents(),['+18.1 秒','+38 秒'])
+  await $('[data-cfg=first]').selectOption('维什戴尔')
+  assert.match(await text('.offerVerdict'),/弹药/)
+  assert.equal(await $('.offerMeter').count(),0)
+  assert.equal(await $('.offerCard.favorable').count(),0)
+  const duration=$('[data-ammo-time]')
+  assert.ok(await duration.isVisible())
+  await duration.fill('30')
+  assert.deepEqual(await $('.offerMeter b').allTextContents(),['+75 秒','+105 秒'])
+  await duration.fill('600.2')
+  assert.equal(await $('.offerMeter').count(),0)
+  await duration.fill('35.77')
+  assert.deepEqual(await $('.offerMeter b').allTextContents(),['+80.8 秒','+110.8 秒'])
+  await $('[data-cfg=first]').selectOption('逻各斯')
+  assert.ok(await duration.isHidden())
+  assert.equal(await duration.inputValue(),'')
+  await page.setViewportSize({width:335,height:740})
+  assert.ok(await page.evaluate(()=>['#modalBody','.offerSwitch','.offerTools'].every(
+    s=>document.querySelector(s).clientWidth>=document.querySelector(s).scrollWidth)))
+  assert.equal(await state(),initial)
+})

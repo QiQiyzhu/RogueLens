@@ -109,6 +109,12 @@ def modifier(name, category, args):
             result['chargePct'] = args['sp_recovery_per_sec']
         elif what == 'rogue_2_attr_up[limited]' and args['attack_speed']:
             result.update(duration=args['duration'], haste=args['attack_speed'])
+        elif what == 'charge_sp_when_first_skill_end':
+            result.update(firstSP=args['sp'])
+        elif what == 'atk_up_on_skill_start':
+            if args['duration'] != 1:
+                raise ValueError((name, args))
+            result.update(startAtkPct=args['atk'])
         elif what == 'modify_sp[warrior]':
             result.update(jobs='近卫', spHit=args['sp'])
         elif what == 'modify_sp[tank]':
