@@ -22,6 +22,7 @@ const fs=require('node:fs'),path=require('node:path'),dir=process.argv[1];
 require(path.join(dir,'digits.js'));
 globalThis.LensDigits=require(path.join(dir,'digit-reader.js'));
 const H=require(path.join(dir,'hud.js'));
+const inspect=process.argv[2]==='cards';
 function read(size){
   const buf=Buffer.alloc(size);
   let p=0;
@@ -38,7 +39,8 @@ for(;;){
   if(!width||!height||width*height>30000000)throw Error('Invalid size');
   const data=read(4*width*height);
   const panel=H.read({width,height,data});
-  fs.writeSync(1,JSON.stringify(panel?.meter??null)+'\n');
+  const value=inspect?(panel?.cards.map(c=>[c.cooldown,c.coolTicks])??[]):(panel?.meter??null);
+  fs.writeSync(1,JSON.stringify(value)+'\n');
 }
 """
 

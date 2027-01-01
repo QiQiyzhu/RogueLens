@@ -9,7 +9,7 @@ window.LensHandView=function({$,esc,paint,finish}){
     results.removeAttribute('data-hand');
   }
   function status(v,c){
-    if(c.cooldown)return '疑似冷却';
+    if(c.cooldown)return c.coolTicks!=null?'冷却约 '+(c.coolTicks/10).toFixed(1)+' 秒':'疑似冷却 · 秒数待核';
     if(c.fee==null)return '核对费用';
     if(v.dp!=null&&v.dp<c.fee)return '差 '+(c.fee-v.dp)+' 费';
     if(v.slots===0)return '空位为 0';
@@ -83,7 +83,8 @@ window.LensHandView=function({$,esc,paint,finish}){
       const r=rows[i],n=i+1;
       const tag=c.job==='装置或召唤物';
       const label=tag?c.job:r.name||'姓名待核';
-      const detail=[!tag?c.job||'职业待核':'',r.duplicate?'同名':c.steady===false?'未连续确认':r.ready?'已匹配':!tag?'待核对':'',status(v,c)].filter(Boolean).join(' · ');
+      const origin=c.cooldown&&c.steady!==false&&c.hit?.accepted?(c.hit.remembered?'本场头像':'冷却头像'):'';
+      const detail=[!tag?c.job||'职业待核':'',origin,r.duplicate?'同名':c.steady===false?'未连续确认':r.ready?'已匹配':!tag&&!origin?'待核对':'',status(v,c)].filter(Boolean).join(' · ');
       const inputs=edit?`<div class="handChange">
         <select aria-label="第 ${n} 张对应乘客" data-passenger="${i}">
         <option value="">跳过此卡</option>${plan.crew.map(name=>`<option value="${esc(name)}"${r.choice===name?' selected':''}>${esc(name)}</option>`).join('')}</select>

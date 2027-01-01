@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Reflection;
 [assembly: AssemblyTitle("RogueLens")]
-[assembly: AssemblyVersion("0.34.0.0")]
+[assembly: AssemblyVersion("0.35.0.0")]
 
 sealed class Lens : Form {
     const string Origin="https://roguelens.local";
@@ -541,7 +541,8 @@ sealed class Lens : Form {
             if(token!=generation||handle!=target||pid!=targetPid)return;
             if(Reader.Owner(handle)!=pid||!Reader.IsWindowVisible(handle))
                 throw new InvalidOperationException("窗口已关闭，请重新选择。");
-            Post(new {type="preview",id=id,jpg=sample.jpg,at=sample.at,span=sample.span});
+            Post(new {type="preview",id=id,jpg=sample.jpg,at=sample.at,span=sample.span,
+                age=previewClock.ElapsedMilliseconds-sample.at});
             State("截图仅用于本机核对。连续识别保持暂停。");
         }catch(Exception ex){
             if(token==generation)Post(new {type="preview",id=id,error=ex is InvalidOperationException?ex.Message:"窗口截图不可用。请改用图片文件。"});

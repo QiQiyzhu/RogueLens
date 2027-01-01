@@ -599,3 +599,178 @@ check('按读数重算只影响本页，生命变化、画面丢失和切关后�
   await click('#walkToggle');
   assert.deepEqual(await get(),ref);
 });
+
+check('冷却补位 · 倒计时与演练倍速同步，切成定格或窄窗可换排法和排除格子',async({page,$,act,click,txt,get})=>{
+  const before=await get();
+  await act('hand','#capture');await click('#watchExample');await click('[data-ticks="85"]');
+  await $('.watchWindow').first().waitFor();
+  assert.match(await txt('#watchAction'),/冷却后试放 伊内丝 · F8 → 朝右/);
+  assert.match(await txt('#watchInfo'),/可试阻挡[\s\S]*2.0 秒[\s\S]*8.5 秒[\s\S]*0.4 秒操作/);
+  await click('#watchExclude');
+  assert.doesNotMatch(await txt('#watchAction'),/F8/);
+  assert.match(await txt('#watchTaken'),/F8/);
+  await click('#watchUndo');
+  await click('[data-delay="-1"]');
+  assert.doesNotMatch(await txt('#watchAction'),/伊内丝/);
+  await click('[data-delay="0"]');
+  assert.match(await txt('#watchAction'),/伊内丝/);
+  await click('[data-ticks="110"]');
+  assert.match(await txt('#watchAction'),/F9 ←/);
+  assert.match(await txt('#watchInfo'),/只算射程/);
+  await click('[data-ticks="251"]');
+  assert.match(await txt('#watchAction'),/赶不上/);
+  assert.equal(await $('.watchGauge').count(),0);
+  await click('[data-ticks="85"]');
+  await click('#watchPause');
+  const frozen=await txt('#watchWait');
+  await click('#watchAdvance');
+  assert.equal(await txt('#watchWait'),frozen);
+  await click('#watchRestart');await click('#watchRate');
+  assert.match(await txt('#watchWait'),/7.0 秒/);
+  assert.match(await txt('#watchInfo'),/0.8 秒操作/);
+  await click('#watchAdvance');
+  assert.ok(await $('#watchWait').isHidden());
+  assert.doesNotMatch(await txt('#watchAction'),/冷却后/);
+  await page.setViewportSize({width:320,height:730});
+  for(const n of [251,85,110]){
+    await click('[data-ticks="'+n+'"]');
+    for(const sel of ['#reader','#battleWatch','#watchWait','#watchInfo','#watchAction']){
+      assert.ok(await $(sel).evaluate(el=>el.scrollWidth<=el.clientWidth+1),sel);
+    }
+  }
+  await click('#watchSwitch');
+  assert.ok(await $('#watchWait').isHidden());
+  await click('#watchExit');
+  assert.deepEqual(await get(),before);
+});
+
+check('冷却补位 · 阵容和雷同卡面不混用，明暗变化、换卡、读数回跳或掉帧立即撤下旧建议',async({page,$,act,click,emit,txt,get})=>{
+  await page.evaluate(()=>{
+    const k='rl2:state',v=JSON.parse(localStorage.getItem(k));
+    Object.assign(v,{squad:['伊内丝','山'],name:'授法',d:18});
+    localStorage.setItem(k,JSON.stringify(v));
+  });
+  await page.reload();
+  const before=await get();
+  await emit({type:'state',target:'测试窗口 2',selection:4});
+  await act('hand','#capture');
+  const jpg=await page.evaluate(()=>{
+    window.keys={ticks:85,job:'先锋',name:'伊内丝',ok:true};
+    LensHUD.read=()=>({
+      meter:{defeated:0,total:31,life:3,speed:1,paused:true},dp:35,slots:4,
+      cards:[{fee:13,cooldown:true,coolTicks:keys.ticks,job:keys.job,box:[40,270,65,65],
+        hit:{accepted:keys.ok,items:[{name:keys.name}]}}]
+    });
+    return fakeImage();
+  });
+  const read=async(id,patch={},at=900*id)=>{
+    await page.waitForFunction(id=>sent.includes('preview:'+id),id);
+    await page.evaluate(e=>Object.assign(keys,e),patch);
+    await emit({type:'preview',id,jpg,at,span:4});
+    await page.waitForFunction(id=>document.querySelector('#readerMessage').textContent.startsWith('第 '+id+' 帧'),id);
+  };
+  await click('#walkToggle');await read(1);
+  await $('#watchSeconds').fill('9');await click('#watchSync');
+  await click('[data-delay="0"]');
+  assert.match(await txt('#watchAction'),/暂停读数/);
+  await read(2);
+  await click('[data-delay="0"]');
+  assert.match(await txt('#watchAction'),/冷却后试放 伊内丝/);
+  assert.match(await txt('.handCard'),/冷却约 8.5 秒/);
+  await read(3);
+  assert.match(await txt('#watchAction'),/冷却后试放 伊内丝/);
+  await read(4,{ticks:187});
+  assert.doesNotMatch(await txt('#watchAction'),/伊内丝/);
+  await read(5,{job:'近卫',name:'山',ticks:64});
+  await click('[data-delay="0"]');
+  await read(6,{ticks:62});
+  assert.doesNotMatch(await txt('#watchAction'),/冷却后试放/);
+  await click('[data-delay="0"]');
+  assert.match(await txt('#watchAction'),/冷却后试放 山/);
+  await read(7,{},10400);
+  assert.ok(await $('#watchResult').isHidden());
+  assert.equal(await txt('#watchAction'),'');
+  await read(8,{ok:false},11300);await click('#watchSync');
+  await click('#walkToggle');
+  await click('[data-delay="0"]');
+  assert.equal(await $('#watchWaitName option').count(),2);
+  await $('#watchWaitName').selectOption('山');
+  assert.match(await txt('#watchInfo'),/手选假设/);
+  await emit({type:'state',target:'测试窗口 3',selection:5});
+  assert.ok(await $('#battleWatch').isHidden());
+  assert.deepEqual(await get(),before);
+});
+
+check('冷却补位 · 本机数字模型读取小数点，拒绝遮挡、前导零、额外数字和非红底',async({page})=>{
+  const report=await page.evaluate(()=>{
+    function draw(text,scale=1,font='Arial',bg='#551B15',offset=0,mask=false){
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.round(scale*200);canvas.height=Math.round(scale*208);
+      const g=canvas.getContext('2d');
+      g.scale(scale,scale);
+      g.fillStyle=bg;g.fillRect(0,0,200,208);
+      g.translate(100,115);
+      g.strokeStyle='#b88b85';g.lineWidth=6;
+      g.beginPath();g.arc(0,0,46,0,7);g.stroke();
+      g.strokeStyle='#eee';g.beginPath();g.arc(0,0,46,1.75,4.9);g.stroke();
+      g.fillStyle='#fff';
+      g.font='bold 36px '+font;
+      g.textAlign='center';
+      if(text[0]==='-')g.fillText(text,0,15);
+      else{
+        const delta=20*(text.length-3);
+        for(let i=0;i<text.length;i++){
+          const center=i<text.length-2?-13-delta/2+20*i:i===text.length-2?2+delta/2:17+delta/2;
+          g.fillText(text[i],center,15);
+        }
+      }
+      if(mask){g.fillStyle=bg;g.fillRect(-40,9,80,10);}
+      const img=g.getImageData(0,0,canvas.width,canvas.height);
+      const x=(124+offset)*scale,y=(16+offset)*scale;
+      return [LensHUD.cooldown(img,x,y,scale),LensHUD.countdown(img,x,y,scale)];
+    }
+    const valid=['0.0','1.1','9.9','10.0','11.1','85.2','99.9','27.1','25.1','67.3','66.4','52.5','8.5'];
+    const invalid=['8 5','25 1','00.1','100.0','3.','8.','1.12','  .'];
+    return {
+      matches:valid.filter(s=>{const [visible,v]=draw(s);return visible&&v===Math.round(Number(s)*10);}),
+      valid,
+      cover:valid.some(s=>draw(s,1,'Arial',undefined,0,true)[1]!=null),
+      other:valid.some(s=>draw(s,1,'Arial','#335454')[0]),
+      guessed:invalid.filter(s=>draw(s)[1]!=null)
+    };
+  });
+  assert.deepEqual(report.matches,report.valid);
+  assert.equal(report.cover,false);
+  assert.equal(report.other,false);
+  assert.deepEqual(report.guessed,[]);
+});
+
+check('从抓帧推到显示 · 用本机耗时推进下一只与进门时间，按暂停回到截帧',async({page,$,act,click,emit,txt,get})=>{
+  const before=await get();
+  await emit({type:'state',target:'测试窗口 2',selection:8});
+  await act('hand','#capture');
+  const jpg=await page.evaluate(()=>{
+    window.tick=200;
+    Object.defineProperty(performance,'now',{value:()=>tick});
+    LensHUD.read=()=>{
+      tick+=300;
+      return {meter:{defeated:0,total:31,life:3,speed:2,paused:false},dp:35,slots:4,cards:[]};
+    };
+    return fakeImage();
+  });
+  await click('#walkToggle');
+  await page.waitForFunction(()=>sent.includes('preview:1'));
+  await emit({type:'preview',id:1,jpg,at:98000,age:300,span:0});
+  await page.waitForFunction(()=>document.querySelector('#readerMessage').textContent.startsWith('第 1 帧'));
+  await $('#watchStage').selectOption('0授法');
+  await $('#watchSeconds').fill('9');
+  await click('#watchSync');
+  assert.match(await txt('#watchStatus'),/10.2 游戏秒.*已推算 1.2 秒/);
+  assert.match(await txt('#watchNext'),/2 秒后出现/);
+  await page.evaluate(()=>{tick+=500;});
+  await page.waitForFunction(()=>document.querySelector('#watchStatus').textContent.includes('11.2 游戏秒'));
+  await click('#walkToggle');
+  assert.match(await txt('#watchStatus'),/定格.*9 游戏秒/);
+  assert.match(await txt('#watchNext'),/3.2 秒后出现/);
+  assert.deepEqual(await get(),before);
+});

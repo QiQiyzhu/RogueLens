@@ -182,3 +182,139 @@ test('四个缺紧急总数的地图，逐项展开所有随机选择复核去�
   assert.deepEqual(W.support(setup('幽灵城').scene.clock),[40,41]);
   assert.equal(W.reference(setup('寄人城池下',common,{hard:true}).scene).inferred,false);
 });
+
+function resupply(ticks=85,speed=1){
+  const {scene,crew}=setup('授法','伊内丝 山 逻各斯 黍',{depth:6,ore:40,tech:true,relics:['金酒之杯','《大静谧》']});
+  const t=W.forecast(scene,W.follow(scene,null,live(0),anchor));
+  const panel={...hand(['伊内丝']),meter:meter({speed})};
+  Object.assign(panel.cards[0],{job:'先锋',cooldown:true,coolTicks:ticks});
+  const reserve=(match='',taken=new Set())=>W.reserve(scene,t,panel,crew,0,match,taken);
+  return {scene,crew,t,panel,reserve,card:panel.cards[0]};
+}
+test('冷却补位 · 看得见但未能部署的卡不能成为当前推荐',()=>{
+  const {scene,t,panel,crew,reserve}=resupply();
+  assert.equal(W.suggest(scene,t,panel,crew).pick,null);
+  assert.equal(W.suggest(scene,t,panel,crew,'伊内丝').pick,null);
+  assert.equal(W.clocks(panel,crew)[0].name,'伊内丝');
+  const q=reserve().pick;
+  assert.equal(q.move.at,18);
+  assert.equal(q.card.name,'伊内丝');
+  assert.equal(q.card.manual,false);
+  assert.equal(S.coord(q.move.pos),'F8');
+  assert.ok(q.holds&&q.blockAt>q.move.first&&q.blockAt<t.door.eta);
+  assert.equal(q.slack,2);
+  assert.equal(q.latest,20);
+  assert.notEqual(reserve('',new Set([q.move.key])).pick?.move.key,q.move.key);
+  assert.equal(reserve('',new Set(scene.spaces.map(x=>x.key))).why,'geometry');
+});
+test('冷却补位 · 用规划器重算同格的最后一次阻挡，慢一档会错过',()=>{
+  const {scene,t,reserve}=resupply();
+  const {move,slack}=reserve().pick;
+  const P=require('../docs/planner');
+  function trial(after){
+    const wallet={at:move.at+after,credits:[]},prev={moves:[],rem:[1],held:new Set(),leftCost:0};
+    return P.mark(move,wallet,prev,{until:t.door.eta+5,rides:scene.rides},null);
+  }
+  for(let j=0;j<=slack*10;j++)assert.deepEqual(trial(j/10).chokes,[0]);
+  assert.deepEqual(trial(slack+.1).chokes,[]);
+  const delayed=resupply(110).reserve().pick;
+  assert.ok(delayed&&!delayed.holds);
+  assert.equal(delayed.blockAt,null);
+  assert.equal(S.coord(delayed.move.pos),'F9');
+  assert.equal(resupply(251).reserve().why,'late');
+});
+test('冷却补位 · 倍速、时间误差、费用和位置都能阻止部署',()=>{
+  const {panel,t,reserve,card}=resupply();
+  panel.slots=0;assert.equal(reserve().why,'slots');
+  panel.slots=1;panel.dp=16;
+  assert.match(reserve().note,/差 2 费/);
+  panel.dp=18;
+  card.fee=null;
+  assert.equal(reserve().why,'numbers');
+  card.fee=18;card.coolTicks=130;
+  assert.ok(reserve().pick);
+  panel.meter.speed=2;
+  assert.equal(reserve().why,'late');
+  panel.meter.speed=1;t.margin=.5;
+  assert.equal(reserve().why,'late');
+  t.door=null;assert.equal(reserve().why,'route');
+});
+test('冷却补位 · 设备、读数矛盾、重复身份、职业冲突和移位逐一排除',()=>{
+  const {scene,crew,panel,card,reserve,t}=resupply();
+  for(const v of [null,1.1,-1,1000,NaN]){
+    card.coolTicks=v;
+    assert.equal(reserve().why,'time');
+  }
+  card.coolTicks=85;
+  card.steady=false;assert.equal(reserve().why,'operator');
+  assert.equal(reserve('山').why,'operator');
+  assert.equal(reserve('伊内丝').pick.card.manual,true);
+  card.steady=true;
+  panel.cards.push({...card});
+  assert.equal(reserve().why,'operator');
+  panel.cards.pop();
+  card.job='医疗';assert.equal(reserve().why,'crew');
+  card.job='装置或召唤物';assert.equal(reserve().why,'device');
+  card.cooldown=false;assert.equal(reserve().why,'missing');
+  assert.equal(W.reserve(scene,t,panel,crew,3).why,'missing');
+});
+test('冷却补位 · 解除遮罩后须再次确认，前帧姓名与价格不能直接带入',()=>{
+  const H=require('../docs/hud');
+  const {panel}=resupply();
+  const next={...panel,cards:panel.cards.map(c=>({...c,cooldown:false,coolTicks:null}))};
+  const proposal=previous=>H.proposed(H.verify(next,previous),{crew:['伊内丝']})[0];
+  assert.equal(proposal(panel).choice,'');
+  assert.equal(proposal(next).choice,'伊内丝');
+});
+
+test('冷却补位 · 提醒只可跟随同一张卡，计时与暂停或倍速相矛盾就解除选择',()=>{
+  const {panel,crew}=resupply();
+  const a=W.clocks(panel,crew)[0];
+  const next=(ticks,speed=1,prior=1,changes={},gap=1000)=>{
+    const one=s=>live(0,{speed:s||1,paused:!s});
+    return W.consistent(a,{...a,ticks,...changes},one(prior),{...one(speed),at:gap});
+  };
+  assert.ok(next(75));
+  assert.ok(next(65,2,2));
+  assert.ok(next(68,2,1));
+  assert.ok(next(85,0,0));
+  assert.ok(next(77,0,2));
+  assert.equal(next(85),false);
+  assert.equal(next(65),false);
+  assert.equal(next(82,0,0),false);
+  assert.equal(next(86,0,0),false);
+  assert.equal(next(65,2,2,{index:1}),false);
+  assert.equal(next(75,1,1,{fee:a.fee+1}),false);
+  assert.equal(next(45,1,1,{},4000),false);
+  assert.equal(next(null),false);
+  assert.equal(W.consistent(a,a,live(0),{...live(1000),live:false}),false);
+});
+
+test('从抓帧推到显示 · 二倍速下识别 0.6 秒，路线前进 1.2 秒，冷却同步缩短一次',()=>{
+  const {scene,panel,crew,card}=resupply(85,2);
+  const clock=W.follow(scene,null,live(0,{speed:2}),anchor);
+  const t=W.forecast(scene,clock,600);
+  assert.equal(t.at,10.2);
+  assert.equal(t.elapsed,1.2);
+  const first=W.reserve(scene,W.forecast(scene,clock),panel,crew,0);
+  const second=W.reserve(scene,t,panel,crew,0);
+  assert.ok(Math.abs(second.pick.wait-7.4)<.00001);
+  assert.equal(first.pick.move.at,second.pick.move.at);
+  assert.equal(first.pick.latest,second.pick.latest);
+  assert.equal(card.coolTicks,85);
+  const next=W.follow(scene,clock,live(1000,{speed:2}));
+  assert.equal(next.time,11);
+  assert.equal(W.forecast(scene,next,300).at,11.6);
+  card.coolTicks=11;
+  assert.equal(W.reserve(scene,t,panel,crew,0).why,'refresh');
+  assert.equal(W.suggest(scene,t,panel,crew).pick,null);
+});
+
+test('从抓帧推到显示 · 暂停和定格按原时刻，超时不沿用',()=>{
+  const {scene}=resupply();
+  const frozen=W.follow(scene,null,live(200,{paused:true}),anchor);
+  const still=W.follow(scene,null,{meter:meter()},anchor);
+  assert.equal(W.forecast(scene,frozen,1800).at,9);
+  assert.equal(W.forecast(scene,still,8000).at,9);
+  for(const bad of [3001,-.1,NaN,Infinity])assert.equal(W.forecast(scene,frozen,bad),null);
+});

@@ -63,3 +63,21 @@
   #watchNext{display:grid;grid-template-columns:1fr 1fr;gap:7px}
   #watchNext>div+div{margin-top:0}
 }
+
+#watchWait:not([hidden]),.watchPreset:not([hidden]){display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+.watchPreset:not([hidden]){align-items:center;margin-top:9px;color:#bccdd6}
+#watchWait:not([hidden]){margin-block:7px 11px}
+#watchWait button{display:grid;justify-items:start;background:#263239;border:1px solid #405058;flex:1 0 95px;padding:6px 10px}
+#watchWait b{color:#ffbf9b;font:600 16px/1.4 var(--mono)}
+#watchWait span{font-size:12px;color:#d5e2e5}
+#watchWait button:first-child b{color:var(--mint)}
+#watchWait [aria-pressed=true],.watchPreset [aria-pressed=true]{background:#1b3b39;border-color:#58b9a1;color:#adf7dd}
+.watchWindow{padding:8px 11px;background:#182f30;border-radius:7px;color:#b5dccc;margin-block:8px}
+.watchWindow>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;font-size:12px}
+.watchWindow strong,.watchWindow b{font-size:13px;color:#81e9c6}
+.watchWindow.tight strong,.watchWindow.tight b{color:#ffd9a3}
+.watchWindow .watchGauge{display:flex;flex-flow:row nowrap;justify-content:flex-start;gap:0;height:7px;border-radius:3.5px;overflow:hidden;margin-block:8px;background:#4d6067}
+.watchGauge i{height:100%;background:#ee906d}
+.watchGauge i+i{background:#f4cf80}
+.watchGauge i+i+i{background:#55d0a8}
+@media(max-width:425px){#watchWait button{flex-basis:73px}.watchWindow>div{font-size:11px}.watchPreset span{flex-basis:100%}}

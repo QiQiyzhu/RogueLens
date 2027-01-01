@@ -1,0 +1,87 @@
+{
+  "source": "MaaAssistantArknights/MaaAssistantArknights",
+  "unit": "tenths of a second, card numbers from 1 on the left",
+  "tick": {
+    "10412-0": {
+      "1": 85
+    },
+    "11526-2": {
+      "1": 664,
+      "3": 664,
+      "5": 664,
+      "6": 664
+    },
+    "15851-3": {
+      "2": 525
+    },
+    "9737-0": {
+      "2": 271,
+      "5": 251
+    },
+    "15147-0": {
+      "2": 673
+    }
+  },
+  "extra": [
+    {
+      "issue": 13205,
+      "key": "13205-0",
+      "sha256": "dc49513a303dc63fab9b6a2d33900db8e4ca1906fd1017a380c53ae03bfd4f92",
+      "count": 1
+    },
+    {
+      "issue": 13376,
+      "key": "13376-0",
+      "sha256": "a4827450f66a613578b7db8d91c6b2e48e08bdfc07d02ac3e9f8925af97210f0",
+      "count": 1
+    },
+    {
+      "issue": 13904,
+      "key": "13904-1",
+      "sha256": "f5f44047370753fcf8932eefc9286b7affe902fb1c2ae2d54ab6fea4ca10d129",
+      "count": 4
+    },
+    {
+      "issue": 13904,
+      "key": "13904-2",
+      "sha256": "1f6fb013b3bef85929f80c2bb472c3f8ef7da76986b4965e0e9cf56fc0642273",
+      "count": 4
+    },
+    {
+      "issue": 15147,
+      "key": "15147-0",
+      "sha256": "a911e5c529e408a9408ca7a05d8c3c959dbc23a71dd2f8391664bfa877d04b20",
+      "count": 2
+    },
+    {
+      "issue": 16036,
+      "key": "16036-0",
+      "sha256": "ab3d0aaba35376df54787976e190b38219aae445ec399daee745e7f4c943ab03",
+      "count": 6
+    },
+    {
+      "issue": 18773,
+      "key": "18773-0",
+      "sha256": "624332886719e261adb7d780283a1ae8956e8194fd2254c749422978032fcd6a",
+      "count": 9
+    },
+    {
+      "issue": 18773,
+      "key": "18773-1",
+      "sha256": "474ad86dbaa050878ffebc99b8d334cf148f5013d6dac89d7514ce17c82c5940",
+      "count": 9
+    },
+    {
+      "issue": 18773,
+      "key": "18773-2",
+      "sha256": "5b8f4e4adf093b468b6ca898b2439a4fc56d5753f0ea76e105e57d544045f243",
+      "count": 9
+    },
+    {
+      "issue": 18773,
+      "key": "18773-3",
+      "sha256": "ea59bbe35688a8f812bc049600eed66e2ae2b6ed70a231b064fce95e7b34f920",
+      "count": 11
+    }
+  ]
+}

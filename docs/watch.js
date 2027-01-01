@@ -156,9 +156,12 @@ function anchors(scene){
   if(!scene||scene.part==='duel')return [];
   return scene.routes.filter(usable).sort((a,b)=>a.spawn-b.spawn);
 }
-function forecast(scene,t){
+// Project just the display. follow() must keep comparing actual captures.
+function forecast(scene,t,ageMs=0){
   if(!scene||!t?.synced||t.scene!==scene)return null;
-  const at=t.time,group=segments(scene),routes=anchors(scene);
+  if(t.live&&(!Number.isFinite(ageMs)||ageMs<0||ageMs>3000))return null;
+  const elapsed=t.live&&ageMs?ageMs*t.speed/1000:0;
+  const at=t.time+elapsed,group=segments(scene),routes=anchors(scene);
   const origin=t.id?routes.find(r=>r.event.key===t.id):null;
   const part=origin?group(origin):0;
   const local=routes.filter(r=>group(r)===part);
@@ -172,7 +175,7 @@ function forecast(scene,t){
   const door=threats[0]||null;
   const focus=door&&door.eta-at<=15?door:next[0]||door;
   const random=scene.clock.groups.some(g=>!g.manual&&g.affects);
-  return {at,margin,offset,part,change,origin,next,door,focus,threats,random};
+  return {at,margin,offset,part,change,origin,next,door,focus,threats,random,elapsed};
 }
 // Evaluate the next unblocked route with an otherwise empty board. Reuse
 // geometry across captures. Never infer vacancies from the number of slots.
@@ -185,6 +188,123 @@ function prepare(scene,route,u){
   const request={rows:[row],total:1,until:route.eta+5,rides:scene.rides};
   const {slots}=P.alternatives(scene,spec,request);
   return {spec,request,slots:slots.filter(v=>v.tracks.length)};
+}
+// Plan against the earliest plausible door time. A second pass on the
+// chosen tile checks for a *continuous* window, not just a lucky late cast.
+const inputTime=panel=>panel.meter?.speed===2 ? .8 : .4;
+const frame=t=>Math.ceil(30*t-1e-7)/30;
+const viable=(move,r)=>move.indexes.length&&Number.isFinite(move.first)&&move.first<r.eta&&
+  (move.pickup==null||move.pickup>move.first);
+const catches=move=>move.chokes.includes(0);
+function marginFor(loc,at,request,route,prev,holds){
+  let slack=0;
+  for(let j=1;j<=240;j++){
+    const next=frame(at+j/10);
+    if(next+.33>=route.eta)break;
+    const m=P.mark(loc,{at:next,credits:[]},prev,request,null);
+    if(!viable(m,route)||holds&&!catches(m))break;
+    slack=j/10;
+  }
+  return slack;
+}
+function placement(scene,report,panel,crew,available,wait,ignore,cache,preferBlock=false){
+  const r=report.door;
+  const lead=inputTime(panel);
+  const at=frame(report.at+report.margin+wait+lead);
+  if(at+.33>=r.eta)return {pick:null,note:'离目标过近，请先看现有干员技能'};
+  const prev={moves:[],rem:[1],held:new Set(),leftCost:0};
+  let pick=null;
+  let source=null;
+  for(const card of available){
+    const u=crew.find(v=>v.name===card.name);
+    if(!u)continue;
+    let batch=cache.get(card.name);
+    if(!batch||batch.route!==r||batch.u!==u){
+      batch={route:r,u,...prepare(scene,r,u)};
+      cache.set(card.name,batch);
+    }
+    for(const loc of batch.slots){
+      if(ignore.has(loc.key))continue;
+      const move=P.mark(loc,{at,credits:[]},prev,batch.request,null);
+      if(!viable(move,r))continue;
+      const score=move.score-(move.first-at)*.001;
+      const holds=catches(move);
+      // Favor a block with some tolerance to a late tap. Check each tenth
+      // because a skill switching stance can close and reopen an interval.
+      let tolerant=false;
+      if(preferBlock&&holds){
+        tolerant=true;
+        for(let i=1;i<=Math.round(lead*20);i++){
+          const delayed=frame(at+i/10);
+          if(delayed+.33>=r.eta){tolerant=false;break;}
+          const later=P.mark(loc,{at:delayed,credits:[]},prev,batch.request,null);
+          if(!viable(later,r)||!catches(later)){tolerant=false;break;}
+        }
+      }
+      const priority=preferBlock?(tolerant?2:holds?1:0):0;
+      if(pick&&(pick.priority>priority||pick.priority===priority&&pick.score>=score-1e-8))continue;
+      pick={move,score,card,known:!!u.c.known,route:r,holds,lead,wait,priority};
+      source={loc,request:batch.request};
+    }
+  }
+  if(!pick)return {pick:null,note:'没有找到来得及接敌的格子，请检查技能或已有防线'};
+  pick.slack=marginFor(source.loc,at,source.request,r,prev,pick.holds);
+  pick.latest=at+pick.slack;
+  pick.blockAt=pick.holds?source.loc.tracks.find(row=>row.row.index===0)?.at??null:null;
+  return {pick,note:''};
+}
+
+// Two stable card matches can still disagree about the timer. A pause
+// freezes the display, while a speed change may occur anywhere in the gap.
+function consistent(a,b,from,to){
+  if(!a||!b||a.index!==b.index||!a.name||a.name!==b.name||a.job!==b.job||a.fee!==b.fee||
+     !nat(a.ticks)||!nat(b.ticks)||b.ticks>a.ticks)return false;
+  if(!from?.live||!to?.live)return false;
+  const u=rate(from.meter),v=rate(to.meter);
+  const dt=(to.at-from.at)/1000,err=((to.span||0)+(from.span||0))/2000;
+  if(u==null||v==null||!(dt>0&&dt<=3)||err<0||err>.7)return false;
+  const change=(a.ticks-b.ticks)/10;
+  return change+.15>=Math.min(u,v)*(dt-err)&&change-.15<=Math.max(u,v)*(dt+err);
+}
+
+function clocks(panel,crew){
+  if(!panel?.cards)return [];
+  const clean=H.proposed(panel,{crew:[]});
+  const result=[];
+  for(const [index,c] of panel.cards.entries()){
+    if(!c.cooldown)continue;
+    const {name,duplicate}=clean[index];
+    const menu=crew.filter(u=>!c.job||u.op.job===c.job).map(u=>u.name);
+    const known=!!name&&!!c.hit?.accepted&&!duplicate&&c.steady!==false&&menu.includes(name);
+    const ticks=nat(c.coolTicks)&&c.coolTicks<=999?c.coolTicks:null;
+    result.push({index,job:c.job,fee:c.fee,ticks,menu,name:known?name:''});
+  }
+  return result;
+}
+// Never feed a future card into the immediate action. An explicit match
+// is scoped to a single frozen frame. No assumed future income or slots.
+function reserve(scene,report,panel,crew,index,match='',ignore=new Set(),cache=new Map()){
+  const c=clocks(panel,crew).find(e=>e.index===index);
+  const r=report?.door;
+  const no=(note,why)=>({pick:null,note,why});
+  if(!c)return no('卡位已变，请重新核对部署栏','missing');
+  if(c.job==='装置或召唤物')return no('装置或召唤物不套用干员射程','device');
+  if(c.ticks==null)return no('冷却秒数未读清，先核对这张卡','time');
+  if(!r||r.eta-report.at>24)return no('24 秒内没有确定路线的进门目标','route');
+  const left=c.ticks/10-(report.elapsed||0);
+  if(left<=0&&report.elapsed>0)return no('本帧冷却可能已结束，请等新画面确认','refresh');
+  const wait=left+.1;
+  const time=r.eta-report.at-report.margin;
+  if(wait+inputTime(panel)+.33>=time)return no('算上操作和落地准备，赶不上这只。先看现有干员或其他手牌。','late');
+  if(!nat(panel.slots)||!nat(panel.dp)||!nat(c.fee))return no('先核对费用、空位和卡费','numbers');
+  if(!panel.slots)return no('部署位已满，未假定会有干员撤退','slots');
+  if(c.fee>panel.dp)return no('还差 '+(c.fee-panel.dp)+' 费，暂不计未来回费','dp');
+  if(!c.menu.length)return no('没有同职业队员，请检查编队与职业','crew');
+  const name=match||c.name;
+  if(!name||!c.menu.includes(name))return no('仅从本局编队中选择这张卡对应的干员','operator');
+  const pool=[{name,fee:c.fee,manual:!!match,index}];
+  const result=placement(scene,report,panel,crew,pool,wait,ignore,cache,true);
+  return {...result,why:result.pick?'future':'geometry'};
 }
 function suggest(scene,report,panel,crew,only='',ignore=new Set(),cache=new Map()){
   const r=report?.door;
@@ -209,30 +329,7 @@ function suggest(scene,report,panel,crew,only='',ignore=new Set(),cache=new Map(
     const one=pool.filter(c=>nat(c.fee)).sort((a,b)=>a.fee-b.fee)[0];
     return no(one?one.name+' 还差 '+(one.fee-panel.dp)+' 费'+(one.manual?'（面板估算）':''):'请核对卡片费用');
   }
-  // Reserve time for input and take the late edge of the clock interval.
-  const at=report.at+report.margin+.4;
-  if(at+.33>=r.eta)return no('离目标过近，请先看现有干员技能');
-  const prev={moves:[],rem:[1],held:new Set(),leftCost:0};
-  let pick=null;
-  for(const card of available){
-    const u=crew.find(v=>v.name===card.name);
-    if(!u)continue;
-    let batch=cache.get(card.name);
-    if(!batch||batch.route!==r||batch.u!==u){
-      batch={route:r,u,...prepare(scene,r,u)};
-      cache.set(card.name,batch);
-    }
-    for(const loc of batch.slots){
-      if(ignore.has(loc.key))continue;
-      const move=P.mark(loc,{at,credits:[]},prev,batch.request,null);
-      if(!move.indexes.length||!Number.isFinite(move.first)||move.first>=r.eta||
-         move.pickup!=null&&move.pickup<=move.first)continue;
-      const score=move.score-(move.first-at)*.001;
-      if(pick&&pick.score>=score-1e-8)continue;
-      pick={move,score,card,known:!!u.c.known,route:r};
-    }
-  }
-  return pick?{pick,note:''}:no('没有找到来得及接敌的格子，请检查技能或已有防线');
+  return placement(scene,report,panel,crew,available,0,ignore,cache);
 }
 function storm(scene,report){
   if(scene?.board.id!=='ro4_b_7'||scene.clock.branch||!report||report.part)return null;
@@ -241,7 +338,7 @@ function storm(scene,report){
   const lock=30*cycle-at,strike=lock+5;
   return lock>7+margin?null:{lock,strike,uncertain:margin>0};
 }
-const api={support,catalog,reference,field,storm,matches,problem,rate,follow,stop,anchors,forecast,segments,suggest};
+const api={support,catalog,reference,field,storm,matches,problem,rate,follow,stop,anchors,forecast,segments,suggest,reserve,clocks,consistent};
 if(common)module.exports=api;
 else root.LensWatch=api;
 })(globalThis);

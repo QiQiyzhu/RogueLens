@@ -56,7 +56,7 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
 
   const staged=window.LensObservations.create(),walk=$('walkToggle');
   const namesBox=$('stagedNames'),keep=$('stashFrame');
-  let active=null,attached='',hudPlan=null,deployment;
+  let active=null,attached='',hudPlan=null,deployment,redeploy;
   const hand=window.LensHandView({$,esc,paint,finish});
   // A previously cached entry point may still have the earlier reader shell.
   const watch=window.LensWatchUI&&watchContext&&$('battleWatch')?
@@ -147,6 +147,7 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     const last=active;
     active=null;staged.reset();
     if(last.hand){
+      last.portraits?.clear();
       if(error||!last.latest||!box.open||target()!==last.bound){
         release();
         tell(error?note:'本次没有可用的战斗画面。','error');
@@ -189,6 +190,9 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     clearTimeout(ticket.timer);ticket.id=0;
     if(!running(ticket))return;
     if(event.error){stopWalk(event.error,true);return;}
+    // The native stopwatch and performance.now() have different epochs.
+    // Only carry an elapsed duration across the bridge.
+    const sampledAt=Number.isFinite(event.age)&&event.age>=0?performance.now()-event.age:null;
     let source,canvas;
     try{
       const bytes=Uint8Array.from(atob(event.jpg),c=>c.charCodeAt(0));
@@ -203,7 +207,7 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
       const input=c.getImageData(0,0,width,height);
       source.close();source=null;canvas.width=canvas.height=1;
       if(ticket.hand){
-        collectHand(ticket,input,{at:event.at??performance.now(),span:event.span??0});return;
+        collectHand(ticket,input,{at:event.at??performance.now(),span:event.span??0,sampledAt});return;
       }
       const belt=kind==='relic'?B.find(input):null;
       const hits=kind==='relic'?(belt?.boxes||[]).slice(0,3).map(box=>({box})):C.findCards(input);
@@ -291,7 +295,8 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
   function hudScan(input){
     loadModel(false);
     if(!deployment)deployment=V.load(Uint8Array.from(atob(window.RLDeploy),c=>c.charCodeAt(0)));
-    return window.LensHUD.read(input,{V,model,expert:portrait,deployment,book});
+    if(!redeploy&&window.RLRedeploy)redeploy=V.load(Uint8Array.from(atob(window.RLRedeploy),c=>c.charCodeAt(0)));
+    return window.LensHUD.read(input,{V,model,expert:portrait,deployment,redeploy,book});
   }
   function showHand(v,live=false,sample={}){
     resetMatches();
@@ -316,7 +321,11 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
   function collectHand(ticket,input,sample){
     const raw=hudScan(input);
     if(!running(ticket))return;
-    ticket.latest=window.LensHUD.verify(raw,ticket.previous);
+    const refs=ticket.portraits??=window.LensRedeploy.session();
+    const same=refs.apply(input,raw,sample.at);
+    const before=same||(!raw?.meter&&!ticket.previous?.meter)?ticket.previous:null;
+    ticket.latest=window.LensHUD.verify(raw,before);
+    refs.learn(input,ticket.latest);
     ticket.previous=raw;
     ticket.frames++;
     data=input;
@@ -734,5 +743,5 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     finish();apply(type,list);
   };
   $('runModel').onclick=run;
-  return {show,receive,finish,example:()=>{show('hud');watch.example();}};
+  return {show,receive,finish,example:delay=>{show('hud');watch.example('授法',delay);}};
 };

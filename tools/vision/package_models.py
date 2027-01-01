@@ -22,6 +22,7 @@ if __name__=='__main__':
     p.add_argument('--signatures',type=Path,default=Path('left.bin'))
     p.add_argument('--portrait',default='portrait32.rlv')
     p.add_argument('--deploy',default='deploy32.rlv')
+    p.add_argument('--redeploy',default='redeploy32.rlv')
     p.add_argument('--books',default='book48.rlv')
     p.add_argument('--anchor',default='anchor48.rlv')
     p.add_argument('--support',default='support32.rlv')
@@ -40,6 +41,7 @@ if __name__=='__main__':
     content+='window.RLPortrait="'+encode(args.portrait,32)+'";\n'
     content+='window.RLBooks="'+encode(args.books,48)+'";\n'
     content+='window.RLDeploy="'+encode(args.deploy,32)+'";\n'
+    content+='window.RLRedeploy="'+encode(args.redeploy,32)+'";\n'
     raw=Path(args.anchor).read_bytes()
     if json.loads(raw[8:8+int.from_bytes(raw[4:8],'little')])['names']!=labels:
         raise ValueError('cosine verifier and relic labels differ')

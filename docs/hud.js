@@ -3,6 +3,7 @@
 (function(root){
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const redeployReader=typeof module==='object'&&module.exports?require('./redeploy.js'):root.LensRedeploy;
 const counter=typeof module==='object'&&module.exports?require('./counter.js'):root.LensCounter;
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 const nat=(v,n)=>Number.isSafeInteger(v)&&v>=0&&v<=n;
@@ -37,10 +38,10 @@ function components(px,t,letters){
        width/height>.78&&width/height<1.29&&fill>.14&&fill<.82){
       letters.push({x:(r.a+r.b)/2,y:(r.v+r.y+1)/2,h:height});
     }
-    if(width<15||width>Math.min(w*.061,h*.104)||Math.abs(width-height)>width*.1+1||fill<.23||fill>.54)return;
+    if(width<14||width>Math.min(w*.061,h*.104)||Math.abs(width-height)>width*.1+1||fill<.23||fill>.54)return;
     if(out.length<100)out.push({x:(r.a+r.b)/2,y:(r.v+r.y+1)/2,d:(width+height)*.5});
   }
-  for(let y=Math.floor(.35*h);y<end;y++){
+  for(let y=Math.floor(.31*h);y<end;y++){
     const row=[];let j=0;
     for(let x=start;x<w;){
       while(x<w&&value(x,y)<t)x++;
@@ -80,7 +81,7 @@ function locate(px,textBoxes){
     for(const p of components(px,t,t===173?textBoxes:null)){
       const {x,y,d}=p;
       let s=d/(t===173?44.6:46.1);
-      if(s<.349||x+112*s>px.w||y+155*s>px.h)continue;
+      if(s<.321||x+112*s>px.w||y+155*s>px.h)continue;
       const raw=(a,b)=>px.sample(x+a*s,y+b*s);
       const z=badge(raw);
       if(z.contrast<75||z.hi<112||z.lo>.48*z.hi)continue;
@@ -178,11 +179,11 @@ function marker(at,x,y){
 }
 function peaks({at,x:base,s}){
   const list=[],left=Math.max(-2950,35-base/s);
-  for(const v of [96.5,98,99.5,101,102.5,104,105.5,107,108.5,110,111.5,113,114.5,115.5,117,118.5,120,121.5,123,124.5,126])for(let u=108;u>=left;u-=1.5){
+  for(const v of [96.5,98,99.5,101,102.5,104,105.5,107,108.5,110,111.5,113,114.5,115.5,117,118.5,120,121.5,123,124.5,126,127.5])for(let u=108;u>=left;u-=1.5){
     const level=at(u,v);
-    if(level<70||level-(at(u-4,v)+at(u,v+4))*.5<29)continue;
+    if(level<56||level-(at(u-4,v)+at(u,v+4))*.5<(v>=115?18:29))continue;
     const r=marker(at,u,v);
-    if(r.response>38)list.push(r);
+    if(r.response>23)list.push(r);
   }
   const out=[];
   list.sort((a,b)=>b.response-a.response);
@@ -193,7 +194,7 @@ function peaks({at,x:base,s}){
       const t=marker(at,q.x+dx,q.y+dy);
       if(t.response>best.response)best=t;
     }
-    if(best.response>56&&best.hi>92&&best.response>best.hi*.32)out.push(best);
+    if(best.response>30&&best.hi>64&&best.response>best.hi*.23)out.push(best);
   }
   return out.sort((a,b)=>b.x-a.x);
 }
@@ -212,14 +213,25 @@ function cardDetail(mark,p){
   function at(u,v){
     return Math.min(255,brightness*mark.at(p.x+u*ratio,p.y+v*ratio));
   }
-  const reading=number(at,-20.5,20.5,22.5,25,2,151);
+  let reading=number(at,-20.5,20.5,22.5,25,2,151);
+  if(!reading?.trust){
+    // Very small or blurred digits can lose a column. Require the
+    // same confident reading at two independent stroke thresholds.
+    const valid=[];
+    for(const cutoff of [132,169,109,188]){
+      const alt=number(at,-20.5,20.5,22.5,25,2,cutoff);
+      if(alt?.trust&&alt.readings.every(d=>d.votes===5&&d.score>.94))valid.push(alt);
+    }
+    if(valid.length>=2&&valid.every(r=>r.n===valid[0].n))reading=valid[0];
+  }
   return {reading,dim,ratio,fee:reading?.trust?reading.n:null};
 }
 
 
 // Cooldown is an independent hint. Dark portraits alone have multiple causes.
 function cooldown(image,x,y,s){
-  let tint=0,edge=0;
+  let tint=0,edge=0,rim=0;
+  const {sample}=pixels(image);
   const red=(u,v)=>{
     const i=Math.floor(x+u*s),j=Math.floor(y+v*s);
     if(i<0||j<0||i>=image.width||j>=image.height)return false;
@@ -228,27 +240,95 @@ function cooldown(image,x,y,s){
     return d[k]>42&&d[k]-bg>36&&d[k]>bg*1.57;
   };
   for(let j=0;j<12;j++)for(let i=0;i<12;i++)if(red(-98+13*i,46+10*j))tint++;
-  if(tint<83)return false;
+  if(tint<49)return false;
   for(let j=0;j<24;j++){
     const a=j*Math.PI/12,dx=Math.cos(a),dy=Math.sin(a);
     const bright=r=>!red(-24+dx*r,99+dy*r);
     if([43,46,49].some(bright))edge++;
+    const ink=r=>sample(x+(-24+dx*r)*s,y+(99+dy*r)*s);
+    if(Math.max(ink(44),ink(47),ink(49))>Math.max(ink(36),ink(56))+20)rim++;
   }
-  return edge>=11;
+  return tint>=83&&edge>=11||edge>=14&&rim>=14;
+}
+
+// Time is in tenths. A visible red veil does not imply a readable clock.
+// The displayed decimal is a separate, low component. Mask the ring,
+// then require the expected number of tall glyphs on either side.
+// Reject missing dots, leading zeroes, and conflicting segmentations.
+function countdown(image,x,y,s){
+  if(s<.30)return null;
+  const {sample}=pixels(image);
+  const val=(u,v)=>sample(x+(u-24)*s,y+(v+99)*s);
+  const x0=-37,x1=39,y0=-18,y1=23;
+  const data=[];
+  let peak=0;
+  for(let u=x0;u<=x1;u++){
+    const column=new Uint8Array(y1-y0+1);
+    for(let v=y0;v<=y1;v++){
+      const a=u*u+v*v<=40*40?val(u,v):0;
+      column[v-y0]=a;
+      if(a>peak&&Math.abs(u)<33)peak=a;
+    }
+    data.push(column);
+  }
+  if(peak<112)return null;
+  const at=(u,v)=>Math.min(255,val(u,v)*246/peak);
+  const find=threshold=>{
+    const groups=[];
+    let span;
+    for(let u=x0;u<=x1;u++){
+      const column=data[u-x0];
+      let a=y1+1,b=y0-1;
+      for(let j=0;j<column.length;j++)if(column[j]>=threshold){
+        a=Math.min(a,y0+j);b=Math.max(b,y0+j);
+      }
+      if(a>b){span=null;continue;}
+      if(!span)groups.push(span={l:u,r:u,a,b});
+      span.r=u;span.a=Math.min(a,span.a);span.b=Math.max(b,span.b);
+    }
+    return groups.map(({l,r,a,b})=>({x:(l+r)/2,y:(a+b)/2,w:r-l+1,h:b-a+1}))
+      .filter(q=>q.h>=2&&q.w>=2);
+  };
+  function read(threshold){
+    const list=find(threshold*peak);
+    if(list.length<3||list.length>4)return null;
+    const tens=list.length===4,mid=list.length-2;
+    const dot=list[mid];
+    if(dot.h>9||dot.w>9||dot.w<2||dot.h<2||dot.y<6||dot.y>19||Math.abs(dot.x-(tens?12:2))>5)return null;
+    const expected=tens?[-23,-3,27]:[-13,17];
+    list.splice(mid,1);
+    const y=list.reduce((a,b)=>a+b.y,0)/list.length;
+    if(y< -4||y>8)return null;
+    const digits=[];
+    for(let i=0;i<list.length;i++){
+      const q=list[i];
+      if(Math.abs(q.x-expected[i])>5||Math.abs(q.y-y)>3||q.h<19||q.h>32||q.w<5||q.w>22)return null;
+      const d=glyph(at,q.x,y,26,Math.min(17.8,q.w+1));
+      if(d.votes<5||d.score<.89)return null;
+      digits.push(d.digit);
+    }
+    if(tens&&digits[0]===0)return null;
+    return digits.reduce((v,n)=>10*v+n,0);
+  }
+  const votes=[.5,.61,.43,.68].map(read).filter(v=>v!=null);
+  if(votes.length<2||votes.some(n=>n!==votes[0]))return null;
+  return votes[0];
 }
 
 
 // Separate a row of fee markers from the class icons beside them.
 // The hand can compress, shift for auxiliary controls or lift one card.
 function cardsOnBar(image,mark,options){
-  const candidates=[];
-  for(const p of peaks(mark)){
+  // Only read digits for peaks near the rightmost card or one slot
+  // beyond the assembled row. A dim badge needs independent evidence.
+  const candidates=peaks(mark);
+  function rate(p){
     const up=p.y<114,offset=Math.abs(p.y-(up?(p.y<105?100:110):120));
-    if(offset>5.5||p.x<-2800)continue;
+    if(offset>7.5||p.x<-2800)return null;
     const {reading,dim,ratio,fee}=cardDetail(mark,p);
     const s=mark.s*ratio;
     const x=mark.x+p.x*mark.s,y=mark.y+p.y*mark.s;
-    if(x-65*s<0||x+24*s>=image.width||y+65*s>image.height)continue;
+    if(x-65*s<0||x+24*s>=image.width||y+65*s>image.height)return null;
     let dark=0,red=0;
     for(const u of [-17,-9,0,9,17])for(const v of [14,18,25,31,36,40]){
       if(mark.at(p.x+u,p.y+v)<98)dark++;
@@ -258,29 +338,58 @@ function cardsOnBar(image,mark,options){
       if(image.data[k]>160&&image.data[k]-Math.max(image.data[k+1],image.data[k+2])>100)red++;
     }
     const rel=p.response/p.hi;
-    if((up&&p.y>=105&&rel<.61)||dark<11||rel<.36||(!reading?.trust&&rel<.58)||(!up&&p.response<68))continue;
-    const score=rel*95+p.response*.34-offset*4+(reading?.trust?38:0)+dark;
+    if(dark<9||rel<.23)return null;
+    const raw=rel*95+p.response*.34-offset*4+(reading?.trust?38:0)+dark;
+    const weak=rel<.36||(!reading?.trust&&rel<.58)||p.response<56||p.hi<92||
+      (!up&&p.response<68)||(up&&p.y>=105&&rel<.61)||raw<108;
+    let badge=false;
+    if(weak||up){
+      if(up&&weak&&(!reading?.trust||p.response<46))return null;
+      badge=!!readRole(roleFeatures(mark.at,p.x,p.y,ratio));
+      if(!badge&&(up||p.response<38))return null;
+      if(!badge&&!reading?.trust&&(!red&&rel<.4||red&&rel<.38))return null;
+    }
+    const score=raw+(weak&&badge?25:0);
     const box=[x-113*s,y,178*s,180*s];
-    const info={x,y,dim,up,cooldown:cooldown(image,x,y,s),fee:red>=3?null:fee,box,...(options.debug?{p,reading,red,score}:{})};
-    candidates.push({info,score,p});
+    const info={x,y,dim,up,fee:red>=3?null:fee,box,...(options.debug?{p,reading,red,score}:{})};
+    return {info,score,p,weak,badge,s};
   }
-  const best=a=>a.sort((a,b)=>b.score-a.score)[0];
-  const right=best(candidates.filter(({p,score})=>p.x>=-51&&p.x<95&&score>=108));
+  function best(filter,approve){
+    let found=null;
+    for(const p of candidates){
+      if(!filter(p.x))continue;
+      const row=rate(p);
+      if(row&&(!found||row.score>found.score)&&approve(row))found=row;
+    }
+    return found;
+  }
+  const right=best(x=>x>=-51&&x<95,({p,score,weak,badge,info})=>{
+    if(!weak)return true;
+    const offset=Math.min(Math.abs(p.x-82),Math.abs(p.x+19),Math.abs(p.x+39));
+    return offset<=7&&(badge||score>68&&info.fee!=null);
+  });
   if(!right)return {cards:[]};
   const row=[right];
   while(row.length<23){
-    const prev=row.at(-1);
-    const next=best(candidates.filter(({p,score})=>{
-      if(score<104)return false;
-      const d=prev.p.x-p.x;
-      if(row.length===1)return d>=101&&d<=193;
-      const pitch=(right.p.x-prev.p.x)/(row.length-1);
-      return Math.abs(d-pitch)<10;
-    }));
+    const last=row.at(-1).p.x;
+    const pitch=row.length>1?(right.p.x-last)/(row.length-1):0;
+    const next=best(x=>pitch?Math.abs(last-x-pitch)<10:last-x>=101&&last-x<=193,
+      ({p,score,weak,badge,info})=>{
+        const base=row.find(q=>!q.info.up);
+        if(base&&!info.up&&Math.abs(p.y-base.p.y)>4)return false;
+        if(!weak)return true;
+        const d=last-p.x;
+        if(!pitch)return Math.min(Math.abs(d-178),Math.abs(d-142))<10&&
+          (badge||score>=68&&info.fee!=null);
+        if(Math.abs(d-pitch)>7)return false;
+        if(badge||info.fee!=null)return true;
+        return Math.abs(d-pitch)<4&&Math.abs(p.y-row.at(-1).p.y)<3&&score>=52;
+      });
     if(!next)break;
     row.push(next);
   }
-  const cards=row.map(r=>r.info).reverse();
+  const cards=row.reverse().map(({info:c,s})=>({...c,cooldown:cooldown(image,c.x,c.y,s)}));
+  for(const c of cards)c.coolTicks=c.cooldown?countdown(image,c.x,c.y,c.box[2]/178):null;
   attachFaces(image,mark,cards,options);
   return {cards};
 }
@@ -380,12 +489,16 @@ function consensus(votes,job,book){
   return {items,accepted,reason:!top?'头像不清':!compatible?'需核对职业':accepted?'职业与头像相符':'需核对头像'};
 }
 
-function attachFaces(image,mark,cards,{V,model,expert,deployment,book,debug}){
+function attachFaces(image,mark,cards,{V,model,expert,deployment,redeploy,book,debug}){
   for(const c of cards){
     const features=roleFeatures(mark.at,(c.x-mark.x)/mark.s,(c.y-mark.y)/mark.s,c.box[2]/(178*mark.s));
     c.job=readRole(features);
     if(debug)c.features=features;
     if(c.job==='装置或召唤物')continue;
+    if(c.cooldown){
+      if(redeploy)c.hit=redeployReader.identify(V,image,c,mark.fade,redeploy,book);
+      continue;
+    }
     if(!V||!model||!expert||!deployment)continue;
     const votes=faceVotes(V,faceSample(V,image,mark,c),model,expert,deployment);
     c.hit=consensus(votes,c.job,book);
@@ -404,7 +517,7 @@ function verify(current,previous){
   const cards=current.cards.map((c,i)=>{
     const old=previous?.cards[i];
     const steady=!!old&&previous.cards.length===current.cards.length&&
-      old.hit?.accepted&&c.hit?.accepted&&nameOf(c)===nameOf(old)&&c.fee===old.fee&&c.job===old.job;
+      old.hit?.accepted&&c.hit?.accepted&&nameOf(c)===nameOf(old)&&c.fee===old.fee&&c.job===old.job&&!!c.cooldown===!!old.cooldown;
     return {...c,steady:!!steady};
   });
   return {...current,cards};
@@ -525,7 +638,7 @@ function read(image,options={}){
   }
   return null;
 }
-const api={read,proposed,verify,transfer,roleFeatures,readRole};
+const api={read,proposed,verify,transfer,roleFeatures,readRole,cooldown,countdown};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensHUD=api;
 })(globalThis);

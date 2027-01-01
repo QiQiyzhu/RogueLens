@@ -12,7 +12,8 @@ def unpack(bundle, dest):
     for key, name in (("RLWeights", "v3.rlv"), ("RLRelics", "relic48.rlv"),
                       ("RLNoisy", "noise32.rlv"), ("RLPartial", "left.bin"),
                       ("RLPortrait", "portrait32.rlv"), ("RLBooks", "book48.rlv"),
-                      ("RLDeploy", "deploy32.rlv"), ("RLAnchor", "anchor48.rlv"),
+                      ("RLDeploy", "deploy32.rlv"), ("RLRedeploy", "redeploy32.rlv"),
+                      ("RLAnchor", "anchor48.rlv"),
                       ("RLSupport", "support32.rlv"), ("RLContour", "contour.bin"),
                       ("RLCorner", "corner32.rlv")):
         target = dest / name

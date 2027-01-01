@@ -118,8 +118,8 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
-  if(!s&&p.get('demo')==='watch'){
-    closeModal();reader.example();
+  if(!s&&['watch','ready'].includes(p.get('demo'))){
+    closeModal();reader.example(p.get('demo')==='ready'?85:0);
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
