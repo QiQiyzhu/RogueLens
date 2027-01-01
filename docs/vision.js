@@ -12,7 +12,7 @@ function load(bytes) {
   const n=v.getUint32(4,true);
   const meta=JSON.parse(new TextDecoder().decode(bytes.subarray(8,8+n)));
   if(meta.version!==1||![32,48].includes(meta.side)||meta.names.length>2000||meta.layers.length!==6)throw new Error('视觉模型版本不匹配');
-  const inputSide=meta.side;
+  const inputSide=meta.side,block=16;
   let at=8+n;
   const layers=meta.layers.map((layer,i)=>{
     const dims=i===4?[192,96*(inputSide/16)**2]:shapes[i]||[meta.names.length,192];
@@ -22,43 +22,73 @@ function load(bytes) {
     for(let k=0;k<out;k++){
       b[k]=v.getFloat32(at+4*out+4*k,true);
       const scale=v.getFloat32(at+4*k,true);
-      for(let j=0;j<len;j++)w[k*len+j]=v.getInt8(at+8*out+k*len+j)*scale;
+      const stride=i===5?1:block;
+      const base=(k-k%stride)*len+k%stride;
+      for(let j=0;j<len;j++)w[base+j*stride]=v.getInt8(at+8*out+k*len+j)*scale;
     }
     at+=out*(8+len);
     return {w,b,len,out};
   });
   if(at!==bytes.length)throw new Error('视觉模型数据不完整');
   const buffers=layers.map(({out},i)=>new Float32Array(out*(i<4?(inputSide>>(i+1))**2:1)));
-  const patch=new Float32Array(3*3*64);
+  // Conv and hidden layers have 16, 32, 64, 96 and 192 outputs. Group
+  // adjacent channels so one nonzero activation feeds a whole block.
+  const offsets=new Uint16Array(Math.max(576,layers[4].len));
+  const values=new Float32Array(offsets.length);
+  function activate(layer,count,y,dest){
+    const {w,b,len,out}=layer;
+    for(let m=0,base=0;m<out;m+=block,base+=len*block){
+      let a0=b[m],a1=b[m+1],a2=b[m+2],a3=b[m+3];
+      let a4=b[m+4],a5=b[m+5],a6=b[m+6],a7=b[m+7];
+      let a8=b[m+8],a9=b[m+9],a10=b[m+10],a11=b[m+11];
+      let a12=b[m+12],a13=b[m+13],a14=b[m+14],a15=b[m+15];
+      // Local number accumulators preserve the scalar sum order. Storing
+      // partial sums in a Float32Array would round once per multiply.
+      for(let i=0;i<count;i++){
+        const t=base+offsets[i],v=values[i];
+        a0+=v*w[t];a1+=v*w[t+1];a2+=v*w[t+2];a3+=v*w[t+3];
+        a4+=v*w[t+4];a5+=v*w[t+5];a6+=v*w[t+6];a7+=v*w[t+7];
+        a8+=v*w[t+8];a9+=v*w[t+9];a10+=v*w[t+10];a11+=v*w[t+11];
+        a12+=v*w[t+12];a13+=v*w[t+13];a14+=v*w[t+14];a15+=v*w[t+15];
+      }
+      y[dest++]=Math.max(0,a0);y[dest++]=Math.max(0,a1);y[dest++]=Math.max(0,a2);y[dest++]=Math.max(0,a3);
+      y[dest++]=Math.max(0,a4);y[dest++]=Math.max(0,a5);y[dest++]=Math.max(0,a6);y[dest++]=Math.max(0,a7);
+      y[dest++]=Math.max(0,a8);y[dest++]=Math.max(0,a9);y[dest++]=Math.max(0,a10);y[dest++]=Math.max(0,a11);
+      y[dest++]=Math.max(0,a12);y[dest++]=Math.max(0,a13);y[dest++]=Math.max(0,a14);y[dest++]=Math.max(0,a15);
+    }
+  }
   function infer(input,cosine=false) {
     if(input.length!==inputSide*inputSide*3)throw new Error('模型需要相应尺寸的 RGB 裁剪');
     let x=input,side=inputSide,channels=3;
     for(let k=0;k<4;k++){
-      const {w,b,len,out}=layers[k],y=buffers[k];
+      const layer=layers[k],y=buffers[k];
       let dest=0;
       for(let r=0;r<side;r+=2)for(let c=0;c<side;c+=2){
-        let l=0;
+        let offset=0,count=0;
         for(let i=r-1;i<=r+1;i++)for(let j=c-1;j<=c+1;j++){
-          if(i<0||j<0||i>=side||j>=side){patch.fill(0,l,l+channels);l+=channels;continue;}
-          let s=(i*side+j)*channels;
-          for(let f=0;f<channels;f++)patch[l++]=x[s++];
+          if(i<0||j<0||i>=side||j>=side){offset+=channels;continue;}
+          let pos=(i*side+j)*channels;
+          for(let f=0;f<channels;f++,offset++){
+            const v=x[pos++];
+            if(v!==0){offsets[count]=offset*block;values[count++]=v;}
+          }
         }
-        for(let m=0,base=0;m<out;m++,base+=len){
-          let z=b[m];
-          for(let a=0;a<len;a++)z+=w[base+a]*patch[a];
-          y[dest++]=Math.max(z,0);
-        }
+        activate(layer,count,y,dest);dest+=layer.out;
       }
-      x=y;channels=out;side>>=1;
+      x=y;channels=layer.out;side>>=1;
     }
-    for(let k=4;k<6;k++){
-      const {w,b,len,out}=layers[k],y=buffers[k];
-      for(let m=0,base=0;m<out;m++,base+=len){
-        let z=b[m];
-        for(let j=0;j<len;j++)z+=x[j]*w[base+j];
-        y[m]=k===4?Math.max(z,0):z;
-      }
-      x=y;
+    let count=0;
+    for(let i=0;i<x.length;i++){
+      if(x[i]!==0){offsets[count]=i*block;values[count++]=x[i];}
+    }
+    activate(layers[4],count,buffers[4],0);
+    // The last layer can have any number of labels. Keep it row-major.
+    const {w,b,len,out}=layers[5],features=buffers[4];
+    x=buffers[5];
+    for(let m=0,base=0;m<out;m++,base+=len){
+      let z=b[m];
+      for(let i=0;i<len;i++)z+=features[i]*w[base+i];
+      x[m]=z;
     }
     if(cosine){
       const norm=Math.sqrt(buffers[4].reduce((s,z)=>s+z*z,0));
@@ -157,7 +187,8 @@ function combineRelic(first,second,noisy){
   // one to corroborate the label, with a stricter score on the noise model.
   const rescued=pc>.974&&Math.max(pa,pb)>.75&&Math.min(pa,pb)>.10&&pick.score>.76;
   const accepted=normal||rescued;
-  return {items,accepted,reason:accepted?'三个模型一致':pa*pb*pc?'图像偏弱，待核对':'模型判断不同'};
+  return {items,accepted,weakExpert:rescued&&!normal&&pb<.75,
+    reason:accepted?'三个模型一致':pa*pb*pc?'图像偏弱，待核对':'模型判断不同'};
 }
 
 function mergeScores(a,b,weight,kind){
@@ -236,7 +267,7 @@ function evidence(anchor,img,rect){
   const mean=new Float32Array(anchor.names.length);
   const wins=[];
   for(const z of [1,.845,1.14]){
-    const h=anchor.infer(sample(img,rect,z,0,0,anchor.side).input,true);
+    const h=anchor.infer(sample(img,rect,z,0,0,anchor.side,true).input,true);
     wins.push(h.indexOf(Math.max(...h)));
     for(let j=1;j<h.length;j++)mean[j]+=h[j]/3;
   }
@@ -355,9 +386,89 @@ function identifyDevice(net,img,rect){
   const pick=items[0];
   if(!pick||pick.score<.22)return null;
   const votes=values.filter(q=>q[pick.index]===Math.max(...q)).length;
-  const accepted=pick.score>.94&&votes===3&&Math.min(rect[2],rect[3])>=28;
+  const side=Math.min(rect[2],rect[3]);
+  const accepted=pick.score>(side<48?.98:.94)&&votes===3&&side>=28;
   return {items,accepted,reason:accepted?'支援道具图案一致':'核对支援道具上方图案'};
 }
+
+// Use the compact verifier to challenge uncertain votes and to rescue tiny
+// crops. A missing, clipped or unstable crop must never become a selection.
+function detailReview(current,anchor,detail,pixels,books,metrics,canPromote=false,widened=false){
+  const a=current.items[0];
+  if(!a||current.obscured||!anchor||pixels<14)return current;
+  if(!detail?.name)return current.accepted?{...current,accepted:false,reason:'复核图形不明，请手选'}:current;
+  const same=detail.name===a.name;
+  const supported=detail.votes>=2&&((detail.similarity>=.625&&detail.margin>=.11)||
+    (detail.margin>=.265&&detail.similarity>=.54));
+  if(current.accepted){
+    const weak=a.score<.85&&(detail.similarity<.675||detail.votes<3);
+    const uncertain=a.score<.95&&(!same||detail.similarity<.50||detail.margin<.07||detail.votes<2);
+    if(weak||uncertain||(a.score<.90||widened||current.weakExpert)&&(!same||!supported))
+      return {...current,accepted:false,reason:'压缩图复核不足，请手选'};
+    // A confident noise reader can hide a weak 48px vote. Compare a
+    // close, aligned contour before accepting those two-reader rescues.
+    if(current.weakExpert){
+      const shape=metrics?.();
+      if(!shape||shape.distance>44)
+        return {...current,accepted:false,reason:'细节模型与轮廓支持不足，请手选'};
+    }
+    return current;
+  }
+  if(pixels>=48||current.reason==='小图位置敏感，待核对')return current;
+  const special=n=>books?.names.some(pair=>pair[1]===n)||n.includes('-')||n.startsWith('论断：');
+  const agree=detail.name===anchor.name;
+  if(canPromote&&same&&agree&&!special(a.name)&&a.score>=.25&&detail.votes===3&&
+     detail.similarity>=.715&&detail.margin>=.20&&anchor.votes===3&&
+     anchor.similarity>=.52&&anchor.margin>=.12&&metrics){
+    return Contour.review({...current,accepted:true,reason:'小图两组特征与轮廓一致'},metrics(),pixels,true);
+  }
+  if(a.score>=.50||detail.votes<2||detail.similarity<.46||detail.margin<.06)return current;
+  const candidate=current.items.find(t=>t.name===detail.name);
+  if(!candidate&&!agree&&(detail.similarity<.53||detail.margin<.125||a.score>=.23))return current;
+  if(!same&&a.score>=.25&&(!agree||detail.margin<.10))return current;
+  if(same&&a.score>=.15)return current;
+  if(!same&&anchor.name===a.name&&anchor.margin>=.085&&anchor.votes>=2)return current;
+  if(a.score<.15&&!agree&&detail.margin<.13)return current;
+  if(a.score<.15&&pixels>=28&&(!agree||anchor.similarity<.50||detail.similarity<.56))return current;
+  const front={kind:'relic',name:detail.name,score:Math.max(a.score,(detail.similarity+(candidate?.score||0))/2)};
+  const items=[front,...current.items.filter(t=>t!==candidate)].slice(0,3);
+  return {...current,items,accepted:false,reason:same?'图标过小，需核对名称':'小图候选不一致，请手选'};
+}
+
+function suppressUnrelated(current,anchor,detail){
+  const a=current.items[0];
+  if(!a||current.accepted||current.obscured||a.score>=.35||!anchor||!detail)return current;
+  if(a.name===detail.name||a.name===anchor.name||a.name.includes('-')||a.name.startsWith('论断：'))return current;
+  return {...current,items:[],reason:'图形与候选都不符，建议重新框选'};
+}
+
+
+// Only reorder manual candidates on the complete shelf slots. This model
+// expects a dark circular frame and is not a generic screenshot classifier.
+function shelfCandidate(result,evidence,metrics,pixels){
+  if(!evidence?.name||result.accepted||result.obscured)return result;
+  const first=result.items[0],{votes,similarity,margin,name}=evidence;
+  if(first?.name===name&&first.score>=.15||name.startsWith('支援')||first?.name.startsWith('支援'))return result;
+  if(votes!==3||similarity<.60||margin<.18||!metrics||metrics.distance>78)return result;
+  if((!first||first.score<.15)&&(metrics.collision||metrics.similar||similarity<.65))return result;
+  if(first?.score>=.70||first?.name.includes('-')||name.includes('-')||name.startsWith('论断：'))return result;
+  const entry={kind:'relic',name,score:similarity};
+  if(!Contour.review({accepted:true,items:[entry]},metrics,pixels).accepted)return result;
+  return {...result,items:[entry,...result.items.filter(t=>t.name!==name)].slice(0,3),
+    accepted:false,reason:'暗色底栏补认，请手选确认'};
+}
+
+function readShelf(result,cell,checks){
+  const first=result.items[0];
+  if(!checks?.tray||!checks.map||result.accepted||result.obscured||
+     first?.score>=.70||first?.name.startsWith('支援')||result.reason==='空白或对比度过低')return result;
+  const {image,rect}=cell;
+  const vote=evidence(checks.tray,image,rect);
+  if(!vote.name||vote.votes!==3||vote.similarity<.60||vote.margin<.18)return result;
+  const shape=Contour.compare(checks.map,vote.name,image,rect);
+  return shelfCandidate(result,vote,shape,Math.min(rect[2],rect[3]));
+}
+
 function identifyRelic(model,expert,img,rect,noisy,books,anchor,checks){
   const proof=(r,extra=false)=>{
     if(!checks?.map||!r.accepted||r.obscured)return r;
@@ -377,9 +488,21 @@ function identifyRelic(model,expert,img,rect,noisy,books,anchor,checks){
   const stats=evidence(anchor,img,rect);
   const checked=verifyRelic(general,stats,books,Math.min(rect[2],rect[3]));
   const current=recheckLarge(anchor,img,rect,general,checked,stats,books);
-  return proof(inspectCover(checks?.corner,current,img,rect),!general.accepted&&Math.min(rect[2],rect[3])<48);
+  const pixels=Math.min(rect[2],rect[3]);
+  const verdict=proof(inspectCover(checks?.corner,current,img,rect),!general.accepted&&pixels<48);
+  const a=verdict.items[0];
+  const widened=pixels>=48&&verdict.accepted&&!general.accepted;
+  if(!checks?.detail||!a||verdict.obscured||verdict.accepted&&a.score>=.95&&!widened&&!verdict.weakExpert||
+     !verdict.accepted&&pixels>=48&&a.score>=.35)return verdict;
+  const detail=evidence(checks.detail,img,rect);
+  const measure=checks?.map?()=>Contour.compare(checks.map,a.name,img,rect):null;
+  // Never reverse a previous color, position, collision or cover veto.
+  const canPromote=!current.accepted&&a.name===general.items[0]?.name&&
+    general.reason!=='小图位置敏感，待核对'&&current.reason===verdict.reason;
+  const revised=detailReview(verdict,stats,detail,pixels,books,measure,canPromote,widened);
+  return suppressUnrelated(revised,stats,detail);
 }
-const api={load,sample,grid,rank,identify,combineRelic,bookCheck,identifyRelic,verifyRelic,evidence,identifyDevice,checkCorner,recheckLarge,readCorner,identifyPortrait};
+const api={load,sample,readShelf,shelfCandidate,grid,rank,identify,combineRelic,bookCheck,identifyRelic,verifyRelic,detailReview,suppressUnrelated,evidence,identifyDevice,checkCorner,recheckLarge,readCorner,identifyPortrait};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensVision=api;
 })(globalThis);

@@ -34,7 +34,7 @@ def fingerprint(cache, rel, digest):
     return x.flatten() / np.linalg.norm(x)
 
 
-def detect(cache):
+def detect(cache, threshold=.99):
     src = json.loads((HERE / 'inputs.json').read_bytes())
     other = json.loads((HERE / 'other_icons.json').read_bytes())
     refs = [(name, fingerprint(cache, path, digest))
@@ -46,7 +46,7 @@ def detect(cache):
     hits = []
     for row, (path, _) in zip(scores, entries):
         i = row.argmax()
-        if row[i] > .995:
+        if row[i] > threshold:
             hits.append([refs[i][0], path])
     return sorted(hits)
 
@@ -55,7 +55,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--cache', type=Path, default=Path('cache'))
     parser.add_argument('--out', type=Path, default=HERE / 'lookalikes.json')
+    parser.add_argument('--caution', type=Path, default=HERE / 'similar_shapes.json')
     args = parser.parse_args()
     pairs = detect(args.cache)
+    # Silhouettes overlap more widely than exact look-alikes. Keep the
+    # weaker set separate, so close shapes do not veto a clear full image.
+    exact = {name for name, _ in pairs}
+    related = [p for p in detect(args.cache, .90) if p[0] not in exact]
+    args.caution.write_bytes((json.dumps(related, ensure_ascii=False, indent=1)+'\n').encode())
+    print('Weak matches', len(related), 'pairs for', len({k for k, _ in related}), 'names')
     args.out.write_bytes((json.dumps(pairs, ensure_ascii=False, indent=1)+'\n').encode())
     print('Ambiguous', len(pairs), 'pairs for', len({k for k, _ in pairs}), 'names')

@@ -132,7 +132,7 @@ function compare(map,name,image,rect){
       if(d<best)best=d;
     }
   }
-  return {distance:best,collision:!!ref.tone[bins+1],...color(tone,ref.tone)};
+  return {distance:best,collision:!!ref.tone[bins+1],similar:!!ref.tone[bins+2],...color(tone,ref.tone)};
 }
 // A strong disagreement is grounds for review. Near-gray crops have no
 // meaningful average hue, so compare direction only when both are chromatic.
@@ -141,6 +141,10 @@ function review(candidate,metrics,pixels,extra=false){
   if(!metrics)return {...candidate,accepted:false,reason:'缺少对应图形，请核对'};
   if(metrics.collision)return {...candidate,accepted:false,reason:'与其他主题图标近似，请看名称手选'};
   const {distance,strength,expected,focus,degrees,overlap}=metrics;
+  // The silhouette alone also describes at least one other theme.
+  // Do not let the low-score rescue path settle those identities.
+  if(metrics.similar&&((candidate.items[0]?.score??0)<.90||distance>72))
+    return {...candidate,accepted:false,reason:'其他主题有相似图形，请核对名称'};
   const tone=Math.min(strength,expected)>=12;
   const mismatch=tone&&(overlap<.825||focus>.55&&degrees>18);
   const limited=expected>38&&strength<7;

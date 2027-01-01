@@ -1,9 +1,9 @@
 """Additional reference test, independent of original negative samples.
 
 This checks the shipped models on 179 other-theme icons (two crops per icon),
-97 same-theme non-collectibles and six support devices. Four of the other-theme
-icons were added to the known look-alike list after the first comparison. No real screenshots or network requests. Keep the
-same settings for the baseline and new readers.
+97 same-theme non-collectibles and six support devices. The reference pairs
+also informed the look-alike flags. This is a regression set, not a blind
+test of unfamiliar icons. No real screenshots or network requests.
 """
 import argparse
 from collections import Counter
@@ -69,7 +69,7 @@ def main(args):
         raise ValueError('unexpected case count')
     models = ['relic48.rlv', 'noise32.rlv', '', 'book48.rlv']
     if not args.baseline:
-        models += ['anchor48.rlv', 'support32.rlv', 'contour.bin', 'corner32.rlv']
+        models += ['anchor48.rlv', 'support32.rlv', args.contour, 'corner32.rlv', 'detail32.rlv']
     cmd = ['node', str(HERE / 'measure.cjs'), str(HERE.parents[1] / 'docs' / 'vision.js'),
            'v3.rlv', str(args.log), *models]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
@@ -87,5 +87,6 @@ if __name__ == '__main__':
     parser.add_argument('--cache', type=Path, default=Path('cache'))
     parser.add_argument('--log', type=Path, default=Path('other-icons.ndjson'))
     parser.add_argument('--seed', type=int, default=7430271)
+    parser.add_argument('--contour', default='contour.bin')
     parser.add_argument('--baseline', action='store_true')
     main(parser.parse_args())

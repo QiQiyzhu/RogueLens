@@ -45,15 +45,18 @@ def build(args):
                                      input=b''.join(inputs))
     if len(result) != 124*len(files):
         raise ValueError('unexpected descriptor count')
-    # Reuse one reserved byte in each descriptor for previously detected
+    # Reuse two reserved bytes in each descriptor for previously detected
     # reference collisions. No other-theme image is packaged or needed here.
     collisions = json.loads(Path(__file__).with_name('lookalikes.json').read_bytes())
     caution = {name for name, _ in collisions}
-    if not caution <= {name for name, path in files}:
+    related = json.loads(Path(__file__).with_name('similar_shapes.json').read_bytes())
+    similar = {name for name, _ in related}
+    if caution & similar or not (caution | similar) <= {name for name, path in files}:
         raise ValueError('look-alike entry does not exist')
     result = bytearray(result)
     for i, (name, _) in enumerate(files):
         result[124*i+25] = int(name in caution)
+        result[124*i+26] = int(name in similar)
     args.out.write_bytes(result)
     print('Built', len(files), 'visual signatures')
 

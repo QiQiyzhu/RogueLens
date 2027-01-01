@@ -26,6 +26,9 @@ if __name__=='__main__':
     p.add_argument('--books',default='book48.rlv')
     p.add_argument('--anchor',default='anchor48.rlv')
     p.add_argument('--support',default='support32.rlv')
+    p.add_argument('--tray',default='tray32.rlv')
+    p.add_argument('--clipped',default='clipped32.rlv')
+    p.add_argument('--detail',default='detail32.rlv')
     p.add_argument('--corner',default='corner32.rlv')
     p.add_argument('--contour',type=Path,default=Path('contour.bin'))
     p.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'docs'/'models.js')
@@ -46,6 +49,18 @@ if __name__=='__main__':
     if json.loads(raw[8:8+int.from_bytes(raw[4:8],'little')])['names']!=labels:
         raise ValueError('cosine verifier and relic labels differ')
     content+='window.RLAnchor="'+encode(args.anchor,48)+'";\n'
+    raw=Path(args.detail).read_bytes()
+    if json.loads(raw[8:8+int.from_bytes(raw[4:8],'little')])['names']!=labels:
+        raise ValueError('detail verifier and relic labels differ')
+    content+='window.RLDetail="'+encode(args.detail,32)+'";\n'
+    raw=Path(args.clipped).read_bytes()
+    if json.loads(raw[8:8+int.from_bytes(raw[4:8],'little')])['names']!=labels:
+        raise ValueError('clipped verifier and relic labels differ')
+    content+='window.RLClipped="'+encode(args.clipped,32)+'";\n'
+    raw=Path(args.tray).read_bytes()
+    if json.loads(raw[8:8+int.from_bytes(raw[4:8],'little')])['names']!=labels:
+        raise ValueError('tray verifier and relic labels differ')
+    content+='window.RLTray="'+encode(args.tray,32)+'";\n'
     tool=Path(args.support).read_bytes()
     extra=json.loads(Path(__file__).with_name('support_inputs.json').read_bytes())
     if json.loads(tool[8:8+int.from_bytes(tool[4:8],'little')])['names'][1:]!=[['relic',n] for n, _, _ in extra]:

@@ -13,7 +13,8 @@ def unpack(bundle, dest):
                       ("RLNoisy", "noise32.rlv"), ("RLPartial", "left.bin"),
                       ("RLPortrait", "portrait32.rlv"), ("RLBooks", "book48.rlv"),
                       ("RLDeploy", "deploy32.rlv"), ("RLRedeploy", "redeploy32.rlv"),
-                      ("RLAnchor", "anchor48.rlv"),
+                      ("RLAnchor", "anchor48.rlv"), ("RLDetail", "detail32.rlv"),
+                      ("RLClipped", "clipped32.rlv"), ("RLTray", "tray32.rlv"),
                       ("RLSupport", "support32.rlv"), ("RLContour", "contour.bin"),
                       ("RLCorner", "corner32.rlv")):
         target = dest / name

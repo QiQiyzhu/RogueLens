@@ -90,8 +90,147 @@ function find(image){
     if(last[0]+last[2]>w||last[1]+last[3]>h)continue;
     best={boxes,x:a,y:t,scale,bg,gain:clamp(28/gap,.78,7.2),score};
   }
+  return align(image,best||recover(image,nominal),nominal);
+}
+
+// JPEG blocks can break a vertical edge into fragments. Use the two
+// shaded margins and three broad bands in the count panel as a fallback.
+function recover({width:w,height:h,data},nominal){
+  const x0=Math.max(8,Math.floor(.014*w)),x1=Math.ceil(.48*w),y0=Math.floor(.60*h);
+  const unit=Math.max(.3,nominal);
+  const step=Math.max(1,Math.floor(1.6*unit));
+  const light=(x,y)=>data[4*(y*w+x)+1];
+  const candidates=[];
+  for(let t=y0;t<h-unit*35;t+=step){
+    for(let x=x0;x<x1;x+=step){
+      // Narrow strips to either side of the left edge. Avoid assuming
+      // the screen is 16:9 or that the game touches the bottom border.
+      const a=x-Math.round(4.5*unit),b=x+Math.round(4.5*unit);
+      const p=t+Math.round(10*unit),q=t+Math.round(26*unit);
+      const left=light(a,p),front=light(b,p);
+      if(left>39||front>88||front<left+1||front<1.25*left||front>11&&(front<left+3||front<1.40*left))continue;
+      const left2=light(a,q),front2=light(b,q);
+      if(Math.abs(left2-left)>7||Math.abs(front2-front)>9||front2<left2+1||front2>11&&front2<left2+3)continue;
+      if(light(b,t-Math.round(3*unit))>left+Math.max(3,(front-left)*.43))continue;
+      const gap=front+front2-left-left2;
+      if(light(b,t+Math.round(3*unit))<left+.17*gap)continue;
+      if(Math.max(light(x+Math.round(34*unit),p),light(x+Math.round(38*unit),p),
+         light(x+Math.round(48*unit),q))<front+Math.max(3,(front-left)*.55))continue;
+      candidates.push([x,t,left,front]);
+      if(candidates.length>6200)return null;
+    }
+  }
+  let best=null;
+  for(const [x,t,bg0,panel0] of candidates){
+    const min=Math.max(24,Math.round(48*unit));
+    const max=Math.min(Math.ceil(103*unit),Math.floor((w-x)*.27),Math.floor((h-t)*1.32));
+    for(let k=min;k<=max;k+=Math.max(1,Math.floor(unit*.86))){
+      const s=k/92;
+      const at=(u,v)=>light(x+Math.round(u*s),t+Math.round(v*s));
+      const gap0=panel0-bg0;
+      if(at(86,22)<bg0+.46*gap0||at(98,25)>bg0+.70*gap0||at(4,71)>bg0+.58*gap0)continue;
+      if(at(51,9)<panel0+gap0*.40||at(47,29)<panel0+gap0*.1)continue;
+      const panel=[],outside=[];
+      for(const y of [7,15,23,35,46,58]){
+        panel.push(at(5,y),at(86,y));
+        outside.push(at(-6,y),at(96,y),at(341,y));
+      }
+      for(const u of [4,14,29,45,62,75,86]){
+        outside.push(at(u,-5),at(u,71));
+      }
+      const bg=median(outside),shade=median(panel),gap=shade-bg;
+      if(gap<2||gap>50||bg>36||shade<1.38*bg||shade>4*bg+6)continue;
+      const error=(v,ref)=>Math.min(1,Math.abs(v-ref)/gap);
+      const noise=outside.reduce((z,v)=>z+error(v,bg),0)/outside.length+
+        panel.reduce((z,v)=>z+error(v,shade),0)/panel.length;
+      if(!Number.isFinite(noise)||noise>.72)continue;
+      const bands=[0,0,0];
+      let bright=0,all=0;
+      for(let u=18;u<75;u+=3)for(let v=3;v<61;v+=3){
+        const val=(at(u,v)-shade)/gap;
+        if(val>.64)bands[v<21?0:v<42?1:2]++;
+        if(val>2.9)bright++;
+        all++;
+      }
+      if(bands[0]<57||bands[1]<35||bands[2]<29||bright<6||bright>all*.6)continue;
+      // Score both edges, even for dimmed windows. A single dark strip
+      // beside a white title is not evidence of a four-slot tray.
+      let edge=0;
+      const d=Math.max(1,Math.round(s*2));
+      for(let y=4;y<65;y+=4){
+        const r=t+Math.round(y*s);
+        edge+=error(light(x-d,r),bg)+error(light(x+d-1,r),shade);
+        edge+=error(light(x+k-1+d,r),bg)+error(light(x+k-d,r),shade);
+      }
+      for(let u=4;u<89;u+=7){
+        const c=x+Math.round(u*s);
+        edge+=error(light(c,t-d),bg)+error(light(c,t+Math.round(66*s)+d-1),bg);
+      }
+      edge/=90;
+      const score=1-.57*noise-.62*edge-.095*Math.abs(s/unit-1);
+      // Only allow weak edges where compression and a dim overlay
+      // leave little dynamic range. Other panels often have a clear
+      // vertical step without the counter's surrounding dark strips.
+      const dim=unit<.7&&gap<=11&&bg<=9;
+      if(score<(dim?.40:.56)||best&&best.score>=score)continue;
+      const scale=s;
+      const boxes=Array.from({length:4},(_,i)=>[
+        x+(97+62.45*i)*scale,t+3*scale,59.5*scale,59.5*scale
+      ]);
+      if(boxes[3][0]+boxes[3][2]>w)continue;
+      best={boxes,x,y:t,scale,bg,gain:clamp(28/gap,.78,7.2),score,recovered:true};
+    }
+  }
   return best;
 }
+
+
+// Estimate the fractional panel extent from its unprinted left and right
+// margins. A one-pixel width error moves the far icon by several pixels.
+function align(image,bar,nominal){
+  if(!bar||bar.score>.996&&!bar.recovered)return bar;
+  const {width:w,height:h,data}=image;
+  const {x,y,scale:s,bg}=bar,gap=28/bar.gain;
+  const light=(i,j)=>data[4*(clamp(j,0,h-1)*w+clamp(i,0,w-1))+1];
+  function side(pos,start){
+    let candidates=[];
+    for(let v=6;v<=60;v+=3){
+      const j=Math.floor(y+s*v),l=Math.round(pos-6*s),r=Math.round(pos+6*s);
+      let value=l;
+      for(let i=l;i<r;i++){
+        const a=clamp((light(i,j)-bg)/gap,0,1);
+        value+=start?1-a:a;
+      }
+      candidates.push(value);
+    }
+    return median(candidates);
+  }
+  const a=side(x,true),b=side(x+92*s,false);
+  function row(pos,start){
+    const out=[];
+    for(const u of [3,5,7,9,83,85,87,89]){
+      const i=Math.floor(a+u*(b-a)/92),top=Math.round(pos-6*s),last=Math.round(pos+6*s);
+      let value=top;
+      for(let j=top;j<last;j++){
+        const frac=clamp((light(i,j)-bg)/gap,0,1);
+        value+=start?1-frac:frac;
+      }
+      out.push(value);
+    }
+    return median(out);
+  }
+  const top=row(y,true),bottom=row(y+66*s,false);
+  const sw=(b-a)/92,sh=(bottom-top)/66;
+  let scale=(3*sw+2*sh)/5;
+  if(Math.abs(scale/s-1)>.12)return bar;
+  if(Math.abs(nominal/scale-1)<.02||Math.abs(nominal/scale-1)<.055&&
+    Math.abs((a+b)/2-180*nominal)<4.6*nominal&&Math.abs(h-top-75*nominal)<3.2*nominal)scale=nominal;
+  const left=(a+b-92*scale)/2,t=(top+bottom-66*scale)/2;
+  if(left<0||left+345*scale>w||t<0||t+66*scale>h)return bar;
+  const boxes=Array.from({length:4},(_,i)=>[left+(97+62.45*i)*scale,t+3*scale,59.5*scale,59.5*scale]);
+  return {...bar,boxes,x:left,y:t,scale};
+}
+
 
 // Only normalize local inference tensors. Do not brighten the user's preview.
 // Restore the known darkening, without attempting to invent the missing pixels.
@@ -204,7 +343,50 @@ function review(items){
   return {items:top>=.82?items:[],accepted:false,obscured:true,clear,
     reason:top<.82?'只露出部分图标，建议展开后重截':clear?'右侧遮挡，候选需手选':'露出部分相似，需手选或重截'};
 }
-const api={find,readPixels,digest,decode,partial,review};
+
+
+// The right edge of the last slot fades under the next control. Never
+// preselect it. A strong partial hash can stand alone. Otherwise ask an
+// independently trained reader about weak or conflicting silhouettes.
+function suggest(items,clip,check){
+  const prev=review(items);
+  if(!clip||prev.clear)return prev;
+  const unseen={...prev,items:[],reason:'右侧露出的部分不足，请展开藏品后重截'};
+  const top=items[0];
+  if(!top||!clip.name||top.score<.64||clip.similarity<.42)return unseen;
+  if(top.score<.80&&clip.similarity<.59)return unseen;
+  const named=items.find(x=>x.name===clip.name);
+  const second=check&&check.name===clip.name&&check.similarity>=.35&&check.votes>=2;
+  const strong=clip.similarity>=.62&&clip.margin>=.17&&clip.votes===3;
+  const close=clip.name.includes('-')||clip.name.startsWith('论断：');
+  if(close&&(clip.margin<.065||clip.votes<2))return unseen;
+  if(named===top&&second&&top.score>=.74&&clip.votes>=2)return {...prev,items,reason:'右侧遮挡，请核对图标'};
+  if(clip.votes<2||clip.margin<.055||clip.similarity<.49)return unseen;
+  if(!named&&!second&&!strong||!strong&&named!==top&&!second&&clip.similarity<.56)return unseen;
+  const lead={kind:'relic',name:clip.name,score:named?.score??clip.similarity};
+  return {items:[lead,...items.filter(t=>t!==named)].slice(0,3),accepted:false,obscured:true,clear:false,
+    reason:'右侧遮挡，候选需手选'};
+}
+
+function identify(index,cell,vision,clipped,anchor,items=partial(index,cell.image)){
+  const base=review(items);
+  if(!clipped||!anchor||!items.length||base.clear)return base;
+  const hint=vision.evidence(clipped,cell.image,cell.rect);
+  const check=hint.name&&hint.similarity>=.42?vision.evidence(anchor,cell.image,cell.rect):null;
+  return suggest(items,hint,check);
+}
+
+// Recovered edges can locate a slot for manual review even if the geometry
+// cannot support preselection. This applies to both live and pasted screens.
+function uncertain(bar){
+  return !!(bar?.recovered&&(bar.score<.60||bar.scale<.39));
+}
+function guard(bar,result){
+  if(!uncertain(bar)||!result.accepted)return result;
+  return {...result,accepted:false,reason:'底栏边缘模糊，请逐格核对'};
+}
+
+const api={find,guard,uncertain,readPixels,digest,decode,partial,review,suggest,identify};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.LensBelt=api;
 })(globalThis);

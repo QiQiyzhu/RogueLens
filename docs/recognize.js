@@ -224,7 +224,8 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
         if(!running(ticket))return;
         const h=hits[j];
         const pixels=belt?B.readPixels(input,belt,j):C.faceInput(input,h);
-        const result=classify(kind,pixels);
+        const reading=classify(kind,pixels);
+        const result=belt?B.guard(belt,V.readShelf(reading,pixels,checks)):reading;
         readings.push(describe(h,result,kind,false));
         await new Promise(resolve=>setTimeout(resolve,0));
       }
@@ -235,6 +236,7 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
       $('walkCount').textContent='第 '+ticket.frames+' 帧 · 已暂存 '+group.total;
       $('walkNames').textContent=recruit?'招募页已跳过，请切到编队。'
         :!hits.length?(kind==='relic'?'未定位到底栏，请露出完整画面。':'没有完整横卡，请停在编队页。')
+        :B.uncertain(belt)?'底栏边缘不清，已暂停暂存。请露出完整底栏或切换到单帧核对。'
         :group.duplicates&&kind==='operator'?'已跳过 '+group.duplicates+' 个重复名称。队伍中同名干员只计一人，请单帧核对。'
         :group.added?'已暂存 '+group.added+' 项，可继续翻页。'
         :group.eligible?'这帧有 '+group.eligible+' 个高分项。等下一帧核对，或已暂存。':'未发现可暂存的新项。';
@@ -326,7 +328,10 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
       const names=[...expert.names.slice(1),...support.names.slice(1)].map(x=>x[1]);
       const map=window.LensContour.decode(Uint8Array.from(atob(window.RLContour),c=>c.charCodeAt(0)),names);
       const corner=window.RLCorner?V.load(Uint8Array.from(atob(window.RLCorner),c=>c.charCodeAt(0))):null;
-      checks={support,map,corner};
+      const detail=window.RLDetail?V.load(Uint8Array.from(atob(window.RLDetail),c=>c.charCodeAt(0))):null;
+      const clipped=window.RLClipped?V.load(Uint8Array.from(atob(window.RLClipped),c=>c.charCodeAt(0))):null;
+      const tray=window.RLTray?V.load(Uint8Array.from(atob(window.RLTray),c=>c.charCodeAt(0))):null;
+      checks={support,map,corner,detail,clipped,tray};
     }
     if(isItem&&!partial&&window.RLPartial)partial=B.decode(Uint8Array.from(atob(window.RLPartial),c=>c.charCodeAt(0)),expert.names.slice(1).map(x=>x[1]));
   }
@@ -480,7 +485,7 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
       cards:'在编队或招募界面截全图。自动找等级圆环，部分露出的卡片可能跳过。',
       grid:'框住等距头像，填行列。请避开干员名和技能栏。',
       items:'框住藏品矩阵。每格只放一枚图标，尽量去掉文字和边距。',
-      belt:'自动定位底栏与校正亮度。只看到半个图标时，请展开收藏品或手选候选。',
+      belt:'自动定位底栏并校正亮度。右侧遮挡格仅列候选，点开选择或展开藏品后重截。',
       offers:'请截完整的「灵光乍现」双卡页或「失与得」交换页，保留底栏。奖励只能选一件。',
       loot:'适合「若有所悟」中央奖励。其他位置可直接重画选框。'
     })[layout.value];
@@ -621,9 +626,10 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
         const crop=auto?C.faceInput(data,h):shelf?B.readPixels(data,shelf,i):{image:data,rect:h.box};
         let result;
         if(shelf&&i===3){
-          result=B.review(B.partial(partial,crop.image));
+          result=B.identify(partial,crop,V,checks?.clipped,anchor);
         }else if(readKind==='relic'){
           result=classify(readKind,crop);
+          if(shelf)result=B.guard(shelf,V.readShelf(result,crop,checks));
           if(layout.value==='belt'&&!shelf&&!manualBelt){
             result={...result,accepted:false,reason:'请核对底栏位置'};
           }
@@ -652,12 +658,13 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     const row=(r,i)=>{
       const {h,result,first,multi,tier,candidate,chosen,inconsistent}=r;
       const tip=tier?'N'+tier.d+' 推定「'+tier.name+'」'+(tier.clash?' · 与已选版本不同，请手选':tier.allow?'':' · 请核对'):(multi?'强化版本需手选':null);
-      const hints=[choosing()&&first&&!result.accepted?'首选「'+(tier?.name||first)+'」':null,RT.support.has(first)?items.get(first).usage+' · 仅可持有一种支援':null,!first&&result.items.length?'匹配分过低，请重框或手填':null,candidate?'招募候选':null,tip,inconsistent?'等级超限':null,
+      const hints=[kind==='relic'&&first&&!result.accepted&&!tier?'图形首选「'+first+'」':null,RT.support.has(first)?items.get(first).usage+' · 仅可持有一种支援':null,!first&&result.items.length?'匹配分过低，请重框或手填':null,candidate?'招募候选':null,tip,inconsistent?'等级超限':null,
         !result.accepted&&(!result.items.length||first)?result.reason:null,
         kind==='operator'&&session.squad.includes(first)?'已在队伍':kind==='relic'&&session.relics.includes(tier?.name||first)?'已有':null];
       const options=[];
       const manualChoice=result.obscured||(!result.accepted&&kind==='relic');
       for(const item of result.items){
+        if(item!==result.items[0]&&Math.round(item.score*100)===0)continue;
         const list=kind==='operator'?[item.name]:[...(families.get(item.name)||[])];
         const best=kind==='relic'?tiers.expected(item.name,session.d):null;
         if(best)list.sort((a,b)=>Number(b===best)-Number(a===best));
@@ -682,6 +689,7 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     $('emptyResults').hidden=true;
     $('filterChosen').hidden=!found.some(c=>c.h.selected)||recruiting;
     const info=isOffer()?choosing()?'二选一 · 两边都可预览。请核对名称，再点所选奖励前的圆钮，只加入已收下的一件。':'失与得 · 勾选的是现有藏品。只补录勾选项，不推断交换结果。'
+      :B.uncertain(shelf)?'检测到模糊底栏，候选需逐格手选。可换原图或展开藏品后框选。'
       :shelf?'已定位底栏'+(shelf.gain>1.3?'，已校正暗色遮罩':'')+'。末格仅供手选，其余藏品请展开后框选。'
       :layout.value==='belt'&&!manualBelt?'未确认底栏位置，暂不预选。可重画四格范围再识别。'
       :'同系列只保留你选的版本。分数不代表正确概率。遮挡时请框选完整图标或手填。';

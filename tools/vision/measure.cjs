@@ -1,6 +1,6 @@
 'use strict'
 const fs=require('node:fs')
-const [runtime,file,log,expertFile,noisyFile,portraitFile,booksFile,anchorFile,supportFile,contourFile,cornerFile]=process.argv.slice(2)
+const [runtime,file,log,expertFile,noisyFile,portraitFile,booksFile,anchorFile,supportFile,contourFile,cornerFile,detailFile]=process.argv.slice(2)
 const V=require(runtime)
 const model=V.load(fs.readFileSync(file))
 const expert=expertFile?V.load(fs.readFileSync(expertFile)):null
@@ -14,7 +14,8 @@ if(contourFile){
   const names=[...expert.names.slice(1),...support.names.slice(1)].map(x=>x[1])
   const map=require('../../docs/relic-shape').decode(fs.readFileSync(contourFile),names)
   const corner=cornerFile?V.load(fs.readFileSync(cornerFile)):null
-  checks={support,map,corner}
+  const detail=detailFile?V.load(fs.readFileSync(detailFile)):null
+  checks={support,map,corner,detail}
 }
 const out=fs.createWriteStream(log)
 const stats={}

@@ -15,13 +15,19 @@ test('图形校验覆盖 290 个藏品本体与 6 种支援。相似图标保留
   assert.deepEqual(extra,T.devices.map(q=>q.name))
   assert.equal(labels.length,290)
   assert.deepEqual(read(RLAnchor).names.slice(1).map(q=>q[1]),labels)
+  for(const net of [RLDetail,RLClipped,RLTray]){
+    const model=read(net)
+    assert.equal(model.side,32)
+    assert.deepEqual(model.names,read(RLRelics).names)
+  }
   assert.equal(read(RLCorner).names.length,9)
   const map=C.decode(binary(RLContour),labels.concat(extra))
   assert.equal(map.size,296)
   assert.throws(()=>C.decode(binary(RLContour).subarray(3),labels.concat(extra)))
   assert.throws(()=>C.decode(binary(RLContour),labels.concat(extra.slice(1),labels[0])))
   const known=Array.from(map).filter(([,row])=>row.tone[25])
-  assert.equal(known.length,11)
+  assert.equal(known.length,12)
+  assert.ok(known.some(([name])=>name==='国王的延伸'))
   const pick={accepted:true,items:[{name:known[0][0],score:.99}]}
   const reject=C.review(pick,{collision:true},64)
   assert.equal(reject.accepted,false)
