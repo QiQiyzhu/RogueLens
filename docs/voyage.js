@@ -2,7 +2,7 @@
 'use strict';
 
 // One entry per exploration. Stage clears are receipts, never independent runs.
-const BUILD='0.30.0';
+const BUILD='0.31.0';
 const H=typeof module==='object'&&module.exports?require('./record-terms'):root.RLHistoryTerms;
 function tailChoice(rolling,karma,dual){
   const title=H.titles[4*Number(karma)+2*Number(rolling)+Number(!dual)];

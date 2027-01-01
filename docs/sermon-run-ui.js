@@ -118,57 +118,79 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
       worker.postMessage({ctx,z,options,sweep,guide:expert,changes,bolt});
     }catch{fallback();}
   }
-  function current(t){
-    const r=selection();
-    if(!r)return null;
-    const at=t-z.k.debut,now=Math.min(at,r.until);
-    const segment=r.life.findLast(([q])=>q<=now);
-    const hp=segment?.[1]??ctx.enemy.health;
-    const done=r.fall!=null&&at>=r.fall;
-    const live=r.patients.filter(p=>p.t<=now&&now<p.stop);
-    const amount=F.D.fire.resistance**live.length;
-    const next=r.actions.find(o=>o.t>at&&(!r.rear||o.t<=r.rear.critical));
-    const entries=r.actions.filter(q=>!q.manual&&q.t<=now)
-      .map(q=>({t:q.t,value:-q.cost})).concat(r.income.filter(q=>q.t<=now&&options.credit!==false&&!r.conservative).map(q=>({t:q.t,value:q.amount})));
-    entries.sort((a,b)=>a.t-b.t||b.value-a.value);
-    let dp=info().initial,last=-info().prelude;
-    function advance(t){
-      dp=Math.min(z.plan.cfg.wallet.cap,dp+Math.max(0,t-last)*info().rate/F.FPS);
-      last=t;
+  // The chained view uses its own re-timed ferry manifest and card prices.
+  // Both views read the same hits, pauses, life curve and skill windows.
+  function playback(get){
+    function current(t){
+      const {ctx,z,info,options,pick,r}=get();
+      if(!r)return null;
+      const at=t-z.k.debut,now=Math.min(at,r.until);
+      const segment=r.life.findLast(([q])=>q<=now);
+      const hp=segment?.[1]??ctx.enemy.health;
+      const done=r.fall!=null&&at>=r.fall;
+      const live=r.patients.filter(p=>p.t<=now&&now<p.stop);
+      const amount=F.D.fire.resistance**live.length;
+      const next=r.actions.find(o=>o.t>at&&(!r.rear||o.t<=r.rear.critical));
+      const entries=r.actions.filter(q=>!q.manual&&q.t<=now)
+        .map(q=>({t:q.t,value:-q.cost})).concat(r.income.filter(q=>q.t<=now&&options.credit!==false&&!r.conservative).map(q=>({t:q.t,value:q.amount})));
+      entries.sort((a,b)=>a.t-b.t||b.value-a.value);
+      let dp=info.initial,last=-info.prelude;
+      function advance(t){
+        dp=Math.min(z.plan.cfg.wallet.cap,dp+Math.max(0,t-last)*info.rate/F.FPS);
+        last=t;
+      }
+      for(const q of entries){advance(q.t);dp=Math.min(z.plan.cfg.wallet.cap,dp+q.value);}
+      advance(now);
+      const left=r.released?r.threat.units.filter(q=>aliveAt(q,now)).length:0;
+      return {at,now,hp,live,done,amount,next,left,dp:Math.floor(dp+1e-7),over:at>r.until};
     }
-    for(const q of entries){advance(q.t);dp=Math.min(z.plan.cfg.wallet.cap,dp+q.value);}
-    advance(now);
-    const left=r.released?r.threat.units.filter(q=>aliveAt(q,now)).length:0;
-    return {at,now,hp,live,done,amount,next,left,dp:Math.floor(dp+1e-7),over:at>r.until};
-  }
-  function stage(t){
-    const r=selection();
-    if(!r)return null;
-    const now=Math.min(t-z.k.debut,r.until);
-    const list=[];
-    for(const [i,p] of r.rows.entries()){
-      const cast=p.casts.find(q=>q.start<=now&&now<q.stop);
-      const deployed=now>=p.at&&(p.end==null||now<p.end);
-      const shift=!!cast&&p.kind==='melt';
-      const key=shift?p.core.key:p.key;
-      const pos=shift?p.core.pos:p.pos;
-      const glyph=i===pick&&!shift?P.ARROW[p.dir]:i+1;
-      const shape=new Set(cast?p.active:p.idle);
-      list.push({key,pos,deployed,cast,shift,i,glyph,shape,pick:i===pick,core:p.core,pastCore:p.casts.some(q=>q.start<=now)});
+    function stage(t){
+      const {ctx,z,info,options,pick,r}=get();
+      if(!r)return null;
+      const now=Math.min(t-z.k.debut,r.until);
+      const list=[];
+      for(const [i,p] of r.rows.entries()){
+        const cast=p.casts.find(q=>q.start<=now&&now<q.stop);
+        const deployed=now>=p.at&&(p.end==null||now<p.end);
+        const shift=!!cast&&p.kind==='melt';
+        const key=shift?p.core.key:p.key;
+        const pos=shift?p.core.pos:p.pos;
+        const glyph=i===pick&&!shift?P.ARROW[p.dir]:i+1;
+        const shape=new Set(cast?p.active:p.idle);
+        list.push({key,pos,deployed,cast,shift,i,glyph,shape,pick:i===pick,core:p.core,pastCore:p.casts.some(q=>q.start<=now)});
+      }
+      return list;
     }
-    return list;
+    function lookup(v,t){
+      const {ctx,z,info,options,pick,r}=get();
+      if(!r||v.phase!==2)return t;
+      const elapsed=t-z.k.debut;
+      if(r.rear&&v.r.enemy.name==='托生莲座')return null;
+      if(r.fall!=null&&v.shift>z.k.debut+r.fall)return null;
+      const q=r.threat.units.find(p=>!p.parent&&p.name===v.r.enemy.name&&p.start===S.coord(v.r.start)&&p.at===v.at-z.k.debut);
+      if(!q)return t;
+      if(!aliveAt(q,elapsed))return null;
+      return t-q.pauses.reduce((n,[a,b])=>n+Math.max(0,Math.min(b,elapsed+1)-a),0);
+    }
+    function inFlight(t){
+      const {ctx,z,info,options,pick,r}=get();
+      if(!r?.released)return [];
+      const now=Math.min(t-z.k.debut,r.until),out=[];
+      if(r.threat.ride){
+        const pos=window.LensSermonRear.seatPosition(ctx,r,now);
+        if(pos)out.push({r:{id:'lateSeat',ride:true},pos});
+      }
+      for(const q of r.threat.units){
+        if(!q.parent||!aliveAt(q,now))continue;
+        const elapsed=now-q.pauses.reduce((n,[a,b])=>n+Math.max(0,Math.min(b,now+1)-a),0);
+        const pos=window.LensSermon.where(q.route,elapsed);
+        if(pos)out.push({r:{id:'shard'+q.id},pos});
+      }
+      return out;
+    }
+    return {current,stage,lookup,inFlight,selection:()=>get().r};
   }
-  function lookup(v,t){
-    const r=selection();
-    if(!r||v.phase!==2)return t;
-    const elapsed=t-z.k.debut;
-    if(r.rear&&v.r.enemy.name==='托生莲座')return null;
-    if(r.fall!=null&&v.shift>z.k.debut+r.fall)return null;
-    const q=r.threat.units.find(p=>!p.parent&&p.name===v.r.enemy.name&&p.start===S.coord(v.r.start)&&p.at===v.at-z.k.debut);
-    if(!q)return t;
-    if(!aliveAt(q,elapsed))return null;
-    return t-q.pauses.reduce((n,[a,b])=>n+Math.max(0,Math.min(b,elapsed+1)-a),0);
-  }
+  const {current,stage,lookup,inFlight}=playback(()=>({ctx,z,info:info(),options,pick,r:selection()}));
   function graph(s){
     const r=selection();
     if(r.sweep&&(!r.rear||r.released)&&(pane!=='guide'&&pane!=='bolt'||s.now>=fr(20)&&r.released))return tailGraph(s,r);
@@ -201,22 +223,6 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     return q.at<=t&&(q.death==null||t<fr(q.death))&&(q.arrival==null||t<fr(q.arrival));
   }
   function until(q){return q.death!=null?fr(q.death):q.arrival!=null?fr(q.arrival):null;}
-  function inFlight(t){
-    const r=selection();
-    if(!r?.released)return [];
-    const now=Math.min(t-z.k.debut,r.until),out=[];
-    if(r.threat.ride){
-      const pos=window.LensSermonRear.seatPosition(ctx,r,now);
-      if(pos)out.push({r:{id:'lateSeat',ride:true},pos});
-    }
-    for(const q of r.threat.units){
-      if(!q.parent||!aliveAt(q,now))continue;
-      const elapsed=now-q.pauses.reduce((n,[a,b])=>n+Math.max(0,Math.min(b,now+1)-a),0);
-      const pos=window.LensSermon.where(q.route,elapsed);
-      if(pos)out.push({r:{id:'shard'+q.id},pos});
-    }
-    return out;
-  }
   function focusFinish(){
     const r=selection();
     if(!r?.sweep)return;
@@ -718,5 +724,5 @@ window.LensSermonRunUI=function({$,esc,btn,number,check,stats,part,note,warn,fmt
     else options[key]=v;
     invalidate();draw();return true;
   }
-  return {presets,bind,init,clear,start,action,edit,panel,beam,selection,current,stage,graph,summary,lookup,inFlight};
+  return {presets,bind,init,clear,start,action,edit,panel,beam,playback,selection,current,stage,graph,summary,lookup,inFlight};
 };

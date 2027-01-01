@@ -181,7 +181,7 @@ window.LensSermonBindUI=function({esc,btn,group,part,note,warn,ft,sec,pct,num,mo
       ${group('fbPane',['逐手','时机对照','束缚记录'],pane)}
       ${unknown.length?warn('练度待核　'+esc([...new Set(unknown)].join('、'))):''}
       ${[instructions,comparison,records][pane]()}
-      ${note('单次模拟只算到 50%。开场按当前压血排法。未把随机落雷、全部杂兵或后续船次计为通过。')}
+      ${note('只算到 50%，假定圣杯已清。点「两条命 → 圣杯」核对保护圈。未计随机落雷、完整清杂或后续船次。')}
     </div>`;
   }
   function action(k,v){

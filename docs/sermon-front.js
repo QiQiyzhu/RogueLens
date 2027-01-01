@@ -13,6 +13,7 @@ const N=node?require('./sermon-run'):root.LensSermonRun;
 const L=node?require('./lotus'):root.LensLotus;
 const V=node?require('./crown-truth'):root.LensCrownTruth;
 const G=node?require('./sermon-field'):root.LensSermonField;
+const Cup=node?require('./sermon-cup'):root.LensSermonCup;
 const {D,fr,FPS}=node?require('./ferry'):root.LensFerry;
 
 const eps=1e-8,sec=t=>t/FPS;
@@ -352,10 +353,12 @@ function trial(set,order,over={},route=null){
   const ledger=new Map(moves.map(m=>[m,{sum:0,hits:0,phases:zeros(),types:allDamage(),
     first:null,last:null}]));
   const strikes=[];
+  const shield=cfg.cups&&!ctx.enemy.flying?Cup.field(k,cfg.cups):null;
   function log(t,p,type,amount,foe){
     const part=rows[road.ticks[t]];
     const u=ledger.get(p.m);
     if(!part||!foe.pos||!u)throw Error('Hit without an active attack window');
+    if(shield)amount=shield.split(t,foe.pos,amount,p.u.name,type);
     const credit=Math.min(amount,Math.max(0,part.target-part.paid));
     part.sum+=amount;part.types[type]+=amount;part.count++;part.first??=t;
     part.paid+=credit;
@@ -405,7 +408,7 @@ function trial(set,order,over={},route=null){
     const u=p.u,m=p.m,entry=ledger.get(m);
     return {...entry,name:u.name,at:p.at,key:m.key,label:m.label,dir:m.dir,kind:p.kind,
       idleOnly:!m.spec.canPress&&!!u.skill,casts:p.casts.map(c=>({t:fr(c.at),
-        end:c.end==null?null:fr(c.end),hits:c.hits,key:c.key,why:c.why})),
+        end:c.end==null?null:fr(c.end),hits:c.hits,key:c.key,why:c.why,charged:c.charged})),
       lost:p.lost,hp:Math.max(0,p.hp),forced:!!p.forced,death:p.dead?fr(p.end):null,
       off:p.end==null?null:fr(p.end),fallsTo:p.fallsTo,guard:!!m.guard};
   });
@@ -422,6 +425,7 @@ function trial(set,order,over={},route=null){
   const spent=build.rows.filter(e=>e.kind==='unit'||e.kind==='help'||e.kind==='core').reduce((n,e)=>n+e.price,0);
   const fires=fire.report();
   return {order,build,raw,paid,first,spent,rows,all,fires,strikes,events:timeline.events,
+    shield:shield?.summary,
     present:shot.party.filter(p=>p.up).length,leak,trace,minimum:Math.min(...rows.map(v=>v.share)),
     ok:first==null&&build.ok&&leak==null&&!set.guard?.concealed.length};
 }
@@ -470,7 +474,7 @@ function better(a,b){
     (a.met??Infinity)-(b.met??Infinity)||b.raw-a.raw||b.low-a.low||a.cost-b.cost;
 }
 function choose(set,notify=()=>{}){
-  const limit=Math.floor(num(set.opts.helpers,0,2,2));
+  const limit=Math.floor(num(set.opts.helpers,0,3,2));
   const skip=new Set(set.opts.skip||[]);
   const log=[],cache=new Map();
   let calls=0,rejected=0;
@@ -557,6 +561,31 @@ function choose(set,notify=()=>{}){
       if(r)log.push(r);
     }
   }
+
+  // If asked for a third early passenger, test extra coverage on the
+  // strongest pairs before spending the last slot. Use exactly the same
+  // five checks on the pair alone and on each viable extension.
+  if(limit===3){
+    const leaders=log.filter(o=>o.loans===2).sort(better).slice(0,2);
+    for(const lead of leaders){
+      const base=restore(set,lead.order,loans);
+      if(!base)continue;
+      const guards=base.filter(m=>m.loan);
+      for(const h of loans){
+        const name=h.spec.u.name;
+        if(h.reason||skip.has(name)||base.some(m=>m.name===name))continue;
+        const ord=[];
+        for(const move of orient(helpers(set,h),12)){
+          if(N.conflict(base,move))continue;
+          const ready=arrange(set,core,[...guards,move]);
+          if(ready.length<=base.length)continue;
+          const a=run(ready,true);
+          if(a)ord.push(a);
+        }
+        for(const item of ord.sort(better).slice(0,4))log.push(item);
+      }
+    }
+  }
   log.sort(better);
   const winner=best([regular,...log]);
   return output(winner===regular?regular:run(restore(set,winner.order,loans)));
@@ -596,6 +625,31 @@ function follow(set,stack,over={}){
   if(result.rows[0].met!==a.met)return keep('校时后首次命中血线的帧变化，保留原时间对照');
   return {set:changed,result,base,stable:true,why:'',adjust:old.first-k.first};
 }
+
+function audition(set,items){
+  if(set.opts.helpers!==3)return;
+  const checks=[[.4,.25,false],[1.1,.35,false],[1.85,.4,false],[.55,.3,true],[1.5,.4,true]];
+  const floor=set.opts.delay||0;
+  for(const q of items){
+    if(q.met==null||!q.ok)continue;
+    const order=restore(set,q.order);
+    if(!order)continue;
+    let reaches=0,paid=0;
+    for(const [plus,tap,roundUp] of checks){
+      const r=trial(set,order,{delay:Math.min(3,floor+plus),tap,roundUp,firstOnly:true});
+      if(r.build.ok){
+        reaches+=+(r.rows[0].met!=null);
+        paid+=r.rows[0].paid;
+      }
+    }
+    q.checks={reaches,paid,total:checks.length};
+  }
+}
+function reliable(a,b){
+  const d=better(a,b);
+  if(!a.checks||!b.checks)return d;
+  return b.checks.reaches-a.checks.reaches||b.checks.paid-a.checks.paid||d;
+}
 function report(set,notify){
   const search=choose(set,notify);
   const choices=[search.regular,search.top,...search.variants];
@@ -612,7 +666,9 @@ function report(set,notify){
       name:p.order.filter(m=>m.help).map(m=>m.name).join(' + ')||'仅留守',
       next:r.rows[1].paid,budget:r.build.finish,after:r.first});
   }
-  const bestIndex=items.reduce((j,q,i)=>better(q,items[j])<0?i:j,0);
+  audition(set,items);
+  if(set.opts.helpers===3)items.splice(1,items.length-1,...items.slice(1).sort(reliable));
+  const bestIndex=items.reduce((j,q,i)=>reliable(q,items[j])<0?i:j,0);
   return {...search,items,bestIndex};
 }
 function actions(plan){

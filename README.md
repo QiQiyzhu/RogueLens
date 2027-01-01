@@ -15,6 +15,7 @@
 | 在失与得交出哪一件损失小 | [交换前看部署位、费用和个人属性](https://qiqiyzhu.github.io/RogueLens/#demo=exchange) |
 | 怎么让识图按难度选对强化版 | [从本机读藏品和支援道具](https://qiqiyzhu.github.io/RogueLens/#demo=belt) · [看复核结果](VISION.md#藏品识别复核) |
 | 以前的 N18 最常在哪关失利 | [用历史记录找练习重点](https://qiqiyzhu.github.io/RogueLens/#demo=history) |
+| 50% 后阿米娅该留还是送，转场能下几人 | [授法 · 两条生命联排与截图核费](https://qiqiyzhu.github.io/RogueLens/#demo=chain) |
 | 首船离场后，伊桑朝哪边，Mon3tr 何时回场 | [授法 · 束缚、避火和第二趟](https://qiqiyzhu.github.io/RogueLens/#demo=bind) |
 | 开场谁先上，何时撤了还能赶上自己的船 | [授法 · 逐段压血、费用和再部署](https://qiqiyzhu.github.io/RogueLens/#demo=front) |
 | 奎隆还差几秒进门，煌什么时候放、能拖多久 | [授法 · 接敌格、逐次受击与迟放测试](https://qiqiyzhu.github.io/RogueLens/#demo=hold) |
@@ -32,6 +33,12 @@
 | 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+[从第一条生命排到决战](https://qiqiyzhu.github.io/RogueLens/#demo=chain)。在「授法 → 压血 → 两条命」先点 **圣杯**。全留场时，示例连 50% 都达不到。点「先清前 3 只」和「先清前 7 只」比较，再点上面的血线看逐手操作。这个 N18 示例用第三趟乘客蕾缪安提前补开场，50% 后把阿米娅留在岸上。第一次上 **D9 朝下**，到 25% 后撤，第二次上 **D11 朝下**。站位不合适可在「换部署」手动调整。
+
+![两条生命共用一条时间轴，点操作可定位站位与技能](media/chain.png)
+
+决战点「换部署 → 识图填费」，用刚转场、还没下人的画面核对手牌。预算、预留位、涨费和费用回收都会影响能下几人。示例在伊内丝回费后能下齐六人，取消命中回费会失手。**两条生命联排假定提前清掉关键圣杯。对空输出、完整正面交火与随机落雷还需另核，不能据此预测整局胜率。** [操作、两组对照和计帧误差](METHODS.md#两条生命联排)。
 
 [试一次 75% 后怎么接到 50%](https://qiqiyzhu.github.io/RogueLens/#demo=bind)。同一个漏船开场，把伊桑从 F11 挪到 **F10 朝左**。等奎隆传送到右边、走进 E10 再开二技能。留意 D11 上方的 C11 火。示例里等它在 180.07 秒熄灭，再把 Mon3tr 放 D11 朝下，重构体放 F11。按这条轨迹在 191.4 秒到 50%。
 

@@ -465,3 +465,51 @@
 #sPanel .fbSelect select{width:100%;min-width:0;max-width:100%;font-size:13px}
 #sPanel .fbList .fbLine{min-height:32px}
 .fbCompare button span{overflow-wrap:anywhere;white-space:normal}
+
+.fcHero{margin:10px 0 5px;padding:12px 14px;border-radius:10px;border:1px solid #376a5e;background:linear-gradient(110deg,#1a3430,#1d2a2a);display:grid;gap:10px}
+.fcHero>div:not(.fcClock){display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.fcHero span{font-size:12px;color:#b9d0cc}
+.fcHero strong{font-size:20px;font-weight:650;color:#86e7cc}
+.fcClock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#sPanel .fcClock button{display:grid;gap:3px;min-width:0;padding:5px 0;font-size:13px;background:#19272a;border-color:#3e5252;font-variant-numeric:tabular-nums}
+#sPanel .fcClock button[aria-pressed=true]{background:#284b44;border-color:#66cbb2;color:#b1ffe7}
+.fcHero.fcWarn{border-color:#825639;background:#342823}
+.fcHero.fcWarn strong,.fcTest.fcHold b,#sPanel .fcClock .fcHold{color:#ffb383}
+#sPanel .fpPanel>.sSwitch button,#sPanel .fcPanel>.sSwitch button{flex:1;padding-inline:5px;min-width:0}
+.fcTest{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid #344148;padding:8px 4px}
+.fcTest b{color:#86e7cc;font-variant-numeric:tabular-nums;font-weight:540}
+.fcDots{display:flex;gap:3px;margin:8px 0}
+.fcDots i{flex:1;background:#eb986a;height:10px;border-radius:2px}
+.fcDots i.fcOK{background:#70cfb5}
+.fcPanel progress{width:100%;margin-top:14px}
+@media(max-width:600px){
+ #sPanel .fpPanel>.sSwitch button{font-size:12px;padding-inline:2px}
+ .fcHero{padding:10px 8px}
+ #sPanel .fcClock button{font-size:11px}
+ .fcClock{gap:3px}
+ .fcHero strong{font-size:18px}
+}
+
+#sPanel button.cpDoor{display:flex;align-items:center;justify-content:space-between;width:100%;flex-wrap:wrap;gap:4px;white-space:normal;font-size:12px;padding:8px 10px;background:#302840;color:#e1ceff;border-color:#64517a}
+#sPanel button.cpDoor:hover{border-color:#bea4ec}
+.cpHero,.cpDue{display:grid;gap:6px;margin:10px 0 5px;padding:10px 12px;background:#302722;border:1px solid #825a40;border-radius:9px}
+.cpHero strong{font-size:19px;color:#ffbf87}
+.cpHero>div{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.cpHero span,.cpDue span{font-size:12px;color:#cad1d3}
+.cpHero.cpPass{background:#1c2f2c;border-color:#346554}
+.cpHero.cpPass strong{color:#87e1c6}
+.cpDue{background:#272433;border-color:#574b70}
+.cpDue b{color:#d5c0f8}
+.cpList{display:grid;gap:5px;margin:10px 0}
+.cpRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#sPanel .cpRow button:first-child{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;text-align:left;white-space:normal;gap:3px 7px}
+#sPanel .cpRow button b{font-size:13px;font-weight:570}
+#sPanel .cpRow button small{color:#bac4cf;font-size:12px;font-variant-numeric:tabular-nums}
+#sPanel .cpRow button[aria-pressed=true]:first-child{background:#30273e;border-color:#9e82cb;color:#eedfff}
+#sPanel .cpRow button.cpMark{padding-inline:10px}
+#sMap .cpRange{fill:#a787e0;fill-opacity:.065;stroke:#ab86e2;stroke-dasharray:4 4;stroke-width:1.5}
+#sMap .cpRange.cpFocus{fill-opacity:.14;stroke:#ecd3ff;stroke-width:2.3;stroke-dasharray:none}
+#sMap .mCup circle{fill:#bd99f0;stroke:#1c1526;stroke-width:1.2}
+#sMap .cpChosen circle{stroke:#fff;stroke-width:2}
+#sMap .mCup text{fill:#2c153f;font-size:12px}
+@media(max-width:600px){#sPanel .cpRow button small{font-size:11px}.cpHero,.cpDue{padding:9px}.cpHero strong{font-size:16px}}

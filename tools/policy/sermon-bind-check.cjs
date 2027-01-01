@@ -81,7 +81,7 @@ function verify(v,opts={}){
     if(hit.name!=='Mon3tr'||hit.i!==1)continue;
     assert.equal(hit.type,'true');
     assert.ok(actor.casts.some(o=>o.t<hit.t&&o.t+750>hit.t));
-    assert.ok(r.build.moves.at(-1).active.has(hit.key));
+    assert.ok(r.build.moves.filter(m=>m.name==='Mon3tr').at(-1).active.has(hit.key));
     const loss=r.fires.debuffs.some(o=>o.name===hit.name&&o.at<=hit.t&&hit.t<o.end)?.5:0;
     eq(hit.amount,Math.round(972*(4.3-loss))*2.5);
     trueHits++;
@@ -89,7 +89,9 @@ function verify(v,opts={}){
   if(v.ok){
     assert.equal(k.trips[1].start,r.rows[1].met+1);
     assert.ok(v.stable&&r.build.ok);
-    assert.equal(path.steps.at(-1).t,r.rows[1].met);
+    const last=v.last??1;
+    for(let j=0;j<=last;j++)assert.equal(k.portions[j].b,r.rows[j].met+1);
+    assert.equal(path.steps.at(-1).t,r.rows[last].met);
     assert.equal(r.rows[0].paid,427331);assert.equal(r.rows[1].paid,427330);
   }
   return {...sums,path:path.steps.length,rolls:index,trueHits};

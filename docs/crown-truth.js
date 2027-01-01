@@ -435,7 +435,7 @@ function create(party,all,places,h,plan){
     }else{
       const hit=deal(p,list[0],a,'arts',t,h);
       p.ordinary++;
-      if(p.kind==='chimera'&&p.sp<s.sp&&hit>0){
+      if(p.kind==='chimera'&&p.sp+EPS<s.sp&&hit>0){
         const elite=['精英','领袖'].includes(list[0].r.enemy.rank);
         const kill=list[0].life<=EPS?p.kit.one['amiya_t_1[kill].sp']||0:0;
         charge(p,(p.kit.one['amiya_t_1[atk].sp']||0)+(elite?p.kit.gear.sp||0:0)+kill+(p.u.field?.spHit||0));

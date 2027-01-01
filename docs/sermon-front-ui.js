@@ -1,10 +1,10 @@
 'use strict';
 window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,ft,sec,pct,num,
-    move,paint,defender}){
+    move,paint,defender,playback,hand}){
   const W=window.LensSermonFront,T=window.LensTransit,U=window.LensSermon,
     P=window.LensPlanner,S=window.LensSchedule;
   const F=window.LensFerry,{fr,FPS}=F;
-  const names=['压血','逐手','风险','调整','续接'];
+  const names=['压血','逐手','风险','调整','续接','两条命'];
   const stages=['75%','50%','25%','击倒'];
   const share=(v,n)=>pct(Math.max(0,Math.min(1,v/n)));
   const ratio=v=>v>0&&v<.0005?'&lt;0.1%':v<1&&v>.9995?'&gt;99.9%':pct(v);
@@ -13,7 +13,13 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
   const at=(t,key,title)=>btn('fpAt',code(t,key),title||ft(t));
   const medName=m=>m?m.u.name+' '+S.coord(m.pos)+P.ARROW[m.dir]:'无专职医疗';
   const continuation=window.LensSermonBindUI({esc,btn,group,part,note,warn,ft,sec,pct,num,move,paint,at});
-  const secondary=()=>slot===4?continuation.active():null;
+  const chain=window.LensSermonChainUI({$,esc,btn,number,group,stats,part,note,warn,ft,sec,pct,num,move,paint,at,playback,hand});
+  function resume(){
+    if(slot!==4&&slot!==5)return;
+    if(!continuation.active())continuation.open(view);
+    if(slot===5)chain.open(continuation.active());
+  }
+  const secondary=()=>slot===5?chain.active():slot===4?continuation.active():null;
   const active=()=>secondary()||view;
   const stock=()=>({skip:[],helpers:2,reserve:0,delay:0,tap:.3,guard:true});
   let ctx,z,cfg,set,settings,search,choice,view,r,events,slot,band,worker,task,waiting,error,delays;
@@ -23,7 +29,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     task={};
   }
   function drop(){
-    stop();continuation.clear();
+    stop();continuation.clear();chain.clear();
     error='';
     search=set=view=r=events=delays=null;
     choice=0;band=0;
@@ -36,7 +42,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     drop();ctx=c;z=y;cfg=params;slot=0;
   }
   function load(i,reset=true){
-    choice=i;continuation.clear();
+    choice=i;continuation.clear();chain.clear();
     const item=search.items[i];
     if(!item){error='当前队伍没有可复看的组合。';return;}
     view=W.follow(set,item.order,{trace:true});
@@ -46,7 +52,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
       band=0;
       const event=r.events.filter(q=>q.t<view.set.z.k.first).at(-1);
       move(event?.t??view.set.z.k.open,'');
-      if(slot===4)continuation.open(view);
+      resume();
     }
   }
   function begin(){
@@ -97,11 +103,12 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     return secondary()?.result.build.repeat?.at??view?.set.z.k.open??z.k.open;
   }
   function summary(){
+    if(slot===5&&chain.active())return chain.summary();
     if(secondary())return continuation.summary();
     if(!r)return '正在核对第一条血与送船时间';
     if(!view.stable||!r.build.ok)return '站位或费用有冲突 · 仅供对照';
     if(r.leak!=null)return '有进门风险 · 后续伤害取决于前段血线';
-    return r.first==null?'四段名义伤害够用 · 未核全图生存与清怪':
+    return r.first==null?'假定已清杯 · 四段伤害够用，未核全图生存与清怪':
       '第 '+(r.first+1)+' 段伤害不足 · 后续各段只作条件对照';
   }
 
@@ -216,7 +223,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
       <div class="sFields">
         ${number('fpMoney','开局费用',0,set.cap,set.dp)}
         ${number('fpSlots','另留部署位',0,ctx.view.cap,settings.reserve)}
-        ${number('fpLimit','最多提前用几人',0,2,settings.helpers)}
+        ${number('fpLimit','最多提前用几人',0,3,settings.helpers)}
         ${number('fpLag','开技延迟（秒）',0,3,settings.delay,.05)}
         ${number('fpTap','按键间隔（秒）',0,1.5,settings.tap,.05)}
       </div>
@@ -241,13 +248,14 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
        <p id="fpProgress">先检查船道和费用</p><progress></progress></div>
        ${note('首段达到 75% 后会用新的触发时刻重新检查船次与冷却。')}`;
     return `<div class="fpPanel">${group('fpTab',names,slot)}
-      ${[aim,sequence,risks,controls,continuation.panel][slot]()}
+      ${[aim,sequence,risks,controls,continuation.panel,chain.panel][slot]()}
     </div>`;
   }
   function rerun(){
     begin();paint(true);
   }
   function action(k,v){
+    if(slot===5&&chain.action(k,v))return true;
     if(slot===4&&continuation.action(k,v))return true;
     if(!k.startsWith('fp'))return false;
     if(k==='fpRetry'){rerun();return true;}
@@ -257,9 +265,13 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
       move(+t,id?S.coord(T.cell(+id)):'');paint(false,true);return true;
     }
     if(k==='fpTab'){
-      if(slot===4&&+v!==4)move(view.set.z.k.open,'');
+      if(slot===5&&+v!==5){
+        chain.clear();
+        move(continuation.active()?.met??view.set.z.k.open,'');
+      }
+      if(slot>=4&&+v<4)move(view.set.z.k.open,'');
       slot=+v;
-      if(slot===4)continuation.open(view);
+      resume();
     }
     if(k==='fpPick'){load(+v);slot=0;}
     if(k==='fpBand'){
@@ -276,6 +288,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
       });
       load(choice);slot=0;
     }
+    if(k==='fpThree'){settings.helpers=3;slot=5;rerun();return true;}
     if(k==='fpReset'){settings=stock();rerun();return true;}
     if(k==='fpFlag'){
       if(v==='prayer')settings.prayer=settings.prayer===false?undefined:false;
@@ -289,6 +302,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     paint(true);return true;
   }
   function edit(k,v){
+    if(slot===5&&chain.edit(k,v))return true;
     if(slot===4&&continuation.edit(k,v))return true;
     const key={fpMoney:'dp',fpSlots:'reserve',fpLimit:'helpers',fpLag:'delay',fpTap:'tap'}[k];
     if(!key)return false;
@@ -299,6 +313,7 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     const view=active(),r=view?.result;
     if(!view||!r)return null;
     const s=view.set,{k}=s.z,guard=s.guard;
+    const cups=slot===5?chain.shield(t):null;
     const marks=[];
     for(const e of r.build.rows){
       if(t<e.at||t>=e.off)continue;
@@ -323,11 +338,17 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     const mobile=t>=k.open&&p&&!p.hidden;
     const visible=mobile?p.pos:t<k.open?U.position(ctx,k,t):null;
     const live=r.fires.patients.filter(q=>q.t<=t&&t<q.stop);
-    return {marks,live,position:visible,leak:r.leak!=null&&t>=r.leak,status:cursor?.kind};
+    return {marks,cups,live,position:visible,leak:r.leak!=null&&t>=r.leak,status:cursor?.kind};
   }
-  function tile(){paint(false,true);}
+  function tile(name,t){
+    if(slot===5)chain.tile(name,t);
+    paint(false,true);
+  }
   function legend(t,focus){
     const view=active(),r=view.result;
+    const cup=slot===5&&chain.guardGraph(t);
+    if(cup)return cup;
+    if(slot===5&&view.ending&&t>=view.set.z.k.ko)return chain.legend(t,focus);
     const next=(view.events||events).find(q=>q.t>t);
     const mark=focus&&state(t)?.marks.find(p=>S.coord(p.pos)===focus);
     const k=view.set.z.k;
@@ -343,8 +364,10 @@ window.LensSermonFrontUI=function({$,esc,btn,number,group,stats,part,note,warn,f
     const html=`<div class="sTime"><b>${title}</b><span>${num(value)} / ${num(cur.target)}</span><span class="sSpace"></span>${line}</div>
        <div class="sTime"><span>${mark?'所选':'下一步'}　${charge}</span><span class="sSpace"></span>
        ${btn('light','',cfg.light?'隐藏火区':'显示火区',cfg.light)}</div>`;
+    if(slot===5&&chain.active())return {html,fast:chain.shortcuts()};
     if(view.path)return {html,fast:continuation.shortcuts()};
     return {html,fast:at(k.open,null,'解禁')+r.rows.map(q=>at(q.met??q.b-1,null,stages[q.i]+(q.met==null?' 检查':''))).join('')};
   }
-  return {clear,bind,enter,panel,action,edit,state,legend,tile,summary,active,continueToHalf:()=>{slot=4;}};
+  return {clear,bind,enter,panel,action,edit,state,legend,tile,summary,active,continueToHalf:()=>{slot=4;},
+    continueToEnd:()=>{slot=5;settings.helpers=3;}};
 };

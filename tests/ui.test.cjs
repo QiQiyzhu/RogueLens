@@ -1622,46 +1622,47 @@ scenario('授法重排 · 从首船错过到第三船避开 D9 爆炸，支持�
   await click('close');assert.equal(await snapshot(),initial);
 });
 
+// Read a locally drawn strip. Do not depend on external screenshots.
+function sampleHUD(){
+  const c=document.createElement('canvas');
+  c.width=1280;c.height=720;
+  const g=c.getContext('2d');
+  g.fillStyle='#343b45';g.fillRect(0,0,2600,720);
+  const badge=(x,y,size)=>{
+    g.save();g.translate(x,y);g.scale(size,size);
+    g.fillStyle='#fff';g.beginPath();g.moveTo(-23,0);g.lineTo(0,-23);g.lineTo(23,0);g.lineTo(0,23);g.fill();
+    g.lineWidth=5.8;g.strokeStyle='#000';g.beginPath();g.arc(.3,0,8.8,.55,Math.PI*2-.55);g.stroke();
+    g.restore();
+  };
+  function label(n,x,y,sz){
+    g.font=sz+'px Arial';g.textAlign='center';g.fillStyle='white';g.textBaseline='alphabetic';
+    g.fillText(String(n),x,y+sz*.345);
+  }
+  function one(u,v){
+    g.save();g.translate(u,v);
+    g.fillStyle='#14181f';g.fillRect(-200,-43,350,130);
+
+    badge(0,0,1);
+    label(28,81,-3,69);
+    g.font='27px Microsoft YaHei';g.fillText('剩余可放置角色',-40,78);
+    label(5,105,68,30);
+    for(const [x,n] of [[-96,18],[82,12]]){
+      g.fillStyle='#070809';g.fillRect(x-23,120,46,48);
+
+      badge(x,120,.44);label(n,x,142.5,34);
+    }
+    g.restore();
+  }
+  one(1116,415);
+
+  return c.toDataURL('image/png').split(',')[1];
+}
+
 scenario('授法重排 · 虚拟部署栏读数需确认，撤销后恢复默认费用和空位',async({page,$,text})=>{
   page.setDefaultTimeout(12000);
   await page.goto(url+'#demo=recover');
   const click=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first().click();
   await click('rpTab',1);await click('rpHand');
-  // Read a locally drawn strip. Do not depend on external screenshots.
-  function sampleHUD(){
-    const c=document.createElement('canvas');
-    c.width=1280;c.height=720;
-    const g=c.getContext('2d');
-    g.fillStyle='#343b45';g.fillRect(0,0,2600,720);
-    const badge=(x,y,size)=>{
-      g.save();g.translate(x,y);g.scale(size,size);
-      g.fillStyle='#fff';g.beginPath();g.moveTo(-23,0);g.lineTo(0,-23);g.lineTo(23,0);g.lineTo(0,23);g.fill();
-      g.lineWidth=5.8;g.strokeStyle='#000';g.beginPath();g.arc(.3,0,8.8,.55,Math.PI*2-.55);g.stroke();
-      g.restore();
-    };
-    function label(n,x,y,sz){
-      g.font=sz+'px Arial';g.textAlign='center';g.fillStyle='white';g.textBaseline='alphabetic';
-      g.fillText(String(n),x,y+sz*.345);
-    }
-    function one(u,v){
-      g.save();g.translate(u,v);
-      g.fillStyle='#14181f';g.fillRect(-200,-43,350,130);
-
-      badge(0,0,1);
-      label(28,81,-3,69);
-      g.font='27px Microsoft YaHei';g.fillText('剩余可放置角色',-40,78);
-      label(5,105,68,30);
-      for(const [x,n] of [[-96,18],[82,12]]){
-        g.fillStyle='#070809';g.fillRect(x-23,120,46,48);
-
-        badge(x,120,.44);label(n,x,142.5,34);
-      }
-      g.restore();
-    }
-    one(1116,415);
-
-    return c.toDataURL('image/png').split(',')[1];
-  }
   const sample=await page.evaluate(sampleHUD);
   await $('#pictureFile').setInputFiles({name:'example.png',mimeType:'image/png',buffer:Buffer.from(sample,'base64')});
   await $('#handStatus').waitFor();
@@ -1794,5 +1795,110 @@ scenario('正面续接 · 复看首船后束缚、火区、重部署、换格和
   await click('fpTab',4);assert.match(await text('.fbPanel'),/第一段未到 75%/);
   await click('fpTab',0);await click('fpPick',1);await click('fpTab',4);
   assert.match(await text('.fbHero'),/191\.4 秒/);
+  await click('close');assert.equal(await snapshot(),initial);
+});
+
+scenario('两条生命联排 · 过岸卡费、决战地图、技能与重新部署，错过可恢复',async({page,$,text})=>{
+  const snapshot=()=>page.evaluate(()=>JSON.stringify({...localStorage}));
+  const initial=await snapshot();
+  await page.goto(url+'#demo=chain');
+  const b=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const click=(k,v)=>b(k,v).click();
+  const done=()=>$('.fcHero button:has-text("决战 +")').waitFor({timeout:30000});
+  const field=k=>$('[data-sparam="'+k+'"]');
+  await done();
+  assert.match(await text('.fcHero'),/6 人过岸 · 98 费[\s\S]*102\.8 s[\s\S]*191\.4 s[\s\S]*272\.7 s[\s\S]*379\.37 s[\s\S]*首批已清[\s\S]*33\.9 秒/);
+  assert.equal(await $('#sSeek').getAttribute('max'),'12709');
+  assert.match(await text('.fcPanel'),/正面 200 次杂兵[\s\S]*阿米娅 D9↓[\s\S]*技能命中 33 次/);
+  assert.match(await text('#sRead'),/阿米娅 D9/);
+
+  assert.match(await text('.cpDoor'),/8 只圣杯/);
+  await click('fcPane',4);
+  assert.equal(await $('.cpRow').count(),8);
+  assert.match(await text('.cpHero'),/未到 50%[\s\S]*377,972/);
+  assert.equal(await $('#sSeek').getAttribute('max'),'7397');
+  assert.ok(await $('#sMap .cpRange').count()>=3);
+  assert.match(await text('#sRead'),/圣杯 1[\s\S]*569,722/);
+  await click('cpSwap');
+  assert.match(await text('.cpHero'),/378,010/);
+  await click('cpReset');await click('cpPick',4);
+  assert.match(await text('.cpDue'),/15\.63 秒[\s\S]*36,447/);
+  assert.match(await text('#sRead'),/参考时刻/);
+  await click('cpBack');
+  await click('cpFirst',3);assert.match(await text('.cpHero'),/未到 25%[\s\S]*391,844/);
+  await click('cpFirst',7);assert.match(await text('.cpHero'),/首次击倒 379\.37 秒/);
+  await click('cpClear',6);assert.match(await text('.cpHero'),/402,478/);
+  await click('cpReset');await click('cpLife',.1);
+  assert.match(await text('.cpHero'),/24,309/);
+  await click('fcPane',0);
+  assert.equal(await $('#sSeek').getAttribute('max'),'12709');
+  assert.match(await text('.fcHero'),/假设已清杯/);
+  await click('fcBand',0);
+  assert.match(await text('.fcPanel .fbList'),/夜莺 E6↑[\s\S]*蕾缪安 D5→[\s\S]*重构体 C8/);
+  await click('fcBand',3);
+  assert.match(await text('.fcPanel .fbList'),/返 9[\s\S]*登船 Mon3tr D7[\s\S]*阿米娅 D11↓/);
+  await click('fcPane',1);
+  assert.match(await text('.fcPanel'),/伊内丝 D20↑[\s\S]*开 伊内丝[\s\S]*开 玛恩纳[\s\S]*维什戴尔 G19→/);
+  assert.equal(await $('#sMap .mPlace').count(),1);
+  await $('.fcPanel .fbLine').filter({hasText:'开 玛恩纳'}).first().click();
+  assert.equal(await $('#sSeek').inputValue(),'12120');
+  assert.match(await text('#sRead'),/玛恩纳/);
+  await click('fpAt','12709/');
+  assert.match(await text('#sRead'),/首领已倒 · 场上 0 个/);
+  await click('zone',0);
+  assert.match(await text('#sMode'),/自在/);
+  await click('zone',1);assert.match(await text('#sMode'),/无忧觉/);
+  await click('fcPane',3);
+  assert.equal(await $('.fcOK').count(),24);
+  assert.match(await text('.fcPanel'),/不预支命中回费[\s\S]*未能按时付费/);
+  await click('fcPane',2);
+  assert.equal(await field('fcFee5').inputValue(),'40');
+  await click('fcHand');
+  const sample=await page.evaluate(sampleHUD);
+  await $('#pictureFile').setInputFiles({name:'example.png',mimeType:'image/png',buffer:Buffer.from(sample,'base64')});
+  await $('#handStatus').waitFor();
+  assert.match(await text('.handStart'),/无忧觉刚转场/);
+  assert.equal(await $('#handStart').isChecked(),false);
+  assert.equal(await $('#handDP').inputValue(),'28');
+  assert.equal(await $('#handSlots').inputValue(),'5');
+  assert.equal(await $('#applyImage').isDisabled(),true);
+  await $('#handStart').check();
+  await $('[data-passenger="1"]').selectOption('维什戴尔');
+  assert.match(await text('#handStatus'),/起手 28 费 · 预留 1 位[\s\S]*维什戴尔 12 费/);
+  assert.equal(await $('[data-passenger="1"] option').count(),7);
+  await $('#applyImage').click();
+  assert.match(await text('.fcPanel'),/已读 28 费 · 预留 1 位/);
+  assert.equal(await field('fcFee0').inputValue(),'12');
+  assert.equal(await field('fcReserve').inputValue(),'1');
+  await click('fcUndoHand');await done();
+  assert.equal(await field('fcFee0').inputValue(),'34');
+  assert.equal(await field('fcReserve').inputValue(),'0');
+  await field('fcReserve').fill('6');await field('fcReserve').blur();
+  await $('.fcPanel .sWarn').filter({hasText:'当前没有空余部署位'}).waitFor();
+  await click('fcUndo');await done();
+  assert.match(await text('.fcPanel'),/手动撤退返 44 费[\s\S]*多 2\.4 费/);
+  await click('fcFlag','refund');await done();
+  assert.match(await text('.fcHero'),/95 费/);
+  await field('fcFee5').fill('30');await field('fcFee5').blur();
+  await done();
+  assert.equal(await field('fcFee5').inputValue(),'30');
+  await field('fcFirst').selectOption('D7←');
+  assert.match(await text('.fcHero'),/卡在第一条生命/);
+  assert.equal(await $('.fcHero button:has-text("决战 +")').count(),0);
+  await click('fcReset');await done();
+  assert.match(await text('.fcHero'),/98 费/);
+  await page.setViewportSize({width:335,height:780});
+  for(const i of [0,1,2,3,4]){
+    await click('fcPane',i);
+    for(const s of i===4?['.cpPane','.cpDue','.cpList','.cpHero']:['#sPanel','.fcPanel','.fcHero','.fcClock']){
+      assert.ok(await $(s).evaluate(e=>e.scrollWidth<=e.clientWidth),s+' · '+i);
+    }
+  }
+  await click('fpTab',4);
+  assert.match(await text('.fbHero'),/191\.4 秒/);
+  await click('fbPane',1);await click('fbMiss',12);
+  assert.match(await text('.fbHero'),/未接上/);
+  await click('fpTab',5);
+  assert.match(await text('.fcPanel'),/请先在「续接」/);
   await click('close');assert.equal(await snapshot(),initial);
 });

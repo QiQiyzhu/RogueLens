@@ -330,21 +330,22 @@ function simulate(scene,seat,pair,opts={}){
   const path=route(scene.set,build,opts);
   const result=W.trial(scene.set,scene.order,opts,path);
   const row=result.rows[1];
-  return {path,result,met:row.met,spent:row.met==null?null:row.met+1-row.a,
+  return {path,result,rules:{...opts},met:row.met,spent:row.met==null?null:row.met+1-row.a,
     ok:row.met!=null&&build.ok&&!path.failed,paid:row.paid};
 }
 
 
 function finish(scene,seat,pair,opts={},pass=null){
+  const input={scene,seat,pair};
   const opening=pass??simulate(scene,seat,pair,opts);
-  if(!opening.ok)return {...opening,set:scene.set,stable:false};
+  if(!opening.ok)return {...opening,input,set:scene.set,stable:false};
   const shifted=retime(scene.set,1,opening.spent);
   const fixed=W.book(shifted,scene.order);
   const plan={...scene,set:shifted,fixed};
   const replay=simulate(plan,seat,pair,opts);
   const stable=replay.met===opening.met&&replay.path.age===opening.path.age&&
     Math.abs(replay.result.rows[1].sum-opening.result.rows[1].sum)<eps;
-  return {...replay,set:shifted,stable,ok:replay.ok&&stable};
+  return {...replay,input,set:shifted,stable,ok:replay.ok&&stable};
 }
 
 

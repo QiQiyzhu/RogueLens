@@ -34,7 +34,7 @@ function debit(view){
     else if(q.kind==='boat'){
       const w=k.trips[q.boat];
       const p=w.people.find(p=>p.u===u);
-      const previous=temp.filter(n=>n===q.name).length+p.prior;
+      const previous=temp.filter(n=>n===q.name).length+(plan.cfg.before[p.j]||0);
       price=Math.floor(u.v.dp*(2+Math.min(previous,2))/2);
       assert.equal(w.start+p.time,q.at);
       assert.equal(w.start+p.depart,q.off);
@@ -51,9 +51,9 @@ function debit(view){
     byTime.get(q.at).push(q);
   }
   assert.equal(picks.size,plan.count);
-  assert.deepEqual(Array.from(touched).flatMap(([n,count])=>picks.has(n)?Array(count).fill(n):[]).sort(),temp.slice().sort());
+  assert.deepEqual(Array.from(touched).flatMap(([n,count])=>picks.has(n)?Array(count).fill(n):[]).sort(),temp.filter(n=>picks.has(n)).sort());
   for(const q of b.exits){
-    const out=actions.find(a=>a.name===q.name&&a.off===q.t&&['help','return'].includes(a.kind));
+    const out=actions.find(a=>a.name===q.name&&a.off===q.t&&['help','return','unit'].includes(a.kind));
     const seat=actions.find(a=>a.name===q.name&&a.at>=q.t);
     assert.ok(out&&seat);
     assert.equal(q.slot,seat.at);
