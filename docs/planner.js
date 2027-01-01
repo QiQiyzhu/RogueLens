@@ -35,7 +35,7 @@ function demands(scene,limit){
     const label=r.enemy.rank;
     const value=(label==='领袖'?2.7:label==='精英'?1.4:1)*(r.objective?1.8:1);
     const weight=value*(i<2?1.8:i<5?1.3:1)/(1+Math.max(0,r.eta-first)/55);
-    return {...r,lit:T.light(r,until),twin:T.twin(scene.board)&&r.enemy.name==='特雷西斯，黑冠尊主'?scene.board:null,index:i,weight:weight*(r.eta>until ? .48:1),phys:scene.view.m.phys,arts:scene.view.m.arts};
+    return {...r,lit:T.light(r,until),twin:T.twin(scene.board)&&r.enemy.name==='特雷西斯，黑冠尊主'?scene.board:null,index:i,weight:weight*(r.eta>until ? .48:1),phys:scene.view.m.phys,arts:scene.view.m.arts,truth:scene.view.m.true};
   });
   return {rows,until,rides:scene.rides,total:rows.reduce((z,r)=>z+r.weight,0),last:Math.min(until,Math.max(0,...rows.map(r=>r.eta)))};
 }

@@ -65,6 +65,14 @@ function descriptor(u){
     interval:Math.max(.1,u.v.seconds+(a.interval||0))*100/Math.min(600,u.v.speed+(a.speed||0)),
     targets:a.targets||idle.targets,hits:a.hits||idle.hits,scale:a.scale||1};
   let length=s?.duration||0;
+  if(mode==='medic'){
+    // Extend each row from its own front edge. The base range changes
+    // with promotion and may be asymmetric.
+    const rows=new Map();
+    for(const [x,y] of u.base)rows.set(y,Math.max(rows.get(y)??-Infinity,x));
+    active.range=u.base.concat([...rows].flatMap(([y,x])=>
+      Array.from({length:a.extend||0},(_,i)=>[x+i+1,y])));
+  }
   if(mode==='twilight'){
     // The HP drain and immortality talent are not constant. Count only a
     // short opening window; do not assume permanent uptime or usual range.
@@ -97,6 +105,25 @@ function descriptor(u){
   return {u,mode,id:id(u),a,flag,grant,first,ready,idle,active,length:Math.max(0,length),
     supports,canPress:supports&&ready!=null,conditional:ready==null&&!!s,manual:s?.type==='manual'};
 }
+// Shared by the dedicated boss tools and full rotations on caster maps.
+// Only the first charge gets the module's initial bonus. Reductions are
+// in percentage points of base ATK, once per kill after a complete attack.
+function talents(u){
+  const raw=common?require('./lotus-data.js'):root.RLLotusData;
+  const sets={0:{},1:{},gear:{}},c=u.c;
+  for(const [mod,k,phase,level,pot,value] of raw.talents[u.name]||[]){
+    if(mod&&mod!==c.module||phase>c.phase||phase===c.phase&&c.level<level||c.potential<pot)continue;
+    Object.assign(sets[k],value);
+  }
+  return {one:sets[0],two:sets[1],gear:sets.gear,nation:raw.nations[u.name],
+    ability:raw.skills[u.name+c.skill]?.[c.rank-1]||{}};
+}
+function meleePower(s,cast,initial=true,kills=0){
+  const charge=Math.max(0,Math.min(2,(initial?s.kit.gear.init_atk||0:0)+Math.floor(cast+EPS)*.05));
+  const trait=Math.max(0,charge*s.a.ramp+kills*s.kit.ability.per_kill_reduce);
+  return s.u.v.atk*(1+trait);
+}
+
 function power(spec,time){
   const a=spec.active;
   if(spec.mode!=='liberator')return a;
@@ -192,7 +219,7 @@ function delayed(s,at,desired,bursts,until){
   }
   return press;
 }
-const api={nearGoal,atTile,placeSpec,delayed,recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
+const api={talents,meleePower,nearGoal,atTile,placeSpec,delayed,recharge:M.recharge,pulseHP,descriptor,power,harm,budget,pay,tick};
 if(common)module.exports=api;
 else root.LensCombat=api;
 })(globalThis);

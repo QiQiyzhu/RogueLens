@@ -113,8 +113,8 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
-  if(!s&&p.get('demo')==='detour'){
-    closeModal();tryDetour();
+  if(!s&&['detour','shackle'].includes(p.get('demo'))){
+    closeModal();tryDetour(p.get('demo')==='shackle');
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
@@ -405,11 +405,12 @@ const sermonUI=window.LensSermonUI({$,esc,opts,read:()=>state,hand:plan=>reader.
     }
     return demo;
   }});
-function tryDetour(){
+function tryDetour(bind=false){
   const demo={...baseState(),name:'拆东补西',depth:2,hard:true,d:18,
     squad:['维什戴尔','焰影苇草','香草','斑点','砾','安赛尔']};
+  if(bind)Object.assign(demo,window.LensDecision.bindTeam(Ops,Book));
   const view=E.advise(STAGE.get(demo.name),CARD.get(demo.name),demo,D,[]);
-  atlasUI.detour(demo,view);
+  atlasUI.detour(demo,view,bind);
 }
 function tryImprint(){
   const demo={...baseState(),d:18,depth:4,name:'争议频发',tech:true,

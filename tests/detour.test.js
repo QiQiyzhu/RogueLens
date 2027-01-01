@@ -146,19 +146,29 @@ test('晕眩重叠、命中减伤、不可对空与免晕各自核算',()=>{
   assert.ok(!fly.emp&&!fly.device);
 });
 test('压力核算按阻挡后的位置复算，能把原本的命中改成落空，反之亦然',()=>{
-  function check(empAt,key){
+  function check(empAt,key,bind=false){
     const {scene,crew}=setup('拆东补西','黍',{hard:true},{empAt});
     const target=scene.routes[1];
     const a=P.rank(scene,crew,{width:1,slots:1,pins:[{name:'黍',key,dir:1,at:15}]});
-    const result=V.measure(a.best,P.demands(scene,90),{fps:30,output:0});
+    const result=V.measure(a.best,P.demands(scene,90),{fps:30,output:0,bind});
     const foe=result.list.find(f=>f.r.event.key===target.event.key);
-    return {target,foe};
+    return {target,foe,result};
   }
   const before=check(26,260),after=check(30,132);
   assert.ok(before.target.emp&&!before.foe.empDamage);
   assert.ok(!after.target.emp&&after.foe.empDamage===500);
   assert.ok(after.foe.lag>0);
   approx(after.foe.arrival,after.foe.r.eta+after.foe.lag,1/30+.01);
+  // Restore the caster. Shu cannot hold the swordsman on C5 while locked.
+  const locked=check(30,132,true);
+  const [b]=locked.result.binds;
+  assert.ok(b.start<after.foe.blockedAt&&b.end>after.foe.blockedAt);
+  assert.equal(b.reason,'target');
+  assert.equal(locked.foe.blockedAt,null);
+  assert.equal(locked.foe.lag,0);
+  assert.equal(locked.foe.empDamage,undefined);
+  assert.ok(after.foe.arrival-locked.foe.arrival>10);
+  assert.ok(check(26,260,true).foe.lag>0);
 });
 
 test('10 费只扣一次，先部署的人不能挤掉引爆费，费用不足也不借未来的先锋回费',()=>{

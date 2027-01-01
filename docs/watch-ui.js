@@ -67,8 +67,8 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
           <label>开局后 <input type="number" id="watchAt" min="5" max="3600" step="0.01" required aria-label="B4 引爆的游戏秒数"> 秒</label>
           <button id="watchWhen">按秒数记</button><button id="watchHold" class="bare">撤销记录</button></div>
         <small>只记时间。晚录请填实际按下的时刻，费用以底栏读数为准。</small>
-        <div id="watchBind" hidden></div>
       </div>
+      <div id="watchBind" hidden></div>
       </div>
       <div class="watchStatus" id="watchStatus" role="status"></div>
       <div id="watchWarnings"></div>
@@ -122,7 +122,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
         <p>连续读取时，按画面中的倍速和暂停按钮估算。卡面保留截图秒数，路线和补位条扣除编码、识别及两帧之间的预计经过时间。时间区间只反映采样和同帧次序。选人慢速、卡顿、切屏及两帧内多次变速均可能偏移，请按出怪重新校时。暂停读取后只看最后一帧。</p>
         <p>点关名核对普通或紧急。校时后，出入口和总数吻合时才会在本地预览上标注。若箭头偏移，先暂停并改用完整战斗画面。预览里的候选格可以逐个排除，再点恢复，操作只影响建议。</p>
         <p>箭头是站位朝向，虚线按未受阻路线推算。正视画面中，蓝条表示疑似已有单位。静态图只自动避开证据较强的格子，连续读数要求两张相邻画面都匹配。识别不到蓝条也可能有人。点格解除自动排除，直到蓝条消失或切换场景。手动排除保留到本分支结束。</p>
-        <p>「拆东补西」开启枷锁预警，可查看当前和稍后可能入圈的部署格，最多向前看 24 游戏秒，止于本次目标预计进门。B4 黄框表示装置仍在场。记录引爆会更新绕路和眩晕，确认术师已交会去掉对应风险。实际施放目标、受阻和死亡需看现场。</p>
+        <p>「拆东补西」或含萨卡兹术师的「继承」开启枷锁预警，可查看当前和稍后可能入圈的部署格，最多向前看 24 游戏秒，止于本次目标预计进门。B4 黄框表示装置仍在场。记录引爆会更新绕路和眩晕，确认术师已交会去掉对应风险。实际施放目标、受阻和死亡需看现场。</p>
         <p>本机只检查条形标记，不推断在场干员姓名、实际生命或技能状态。手选假设可以部署，费用优先用已匹配卡片。</p>
         <p>红色圆环内的数字表示剩余游戏秒数。点对应卡片，先按一倍速预留 0.4 秒操作时间，二倍速预留 0.8 秒，再考虑进场准备。每隔 0.1 秒重试同格同朝向，直到第一次错过阻挡或射程。仅比较当前目标，未预测其余干员的攻击、阻挡和回费。灰条表示到进门的剩余时间，红色为冷却，黄色为准备操作，绿色为可延后的范围。</p>
         <p>空编队时，可按本帧头像、职业与费用都相符的卡片临时试排。连续读取要求连续两帧一致，单张截图请自己复核。精英阶段与技能均为假设，已有编队时以编队为准。不会用画面补齐决战转场的乘客。</p>
@@ -514,6 +514,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
       $('watchGateState').textContent=empAt==null?'默认 B4 在场 · 下路绕行':
         fmt(empAt)+' 秒已记 · '+(gone?'B4 通路':'约 '+fmt(empAt+1.5)+' 秒通路');
     }
+    $('watchBind').hidden=true;
     if(Bind.enabled(scene)){
       const wrap=$('watchBind'),mages=Bind.casters(scene);
       if(!t)spent.clear();

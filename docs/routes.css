@@ -238,3 +238,75 @@ button.laneLaunch:hover{background:#151b1f;border-color:var(--accent)}
  .laneLead small{font-size:12px}
  .laneLaunch{max-height:145px}
 }
+
+/* Deployment and channel timeline, same projection as the detailed cards. */
+.bindPanel{font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums}
+.bindHeading,#atlasDialog .bindStep{width:100%;display:grid;align-items:center;grid-template-columns:36px 1.3fr 52px 1fr;gap:5px;padding:7px;text-align:left}
+.bindHeading{padding-block:3px;color:var(--muted)}
+#atlasDialog .bindStep{border:1px solid #32424c;border-radius:6px;margin-bottom:4px;color:var(--f);background:#1d2930;font-size:12px}
+#atlasDialog .bindStep[aria-pressed=true],#atlasDialog .bindStep:hover{border-color:var(--mint);background:#233d3b}
+.bindStep small{display:block;color:var(--muted);font-size:11px}
+.bindStep b{font-size:13px}
+.bindStep>span:first-child,.bindStep .bindSpot{color:var(--mint);font:600 13px var(--mono)}
+.bindStep>span:last-child{color:#ffda9a;overflow-wrap:anywhere}
+.bindTiming{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;justify-content:space-between;margin:10px 0 12px}
+.bindTiming>div{display:flex;gap:4px}
+#atlasDialog .bindTiming button{padding:5px 9px;min-width:30px}
+#bindAt{border:1px solid var(--line);background:#0d161d;color:var(--f);padding:6px;width:69px;border-radius:6px;text-align:center;font-size:13px}
+.bindLog,.bindCompare{background:#172228;border:1px solid #34444d;border-radius:9px;margin:10px 0;padding:11px;overflow-wrap:anywhere}
+.bindLog>b,.bindCompare b{font-size:13px}
+#atlasDialog .bindEvent{display:grid;text-align:left;width:100%;border-radius:0;border-width:0 0 0 3px;border-color:#c394ed;background:#2a2635;margin-top:7px;padding:7px 10px;gap:2px;font-size:12px;color:#c3bccc}
+.bindEvent strong{color:#f1daff}
+#atlasDialog .bindEvent:hover{background:#3c334e}
+.bindEvent small{font-size:11px}
+.bindCompare table{margin:8px 0;width:100%;border-collapse:collapse;text-align:right;font-size:12px}
+.bindCompare th,.bindCompare td{padding:5px 2px;color:#d4e1e5;line-height:1.55;border-bottom:1px solid #314149;font-weight:500}
+.bindCompare tbody tr:first-child td{color:var(--mint)}
+.bindCompare th:first-child{text-align:left}
+.bindCompare thead th{color:var(--muted)}
+.bindCompare .risk,.bindCompare tbody tr:first-child .risk{color:#ffb397;font-weight:700}
+.bindCompare p,.bindLog p,.bindSaved{color:#adbfca;font-size:12px;margin:7px 0 0}
+.bindCompare summary{cursor:pointer;color:var(--mint);margin-top:6px}
+@media(max-width:440px){
+  .bindHeading,#atlasDialog .bindStep{grid-template-columns:31px 1fr 47px 1fr;gap:4px;padding:6px 5px}
+  .bindLog,.bindCompare{padding:9px}
+  .bindCompare table{font-size:11px}
+  .bindCompare th,.bindCompare td{padding:5px 1px}
+  .bindCompare .between{flex-wrap:wrap}
+}
+
+#atlasDialog #bindLab button{background:#203340;color:#c6e3ef;border:1px solid #46606d;padding:5px 8px}
+#atlasDialog #bindLab button[aria-pressed=true]{background:#22493f;color:#acffe1;border-color:#6da592}
+#bindLab{margin-bottom:9px}
+.bindOptions{color:var(--muted);font-size:12px}
+.bindOptions summary{cursor:pointer;line-height:1.7}
+.bindOptions[open] summary{margin-bottom:10px}
+.bindTotal{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;color:#b2cbcf;margin:10px 0;font-size:12px}
+.bindTotal b{color:var(--mint);font-size:15px}
+.bindWarning,#atlasDialog .bindWarning,.bindNote{background:#33271d;border:1px solid #674830;border-radius:7px;padding:8px 10px;margin:0 0 10px;color:#ffcfad;font-size:12px;line-height:1.55;text-align:left;display:grid;gap:2px;width:100%;white-space:normal}
+#atlasDialog button.bindWarning:hover{border-color:#efa263;background:#3d2d22}
+.bindWarning strong,.bindNote b{color:#ffb278;font-size:13px}
+.bindBand{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+#atlasDialog .bindBand button{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;min-height:51px;font-size:11px;padding:3px 0;border-radius:6px;font-variant-numeric:tabular-nums}
+#atlasDialog .bindBand .green{color:#b0f9de;background:#1e3a32;border:1px solid #3e6859}
+#atlasDialog .bindBand .amber{color:#ffc894;background:#3e3029;border:1px solid #6d5240}
+#atlasDialog .bindBand button:hover,#atlasDialog .bindBand button[aria-pressed=true]{outline:1px solid #fff;outline-offset:-1px}
+.bindHint{display:block;color:#bad0d4;font-size:12px;line-height:1.6;margin-top:8px}
+@media(max-width:408px),(min-width:761px) and (max-width:940px){
+  .bindBand{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #atlasDialog .bindBand button{flex-direction:row;gap:8px;min-height:34px}
+}
+.bindPresets,.bindRescue{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
+#atlasDialog .bindPresets button{flex:1 1 auto;font-size:12px;padding:5px 6px}
+#atlasDialog .bindPresets .bare{border-color:#41545a}
+.bindHands{background:#142627;border:1px solid #38565a;border-radius:9px;margin:10px 0;padding:10px 11px}
+.bindHands p{color:#b2c9cc;margin:6px 0 0}
+.bindHands summary{color:var(--mint);cursor:pointer;margin-top:7px}
+.bindHands table{width:100%;border-collapse:collapse;text-align:right}
+.bindHands thead th{color:var(--muted)}
+.bindHands th,.bindHands td{padding:5px 1px;border-bottom:1px solid #314649;font-size:12px;font-weight:500}
+.bindHands th:first-child{text-align:left}
+.bindHands .between>b{font-size:13px}
+.bindRescue b{border-radius:4px;background:#234740;color:#baf5dd;padding:3px 6px}
+#atlasDialog .bindHands .bare{color:var(--mint);border:1px solid #3d665f}
+#atlasDialog .bindHands button{padding:5px 8px;font-size:12px}

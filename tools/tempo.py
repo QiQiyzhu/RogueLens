@@ -16,7 +16,7 @@ MODES = {
     '煌2': 'permanent', '阿米娅1': 'boost', '红豆2': 'boost',
     '蛇屠箱2': 'guard', '斑点1': 'aid', '黍3': 'aid', '拉普兰德2': 'wolf',
     '鸿雪3': 'line', '杰西卡2': 'boost', '风笛3': 'lance', '棘刺3': 'boost',
-    '寒芒克洛丝2': 'salvo', '史尔特尔3': 'twilight'
+    '寒芒克洛丝2': 'salvo', '史尔特尔3': 'twilight', '安赛尔1': 'medic'
 }
 FIELDS = {
     'atk': 'atk', 'def': 'def', 'block_cnt': 'block', 'max_hp': 'hp',
@@ -26,6 +26,7 @@ FIELDS = {
 }
 EXTRA = {
     'ammo': {'attack@atk_scale_3': 'scale'},
+    'medic': {'ability_range_forward_extend': 'extend'},
     'liberator': {'attack@atk_scale': 'scale', 'trait_up': 'ramp'},
     'volley': {'attack@atk_scale': 'scale', 'attack@times': 'hits'},
     'line': {'atk_scale': 'scale', 'bgsnow_s_3[atk_up].atk_scale': 'front'},

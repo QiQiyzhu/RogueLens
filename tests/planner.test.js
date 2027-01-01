@@ -128,7 +128,7 @@ test('双莲座装载与击破相互独立，接人减速不延长等待',()=>{
 });
 
 test('first use facts resolve for every skill, with no phantom conditional DP',()=>{
-  assert.equal(Object.keys(Z.info).length,26);
+  assert.equal(Object.keys(Z.info).length,27);
   assert.equal(Object.keys(Z.gain).length,33);
   for(const name of Object.keys(window.RLProfiles.units)){
     const op=window.RLProfiles.units[name];

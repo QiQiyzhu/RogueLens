@@ -5,7 +5,7 @@ self.window=self;
 const revision=/^\?v=[a-f0-9]{12}$/.test(self.location.search)?self.location.search:'';
 const scripts=(...names)=>importScripts(...names.map(name=>name+revision));
 scripts('schedule.js','operators.js','tempo.js','combat.js','sermon-data.js','ferry.js',
-  'detour.js','transit.js','planner.js','pressure.js','lotus-data.js','lotus.js','crown-truth.js',
+  'detour.js','transit.js','planner.js','shackle.js','pressure.js','lotus-data.js','lotus.js','crown-truth.js',
   'sermon.js','sermon-run.js','sermon-sweep.js');
 self.onmessage=event=>{
   try{

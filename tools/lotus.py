@@ -22,6 +22,17 @@ SPECS = {
         0: "prob frozen_duration",
         "gear": "move_speed",
     },
+    # Healing, avoidance and critical hits in the caster trials.
+    "山": {
+        0: "atk_scale prob atk duration",
+        1: "def prob",
+    },
+    "斑点": {
+        0: "prob duration",
+    },
+    "安赛尔": {
+        0: "attack@prob",
+    },
     # Defensive talents used for the timed first-board hold test.
     "煌": {
         0: "hp_ratio huang_t_1[heal].hp_ratio huang_t_1[lock].min_hp_ratio huang_t_1[lock].duration",
@@ -160,6 +171,9 @@ def compile_data(cache):
                             # SIE-X's additional trait and talent share a table index.
                             if slot == -1 or (label == "SIE-X" and extract(candidate, "value")):
                                 slot = "gear"
+                            # FGT-X stores the replacement defense in a new slot.
+                            if name == "山" and label == "FGT-X" and slot == 2:
+                                slot = 1
                             # DEC-X adds a local aura. It does not override the global haste.
                             if label == "DEC-X" and slot == 0:
                                 continue

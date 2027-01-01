@@ -3,7 +3,6 @@
 // A numerical schedule calculation for the two non-attacking aerial targets
 // in 轻舟共渡. Input is a roster and public path data. No client state or art.
 const common=typeof module==='object'&&module.exports;
-const raw=common?require('./lotus-data.js'):root.RLLotusData;
 const C=common?require('./combat.js'):root.LensCombat;
 const T=common?require('./transit.js'):root.LensTransit;
 const P=common?require('./planner.js'):root.LensPlanner;
@@ -14,15 +13,7 @@ const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 const d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 const air=scene=>scene.board.id==='ro4_duel_b'&&scene.targets.length===2&&
   scene.targets.every(r=>r.air&&r.event.unit.id==='2090_skzjbc'&&r.event.unit.damage==='none');
-function talents(u){
-  const sets={0:{},1:{},gear:{}},c=u.c;
-  for(const [mod,k,phase,level,pot,value] of raw.talents[u.name]||[]){
-    if(mod&&mod!==c.module||phase>c.phase||phase===c.phase&&c.level<level||c.potential<pot)continue;
-    Object.assign(sets[k],value);
-  }
-  return {one:sets[0],two:sets[1],gear:sets.gear,nation:raw.nations[u.name],
-    ability:raw.skills[u.name+c.skill]?.[c.rank-1]||{}};
-}
+const {talents,meleePower}=C;
 function describe(u){
   const spec=C.descriptor(u),kit=talents(u);
   const kind=({'蕾缪安3':'salute','提丰3':'mark'})[spec.id]||spec.mode;
@@ -281,11 +272,6 @@ function damageDistance(p,f){
   const z=p.kit.gear;
   if(!z.max_dist)return 1;
   return 1+z.damage_scale*clamp((distance(p,f)-z.min_dist)/(z.max_dist-z.min_dist),0,1);
-}
-function meleePower(s,cast,initial=true,kills=0){
-  const charge=clamp((initial?s.kit.gear.init_atk||0:0)+Math.floor(cast+EPS)*.05,0,2);
-  const trait=Math.max(0,charge*s.a.ramp+kills*s.kit.ability.per_kill_reduce);
-  return s.u.v.atk*(1+trait);
 }
 function strength(p,t,h){
   if(p.kind==='salute'){
