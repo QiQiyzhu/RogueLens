@@ -2225,3 +2225,65 @@ scenario('拆东补西 · 点选半秒重排、追踪第二次枷锁并复查练
   await $('#atlasDialog').waitFor({state:'hidden'});
   assert.equal(await state(),before);
 });
+
+scenario('演练目录 · 搜索、分类、入口与跟随试排时钟，关窗保留原方案',async({page,$,text})=>{
+  const state=()=>page.evaluate(()=>JSON.stringify(localStorage));
+  const before=await state();
+  await page.goto(url+'#demo=practice');
+  await $('#practice').waitFor();
+  const entries=$('#practiceChoices button');
+  const ids=await entries.evaluateAll(nodes=>nodes.map(n=>n.dataset.demo));
+  assert.equal(ids.length,33);
+  assert.equal(new Set(ids).size,ids.length);
+  for(const key of ['shackle','follow','bind','relay','history','belt','exchange','lotus'])assert.ok(ids.includes(key));
+  await $('#practiceQuery').fill('伊桑 首船');
+  assert.equal(await entries.count(),1);
+  assert.equal(await entries.first().getAttribute('data-demo'),'bind');
+  await $('[data-lesson-group="第二结局"]').click();
+  assert.equal(await entries.count(),0);
+  await $('#practiceReset').click();
+  await $('[data-lesson-group="第四结局"]').click();
+  assert.equal(await entries.count(),14);
+  await $('#practiceReset').click();
+  for(const width of [320,430,630,880,1080]){
+    await page.setViewportSize({width,height:760});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+  }
+  await $('#practiceQuery').fill('五人部署');
+  await $('#practiceQuery').press('Enter');
+  await $('#orderName').waitFor({timeout:12000});
+  assert.match(await text('#orderName'),/B5.*朝上/);
+  assert.match(await text('#orderRisk'),/3.13.*枷锁/);
+  assert.equal(await $('#orderSteps button').count(),13);
+  await $('#orderNextBtn').click();assert.equal(await text('#orderTime'),'1.0');
+  await $('#orderNextBtn').click();assert.match(await text('#orderName'),/山.*F4/);
+  await $('#orderPrev').click();assert.equal(await text('#orderTime'),'1.0');
+  await $('#orderRate').click();assert.equal(await text('#orderRate'),'2×');
+  await $('#orderPlay').click();
+  await page.waitForFunction(()=>Number(document.querySelector('#orderTime').innerText)>1);
+  await $('#orderPlay').click();
+  const paused=await text('#orderTime');
+  await page.waitForTimeout(190);
+  assert.equal(await text('#orderTime'),paused);
+  await $('[data-order-step="7"]').click();
+  assert.match(await text('#orderName'),/玛恩纳.*E5.*3 技能/);
+  assert.match(await text('#orderEnemy'),/萨卡兹刀兵/);
+  assert.equal(await $('#orderChart .pin.focused').count(),1);
+  assert.equal(await $('#orderChart .pin.lost').count(),1);
+  await page.setViewportSize({width:320,height:720});
+  await $('[data-order-step="12"]').click();
+  assert.equal(await text('#orderTime'),'220.0');
+  assert.match(await text('#orderName'),/第 3 次/);
+  assert.equal(await $('#orderChart .pin.lost').count(),2);
+  for(const selector of ['#reader','#orderSteps','#orderBar']){
+    assert.ok(await $(selector).evaluate(n=>n.scrollWidth<=n.clientWidth+1),selector);
+  }
+  await page.keyboard.press('Escape');
+  await $('#reader').waitFor({state:'hidden'});
+  await $('[data-map=follow]').click();
+  assert.equal(await text('#orderTime'),'0.0');
+  await $('#escapeImage').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await $('#practiceQuery').inputValue(),'五人部署');
+  assert.equal(await state(),before);
+});

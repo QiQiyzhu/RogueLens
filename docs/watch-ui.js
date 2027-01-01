@@ -1,5 +1,5 @@
 'use strict';
-window.LensWatchUI=function({$,esc,context,peek=()=>null}){
+window.LensWatchUI=function({$,esc,context,orders,peek=()=>null}){
   const W=window.LensWatch,T=window.LensTransit,S=window.LensSchedule;
   const P=window.LensPlanner,box=$('battleWatch');
   const fmt=n=>Number(n.toFixed(1)),value=v=>v??'—';
@@ -261,7 +261,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
     options(source.crew);
     if(!v?.board){clear();return;}
     const list=[-1,...v.board.extra.keys()];
-    $('watchBranch').hidden=list.length===1||v.board.id.startsWith('ro4_duel_');
+    $('watchBranch').hidden=!!source.fixed||list.length===1||v.board.id.startsWith('ro4_duel_');
     $('watchBranch').innerHTML=list.map(i=>option(i,T.branchName(v.board,i),i===(source.branch??-1))).join('');
     branch(source.branch??-1);
   }
@@ -354,8 +354,9 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
     const v=source.view;
     empAt=null;
     $('watchAt').value='';
-    scene=T.assemble(v,{trigger});
-    $('watchEMP').hidden=scene.board.id!=='ro4_n_2_2'||!!scene.clock.branch;
+    scene=source.fixed||T.assemble(v,{trigger});
+    $('watchOperator').hidden=!!source.fixed;
+    $('watchEMP').hidden=!!source.fixed||scene.board.id!=='ro4_n_2_2'||!!scene.clock.branch;
     const routes=W.anchors(scene),part=W.segments(scene);
     const label=trigger<0?'本场开局':'此分支触发';
     const list=routes.map(r=>{
@@ -410,7 +411,10 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
   }
   function update(v,currentPlan,reading){
     if(demo)clear();
-    if(!source&&!v?.meter)return;
+    if(!source&&!v?.meter){
+      if(currentPlan?.kind==='orders')orders?.reading(null,null,null,'未检测到有效战斗读数，请露出顶部计数和右下角费用',reading?.live);
+      return;
+    }
     clearTimeout(alarm);clearTimeout(pulse);
     if(source&&!(reading?.freeze&&v===panel))refresh(v,reading);
     panel=v;plan=currentPlan;
@@ -515,7 +519,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
         fmt(empAt)+' 秒已记 · '+(gone?'B4 通路':'约 '+fmt(empAt+1.5)+' 秒通路');
     }
     $('watchBind').hidden=true;
-    if(Bind.enabled(scene)){
+    if(!source.fixed&&Bind.enabled(scene)){
       const wrap=$('watchBind'),mages=Bind.casters(scene);
       if(!t)spent.clear();
       const buttons=t?.part===0?mages.flatMap((r,i)=>{
@@ -540,6 +544,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
     const warnings=$('watchWarnings');
     warnings.replaceChildren();
     if(!t){
+      if(source.fixed)orders.reading(null,panel,null,invalid||clock?.note,frame.live);
       bars.reset();sight?.drop();
       forget();
       for(const id of ['watchMap','watchNext','watchInfo','watchTaken','watchWait','watchWaitName','watchAction'])$(id).replaceChildren();
@@ -569,9 +574,10 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
     const excluded=bars.exclude(tiles);
     if(pose)pose.signs=signs;
     const restricted=scene.part==='final'&&(!plan||plan.kind==='ferry');
-    const future=waiting(team,restricted);
+    const future=source.fixed?null:waiting(team,restricted);
     let state;
-    if(restricted)state={note:'无忧觉仅可部署已送达的干员。请从授法决战页识图。'};
+    if(source.fixed)state=orders.reading(t,panel,excluded,'',frame.live);
+    else if(restricted)state={note:'无忧觉仅可部署已送达的干员。请从授法决战页识图。'};
     else if(future){
       state=W.reserve(scene,t,panel,team,future.index,paired,excluded,cache);
       if(state.why==='operator'&&frame.live&&!demo)state.note='姓名待核，先暂停读数，再按这张卡的职业手选队员。';
@@ -591,6 +597,10 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
     $('watchUndo').disabled=excluded.size===0;
     $('watchTaken').textContent=excluded.size?'已排除 '+[...excluded].map(k=>S.coord(T.cell(k))).join('、'):'';
     const action=$('watchInfo'),brief=$('watchAction');
+    if(source.fixed){
+      brief.innerHTML=pick?note('试排 · '+pick.card.name+'　'+S.coord(move.pos)+' 朝'+P.DIR[move.dir]):'';
+      action.replaceChildren();return;
+    }
     if(!pick){brief.innerHTML=note(state.note);action.replaceChildren();return;}
     const {card,known}=pick;
     const cast=move.cast,castUseful=move.spec.manual&&cast!=null&&cast<door.eta;

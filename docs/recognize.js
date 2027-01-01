@@ -57,10 +57,11 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
   const staged=window.LensObservations.create(),walk=$('walkToggle');
   const namesBox=$('stagedNames'),keep=$('stashFrame');
   let active=null,attached='',hudPlan=null,deployment,redeploy;
+  const orders=$('orderBar')&&window.LensOrderView?.({$,esc,desktop:!!bridge,target});
   const hand=window.LensHandView({$,esc,paint,finish});
   // A previously cached entry point may still have the earlier reader shell.
   const watch=window.LensWatchUI&&watchContext&&$('battleWatch')?
-    window.LensWatchUI({$,esc,context:watchContext,peek:()=>data&&isHand()?{photo:data,frame}:null}):{clear(){},update(){},example(){}};
+    window.LensWatchUI({$,esc,orders,context:watchContext,peek:()=>data&&isHand()?{photo:data,frame}:null}):{clear(){},update(){},example(){}};
   const isHand=()=>layout.value==='hud';
   if($('watchExample'))$('watchExample').onclick=()=>{if(isHand()&&!hudPlan&&!active&&!data)watch.example();};
   const walkMode=()=>['belt','cards','hud'].includes(layout.value);
@@ -256,17 +257,18 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     keep.hidden=true;summary();
   }
   function release(){
-    watch.clear();
+    watch.clear();orders?.interrupt();
     rev++;request=0;fromTarget='';pointer=null;data=null;rect=[];shelf=null;manualBelt=false;eventPanel=null;updateShortcut();
     frame.width=preview.width=1;frame.height=preview.height=1;
     resetMatches();
     file.value='';empty.hidden=false;preview.hidden=true;field.classList.remove('loaded');
   }
   function show(which='cards',plan=null){
-    discard();hudPlan=which==='hud'?plan:null;
+    orders?.clear();discard();hudPlan=which==='hud'?plan:null;
     layout.value=valid(which)?which:'cards';
     rows.value='1';cols.value='4';gap.value='0';
     selectLayout();
+    orders?.show(hudPlan);
     $('grabWindow').hidden=!bridge;
     $('grabWindow').disabled=!target();
     $('grabWindow').title=target()?'仅取当前选择的游戏窗口':'先在主界面选择游戏窗口';
@@ -275,10 +277,13 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
   }
   function finish(){
     if(box.open)box.close();
-    hudPlan=null;discard();
+    hudPlan=null;orders?.clear();discard();
   }
-  box.onclose=()=>{if(!box.open){hudPlan=null;discard();}};
+  box.onclose=()=>{if(!box.open){hudPlan=null;orders?.clear();discard();}};
   $('escapeImage').onclick=finish;
+  $('orderBar')?.addEventListener('click',ev=>{
+    if(ev.target.id==='orderBack'&&hudPlan?.kind==='orders')show('hud',hudPlan);
+  });
   $('grabFile').onclick=()=>file.click();
   $('openFirst').onclick=()=>file.click();
 
@@ -346,8 +351,9 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
       tell('未找到完整的费用和空位区。请露出右下角，截取单个战斗窗口。','error');
       return;
     }
-    hand.display(v,frame,hudPlan,live);
+    hand.display(v,frame,hudPlan?.kind==='orders'?null:hudPlan,live);
     const guide=live?'第 '+active.frames+' 帧 · 仅显示最新画面，暂停后核对。':
+      hudPlan?.kind==='orders'?'本帧只核对手牌与时机，请自行确认实际部署和技力。':
       hudPlan?'请对照缩略图核实费用和姓名。未选择的乘客保留原值。':
       '仅预览本帧。在「授法 → 火力 → 条件」中可把读数带入试算。';
     tell(guide,'ok');

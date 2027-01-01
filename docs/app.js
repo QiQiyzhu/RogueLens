@@ -43,9 +43,9 @@ function dialog(title,body,focus){
 const closeModal=()=>$('modal').close();
 function changeScreen(next){
   screen=next;
-  for(const k of ['play','log','about','voyage'])$(k).hidden=next!==k;
+  for(const k of ['play','log','about','voyage','practice'])$(k).hidden=next!==k;
   document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('active',n.dataset.screen===next));
-  if(next==='voyage')voyage.render();else if(next==='log')logView();else if(next==='about')about();else main();
+  if(next==='practice')practice.render();else if(next==='voyage')voyage.render();else if(next==='log')logView();else if(next==='about')about();else main();
   window.scrollTo(0,0);
 }
 const showFloor=s=>s.floor==='?'?'特殊节点':'第 '+s.floor+' 层';
@@ -99,53 +99,26 @@ function routeUrl(){
   }
   return 'https://qiqiyzhu.github.io/RogueLens/#'+p.toString();
 }
+const practice=window.LensPractice({$,esc,normalize:E.normalize,launch(kind,id){
+  closeModal();
+  switch(kind){
+    case 'offer':offerUI.open(id,true);break;
+    case 'history':changeScreen('voyage');voyage.review(true);break;
+    case 'detour':tryDetour(id!=='detour',id==='follow');break;
+    case 'imprint':tryImprint();break;
+    case 'watch':reader.example(id==='ready'?85:0,id==='gate'?'拆东补西':'授法');break;
+    case 'reader':reader.show(id==='belt'?'belt':'hud');break;
+    case 'sermon':sermonUI.open(id==='sermon'?true:id==='quilon'?'power':id);break;
+    case 'crown':crownUI.open(id);break;
+    case 'lotus':tryLotus();break;
+  }
+}});
 function readRoute(){
   if(bridge || !location.hash || location.hash.length>800)return;
   const p=new URLSearchParams(location.hash.slice(1)), s=STAGE.get(p.get('stage'));
-
-  if(!s&&['choice','exchange','life'].includes(p.get('demo'))){
-    offerUI.open(p.get('demo'),true);
-    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
-    return;
-  }
-  if(!s&&p.get('demo')==='history'){
-    closeModal();changeScreen('voyage');voyage.review(true);
-    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
-    return;
-  }
-  if(!s&&['detour','shackle'].includes(p.get('demo'))){
-    closeModal();tryDetour(p.get('demo')==='shackle');
-    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
-    return;
-  }
-  if(!s&&p.get('demo')==='imprint'){
-    closeModal();tryImprint();
-    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
-    return;
-  }
-  if(!s&&['watch','ready','gate'].includes(p.get('demo'))){
-    closeModal();reader.example(p.get('demo')==='ready'?85:0,p.get('demo')==='gate'?'拆东补西':'授法');
-    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
-    return;
-  }
-  if(!s&&['hand','belt'].includes(p.get('demo'))){
-    closeModal();reader.show(p.get('demo')==='belt'?'belt':'hud');
-    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
-    return;
-  }
-  if(!s&&['sermon','quilon','sweep','storm','thunder','late','recover','hold','front','bind','chain','sky','early','meet'].includes(p.get('demo'))){
-    const id=p.get('demo');
-    closeModal();sermonUI.open(id==='sermon'?true:id==='quilon'?'power':id);
-    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
-    return;
-  }
-  if(!s&&['crown','relay','truth','finish','guard'].includes(p.get('demo'))){
-    closeModal();crownUI.open(p.get('demo'));
-    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
-    return;
-  }
-  if(!s&&p.get('demo')==='lotus'){
-    closeModal();tryLotus();
+  const demo=p.get('demo');
+  if(!s&&(demo==='practice'||practice.open(demo))){
+    if(demo==='practice')changeScreen('practice');
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
@@ -365,7 +338,8 @@ const crew=window.LensCrew({book:Book,M:Ops,presets:D.roster,E,$,dialog,b,esc,op
 function roster(openFromScan=false){crew.open(state,openFromScan?seenRoster:[]);}
 
 const lineup=window.LensLineup({stateOf:()=>state,viewOf:()=>view,book:Book,Ops,FX,db:EffectData,dialog,$,opts,esc,b});
-const atlasUI=window.LensAtlasUI({$,esc,stateOf:()=>state,viewOf:()=>view,lineup,roster});
+const atlasUI=window.LensAtlasUI({$,esc,stateOf:()=>state,viewOf:()=>view,lineup,roster,
+  follow:sheet=>reader.show('hud',sheet)});
 const crownUI=window.LensCrownUI({$,esc,opts,read:()=>state,
   make:s=>E.advise(STAGE.get(s.name),CARD.get(s.name),s,D,[]),
   roster:(s,v)=>FX.roster(Ops,Book,EffectData,s,v),
@@ -405,12 +379,12 @@ const sermonUI=window.LensSermonUI({$,esc,opts,read:()=>state,hand:plan=>reader.
     }
     return demo;
   }});
-function tryDetour(bind=false){
+function tryDetour(bind=false,follow=false){
   const demo={...baseState(),name:'拆东补西',depth:2,hard:true,d:18,
     squad:['维什戴尔','焰影苇草','香草','斑点','砾','安赛尔']};
   if(bind)Object.assign(demo,window.LensDecision.bindTeam(Ops,Book));
   const view=E.advise(STAGE.get(demo.name),CARD.get(demo.name),demo,D,[]);
-  atlasUI.detour(demo,view,bind);
+  atlasUI.detour(demo,view,bind,follow);
 }
 function tryImprint(){
   const demo={...baseState(),d:18,depth:4,name:'争议频发',tech:true,
@@ -752,6 +726,7 @@ function pictureCommit(kind,list){
 const offerUI=window.LensOfferView({$,esc,Engine:E,Field:FX,Ops,book:Book,rules:EffectData,db:D,items:RELIC,
   relicInfo,stateOf:()=>state,dialog,close:closeModal,baseState,pick:toggleRelic,read:()=>reader.show('offers')});
 function watchContext(plan,example,code){
+  if(plan?.kind==='orders')return {view:plan.view,crew:plan.fighters,branch:-1,fixed:plan.scene};
   if(plan?.view)return {view:plan.view,crew:plan.fighters||[],branch:plan.kind==='ferry'?-1:0};
   if(example){
     const s={...baseState(),name:example,d:18,depth:example==='授法'?6:5,tech:true,ore:40,
@@ -812,9 +787,10 @@ function chromeBar(){
     (native.target?`<span class="target">${esc(native.target)}</span>`+b('native','读取一次','','once')+b('native',native.live?'暂停连续':'连续识别',native.live?'yes':'','live')+b('native','断开','bare','off')+b('autoSwitch',autoSwitch?'自动切关 ✓':'手动确认',autoSwitch?'yes':''):'')+
     b('picture','截图识别','selected','cards')+b('hand','部署栏')+b('native','粘贴文字图','','paste')+b('native','文字识别','','load')+`<span class="tiny" id="scanHint" role="status">${esc(native.hint)}</span>`;
 }
+const dialogBusy=()=>!!document.querySelector('dialog[open]');
 function scan(data){
   const hit=E.detect(data.text,D);
-  const name=hit.stages[0],locked=screen!=='play'||$('modal').open||$('reader').open||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+  const name=hit.stages[0],locked=screen!=='play'||dialogBusy()||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
   const unique=hit.stages.length===1;
   const switchable=unique&&!locked&&autoSwitch&&!(hit.hard&&hit.normal);
   if(switchable){
@@ -850,7 +826,7 @@ if(bridge){
 }
 $('query').oninput=()=>{if($('query').value)floor='全';list();$('list').scrollTop=0};
 window.addEventListener('keydown',ev=>{
-  if(['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName)||$('modal').open||$('reader').open||$('atlasDialog').open||$('crownBoard').open||$('sermonBoard').open)return;
+  if(['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName)||dialogBusy())return;
   if(ev.key==='/'&&screen==='play'){ev.preventDefault();if(innerWidth<=960)stagePicker(false);else $('query').focus();}
   if(bridge&&ev.ctrlKey&&ev.key.toLowerCase()==='v'){ev.preventDefault();bridge.postMessage('paste');}
 });

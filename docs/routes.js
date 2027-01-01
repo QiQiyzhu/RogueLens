@@ -1,5 +1,5 @@
 'use strict';
-window.LensAtlasUI=function({$,esc,stateOf,viewOf,lineup,roster}){
+window.LensAtlasUI=function({$,esc,stateOf,viewOf,lineup,roster,follow}){
 const S=window.LensSchedule,T=window.LensTransit,P=window.LensPlanner,Decision=window.LensDecision;
 const localModel=window.RLPolicyWeights?Decision.compile(window.RLPolicyWeights):null;
 const chart=window.LensDiagram.map;
@@ -82,7 +82,7 @@ function sync(){
   status.declared=status.declared.filter(n=>crew.some(u=>u.name===n));
   status.wave=-1;status.tick=null;
   status.step=-1;status.layer='path';
-  answer=null;
+  answer=null;status.sheet=null;
   if(status.tab==='imprint'&&!ink.available(scene))status.tab='wave';
   if(status.tab==='corridor'&&!scene.navigation)status.tab='wave';
   status.report=status.chosen=status.opts=null;
@@ -339,8 +339,9 @@ function example(config,view){
   result.scrollTop=0;main.scrollTop=0;dlg.scrollTop=0;
   repaint();
 }
-function detour(config,view,bind=false){
+function detour(config,view,bind=false,autoFollow=false){
   cancelJob();reset();
+  status.autoFollow=autoFollow;
   status.source=view;
   const initial=bind?JSON.parse(JSON.stringify(config)):config;
   status.sandbox={config:initial,view,detour:true,bind,original:config};
@@ -470,6 +471,10 @@ function compute(){
     status.layer=answer.team.length&&!status.sandbox?.bind?'idle':'path';
     showAnswer();
     mapDetail();
+    if(status.autoFollow){
+      status.autoFollow=false;
+      if(status.sheet)follow(status.sheet);
+    }
     if(status.focusSample){
       status.focusSample=false;
       const s=$('bindProbes');
@@ -835,6 +840,8 @@ function bindTiming(w){
 
 function showAnswer(){
   const w=answer;
+  status.sheet=follow&&window.LensOrders?.compile(scene,w,{demo:!!(status.sandbox||status.demo),
+    history:!!status.sandbox?.history&&!status.demo,conflict:measures.conflict});
   const empty=!w.team.length,unpaid=w.team.find(x=>x.short),g=w.earliest;
   const duel=scene.board.duel,protect=duel&&scene.routes.some(r=>r.event.friendly);
   const problem=unpaid?'费用缺口':g?duel?'对手抵达 · 有判负风险':'存在缺口':
@@ -875,6 +882,7 @@ function showAnswer(){
     <p>${note}</p>${reason}${first>=0?btn('linkRoute','定位第一处缺口 →','bare',first):''}
     <div class="tiny">预计处理 ${w.cleared}　·　抵达 ${w.gaps.length}　·　仍在场 ${w.unfinished}</div></div>`;
   $('planAnswer').innerHTML=`${measures.conflict?`<p class="danger">${esc(measures.conflict)}</p>`:''}
+    ${status.sheet?'<div class="orderLaunch">'+btn('follow','跟随试排 →','selected')+'<small>'+status.sheet.steps.length+' 步 · 练习计时或用战斗画面对照</small></div>':''}
     ${measures.review&&!empty&&!unpaid&&!g&&!w.unfinished?`<div class="bindTotal"><b>常规处理 ${w.cleared} / ${w.list.length}</b><span>${w.deaths.length} 人离场 · 前 ${duration(w.until)}</span></div>`:report}${w.binds?bindPanel(w,measures.review):summaryOrder(w)}${lotusReview(w,measures.lotus)}${duelReport(w)}${auditCard(measures.summary)}<div class="laneAssume">候选顺序 · 时间按游戏秒${uncertain?'　有 '+uncertain+' 人使用预设练度':''}</div>${cards}
     <details class="laneDetails"><summary>怎么估算？　比较了 ${num(measures.checks)} 个落点与时机</summary>
     ${measures.lotus?guidance(w,measures.lotus):`<p class="tiny">以当前序列和费用进行有限搜索，按 30 次/秒复核攻击机会、阻挡和在场生命。额外比较 ${measures.probes} 次局部调整，采用 ${measures.accepted} 次。只排首轮部署。${w.binds?'部分攻击技能和安赛尔一技能继续核对回转，其余只估首次施放。':'仅估首轮技能。'}固定回费假设到点开技，击杀、命中回费不提前支取。</p>
@@ -972,6 +980,7 @@ function act(action,key){
   switch(action){
     case 'open':open('wave');return;
     case 'plan':open('plan');return;
+    case 'follow':if(answer&&status.sheet)follow(status.sheet);return;
     case 'showCorridor':open('corridor');return;
     case 'imprint':open('imprint');return;
     case 'bindLevel':{

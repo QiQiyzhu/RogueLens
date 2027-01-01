@@ -993,3 +993,76 @@ check('蓝条连续两帧才避开，手动放行到信号消失，换窗销毁�
   assert.equal(await $('.scopeBar').count(),0);
   assert.deepEqual(await get(),before);
 });
+
+check('跟随试排 · 桌面演练入口、连续核对、卡费冲突、计数换局、断开后清空',async({page,$,click,txt,emit,get})=>{
+  const initial=await get();
+  await emit({type:'state',target:'练习窗口',selection:4});
+  await click('button[data-screen=practice]');
+  await click('#practiceHighlights [data-demo=follow]');
+  await $('#orderPlay').waitFor({timeout:12000});
+  assert.match(await txt('#orderName'),/B5.*朝上/);
+  const jpg=await page.evaluate(()=>{
+    const G=LensProjection,board=RLAtlas.ro4_n_2_2;
+    const c=document.createElement('canvas');
+    c.width=1280;c.height=720;
+    const ctx=c.getContext('2d'),geo=G.lens(board,c.width,c.height);
+    ctx.fillStyle='#333';ctx.fillRect(0,0,c.width,c.height);ctx.lineWidth=3;
+    for(const g of G.gates(board,geo)){
+      ctx.strokeStyle=g.goal?'#38b4ff':'#ff5040';
+      for(const [a,b] of G.edges(geo,g)){
+        ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
+      }
+    }
+    window.feed={total:27,price:11,dp:15};
+    LensHUD.read=()=>({dp:feed.dp,slots:4,meter:{defeated:0,total:feed.total,speed:1,life:3,paused:true},
+      cards:[{job:'近卫',fee:feed.price,hit:{accepted:true,items:[{name:'山'}]},box:[100,619,88,100]}]});
+    return c.toDataURL('image/jpeg',.96).split(',')[1];
+  });
+  const send=async(id,update={})=>{
+    await page.waitForFunction(id=>sent.includes('preview:'+id),id);
+    await page.evaluate(update=>Object.assign(feed,update),update);
+    await emit({type:'preview',id,jpg,at:2000+id*550,span:10});
+    await page.waitForFunction(id=>document.querySelector('#readerMessage').textContent.startsWith('第 '+id+' 帧'),id);
+  };
+  const pin=async cell=>assert.deepEqual(await $('.scopePin').evaluateAll(a=>a.map(e=>e.dataset.tile)),cell?[cell]:[]);
+  await click('#orderPlay');await click('#walkToggle');await send(1);
+  assert.ok(await $('#orderDrill').isHidden());
+  assert.match(await txt('#orderName'),/校时/);
+  assert.ok(await $('#watchBranch').isHidden());
+  assert.ok(await $('#watchStage').isHidden());
+  assert.ok(await $('#watchEMP').isHidden());
+  await $('#watchSeconds').fill('10');await click('#watchSync');
+  await pin(null);assert.match(await txt('#orderCheck'),/未可靠/);
+  await send(2);await pin('F4');
+  assert.match(await txt('#orderName'),/山.*F4.*朝左/);
+  assert.ok(await $('#watchOperator').isHidden());
+  await click('.scopeTouch[data-name=F4]');await pin(null);
+  assert.match(await txt('#orderCheck'),/F4 已排除/);
+  await click('#watchUndo');await pin('F4');
+  await send(3,{dp:8});await pin(null);assert.match(await txt('#orderCheck'),/差 3 费/);
+  await send(4,{dp:20,price:12});await send(5);
+  await pin(null);assert.match(await txt('#orderCheck'),/卡费与试排/);
+  await send(6,{total:28});await pin(null);
+  assert.match(await txt('#orderName'),/异常|校时/);
+  await click('#watchSync');await pin(null);
+  assert.match(await txt('#orderName'),/画面 28，试排 27/);
+  await emit({type:'state',target:'另一个窗口',selection:5});
+  await pin(null);
+  assert.match(await txt('#orderName'),/等待/);assert.equal(await txt('#orderNext'),'');
+  await click('#orderBack');assert.match(await txt('#orderName'),/B5/);
+  assert.equal(await $('#frameView').evaluate(el=>el.width),1);
+  await click('#escapeImage');assert.ok(await $('#atlasDialog').isVisible());
+  assert.deepEqual(await get(),initial);
+});
+check('打开战术图时锁定关卡，退出后连续文字识别才可自动切关',async({page,$,click,act,emit,get})=>{
+  await emit({type:'state',target:'窗口',selection:9});
+  await act('autoSwitch','#capture');
+  const old=await get();
+  await click('#routes .laneActions [data-map=open]');
+  await emit({type:'ocr',text:'拆东补西'});
+  assert.ok(await $('#atlasDialog').isVisible());
+  assert.deepEqual(await get(),old);
+  await page.keyboard.press('Escape');
+  await emit({type:'ocr',text:'拆东补西'});
+  assert.equal((await get()).name,'拆东补西');
+});

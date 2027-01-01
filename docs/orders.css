@@ -1,0 +1,59 @@
+.orderLaunch,.orderHead,.orderStrip,.orderNow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.orderLaunch{margin:12px 0}
+.orderLaunch small,.orderHead small,.orderFoot,.orderAssume,#orderNext,#orderEnemy{color:var(--muted);font-size:12px}
+#reader[data-orders=drill]{width:min(920px,96vw)}
+#reader[data-orders=drill] .readerShell{grid-template-columns:minmax(0,1fr);min-height:0}
+#reader[data-orders=drill] :is(.readerAside,#dropField,#areaHint,#readerMessage:empty){display:none}
+#reader[data-orders] #readLayout,#reader[data-orders=drill] #fullFrame,#reader[data-orders=drill] #runModel{display:none}
+#reader[data-orders=drill] .readerControl{display:flex;flex-direction:column}
+#reader[data-orders=drill] .readerControl>.tools:first-child{order:3;margin:10px 0 0}
+#orderBar{background:transparent;border:0;padding:0;min-width:0}
+#orderBack{font-size:12px;padding:3px 6px}
+.orderHead{justify-content:space-between;gap:6px}
+.orderHead b{font-size:16px}
+#orderSource{color:var(--mint)}
+.orderAssume{line-height:1.6;margin:4px 0 10px}
+.orderNow{flex-wrap:nowrap;gap:16px;border-radius:10px;border:1px solid #3e5850;background:linear-gradient(105deg,#1a302c,#202b2b);padding:13px 16px}
+.orderNow>div:first-child{display:flex;flex-direction:column;align-items:center;color:var(--mint);min-width:84px}
+.orderNow #orderTime{font:700 29px var(--mono)}
+.orderNow>div:nth-child(2){border-left:1px solid #40504c;padding-left:16px;line-height:1.55;min-width:0}
+.orderNow strong{display:block;font-size:18px;overflow-wrap:anywhere}
+.orderNow small{color:var(--mint);font-size:12px}
+#orderBar:is([data-due=now],[data-due=near]) .orderNow{border-color:#875838;background:linear-gradient(105deg,#3c2c21,#282522)}
+#orderBar:is([data-due=now],[data-due=near]) .orderNow :is(small,#orderTime){color:var(--accent)}
+#orderRisk,#orderCheck{font-size:13px;line-height:1.6;color:var(--gold);margin:6px 0 4px}
+#orderRisk:empty,#orderCheck:empty{display:none}
+#reader[data-orders=frame] #orderBar{margin:12px 0}
+.orderStrip{margin-top:11px;gap:7px}
+.orderStrip button{font-size:13px;min-width:50px;padding:6px 12px}
+#orderPlay{min-width:82px}
+#orderSeek{width:100%;accent-color:var(--mint);display:block;margin:9px 0 10px;padding:0}
+.orderGrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:14px;align-items:center}
+.orderBoard{background:#15191d;border:1px solid #303942;border-radius:9px;padding:9px;min-width:0}
+#orderChart svg{max-height:min(33vh,271px);margin:auto}
+#orderEnemy{text-align:center;margin-top:6px}
+#orderSteps{display:grid;gap:4px;position:relative;max-height:min(38vh,320px);min-width:0;overflow-y:auto;overscroll-behavior:contain}
+#orderSteps button{display:grid;align-items:center;text-align:left;grid-template-columns:52px 1fr;gap:7px;padding:9px 10px;line-height:1.5;font-size:13px}
+#orderSteps b{color:var(--muted);font:13px var(--mono);text-align:right}
+#orderSteps button[aria-current=true]{color:var(--mint);background:#1d342e;border-color:#467362}
+#orderSteps button[aria-current=true] b{color:inherit}
+.orderFoot{margin:9px 0 0;line-height:1.6}
+#reader[data-orders=frame] .orderNow strong{font-size:16px}
+@media(max-width:720px){
+ .orderGrid{grid-template-columns:minmax(0,1fr);gap:9px}
+ #orderSteps{max-height:157px}
+ .orderNow{padding:9px;gap:9px}
+ .orderNow>div:nth-child(2){padding-left:9px}
+ .orderNow>div:first-child{min-width:58px}
+ .orderNow #orderTime{font-size:22px}
+ .orderNow strong,#reader[data-orders=frame] .orderNow strong{font-size:15px}
+ .orderStrip button{min-width:0;padding:6px 9px}
+ .orderStrip #orderPlay{min-width:54px}
+ #orderChart svg{max-height:min(28vh,220px)}
+}
+@media(max-width:390px){
+ .orderStrip{gap:4px}
+ .orderStrip button{padding:6px;font-size:12px}
+ .orderNow>div:first-child{min-width:47px}
+ .orderNow #orderTime{font-size:19px}
+}
