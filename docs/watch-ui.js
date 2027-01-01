@@ -7,17 +7,17 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
   const option=(id,label,selected=false)=>`<option value="${esc(id)}"${selected?' selected':''}>${esc(label)}</option>`;
   const seconds=n=>n<=.05?'现在':fmt(n)+' 秒后';
   const note=s=>`<p class="watchHint">${esc(s)}</p>`;
-  const tiles=new Set(),cache=new Map();
+  const tiles=new Set(),cache=new Map(),bars=window.LensOccupancy.session();
   let plan,demo,source,scene,panel,frame,clock,alarm,pulse,refCount;
   let empAt=null;
   const spent=new Set(),Bind=window.LensShackle;
   let sampled,confirmed,lastLife,selected,paired,initialTicks;
   const sight=window.LensSight?.({$,esc,choose:setup,change:key=>{
-    if(tiles.has(key))tiles.delete(key);else tiles.add(key);
+    bars.toggle(tiles,key);
     paint();
   }});
   function clear(){
-    sight?.clear();
+    bars.reset();sight?.clear();
     sampled=lastLife=null;confirmed=false;forget();initialTicks=0;
     clearTimeout(alarm);clearTimeout(pulse);
     plan=source=scene=panel=frame=clock=refCount=null;
@@ -89,6 +89,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
             <b id="sightLabel"></b>
             <div class="row">
             <button class="bare" id="sightTrace" aria-pressed="false">目标路线</button>
+            <button class="bare" id="sightDanger" aria-pressed="false" hidden>枷锁预警</button>
             <button class="bare" id="sightRange" aria-pressed="false">常态范围</button>
             </div>
           </div>
@@ -96,6 +97,8 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
             <canvas id="sightFrame" width="1" height="1" aria-hidden="true"></canvas>
             <svg id="sightMarks" role="group" aria-label="部署格，可选中或取消排除"></svg>
           </div>
+          <small id="sightRisk" hidden></small>
+          <small id="sightBars" hidden></small>
           <small id="sightTrail" hidden></small>
           <small id="sightHelp"></small>
         </div>
@@ -118,7 +121,9 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
         <p>先核对关卡，再用开局、转场或某只敌人的出现作为零点。秒数填从零点到这帧的游戏内时间。若刚看到它，填 0。切换关卡仅影响本页。总数相同的关卡可能有多种。</p>
         <p>连续读取时，按画面中的倍速和暂停按钮估算。卡面保留截图秒数，路线和补位条扣除编码、识别及两帧之间的预计经过时间。时间区间只反映采样和同帧次序。选人慢速、卡顿、切屏及两帧内多次变速均可能偏移，请按出怪重新校时。暂停读取后只看最后一帧。</p>
         <p>点关名核对普通或紧急。校时后，出入口和总数吻合时才会在本地预览上标注。若箭头偏移，先暂停并改用完整战斗画面。预览里的候选格可以逐个排除，再点恢复，操作只影响建议。</p>
-        <p>箭头是站位朝向，虚线是所示路线。按目标仍存活、没有阻挡时的速度估计进门。不会读取场上血条、已有站位或技能。手选假设可以部署，费用优先用已匹配卡片。排除的格子只在本次当前分支有效。</p>
+        <p>箭头是站位朝向，虚线按未受阻路线推算。正视画面中，蓝条表示疑似已有单位。静态图只自动避开证据较强的格子，连续读数要求两张相邻画面都匹配。识别不到蓝条也可能有人。点格解除自动排除，直到蓝条消失或切换场景。手动排除保留到本分支结束。</p>
+        <p>「拆东补西」开启枷锁预警，可查看当前和稍后可能入圈的部署格，最多向前看 24 游戏秒，止于本次目标预计进门。B4 黄框表示装置仍在场。记录引爆会更新绕路和眩晕，确认术师已交会去掉对应风险。实际施放目标、受阻和死亡需看现场。</p>
+        <p>本机只检查条形标记，不推断在场干员姓名、实际生命或技能状态。手选假设可以部署，费用优先用已匹配卡片。</p>
         <p>红色圆环内的数字表示剩余游戏秒数。点对应卡片，先按一倍速预留 0.4 秒操作时间，二倍速预留 0.8 秒，再考虑进场准备。每隔 0.1 秒重试同格同朝向，直到第一次错过阻挡或射程。仅比较当前目标，未预测其余干员的攻击、阻挡和回费。灰条表示到进门的剩余时间，红色为冷却，黄色为准备操作，绿色为可延后的范围。</p>
         <p>空编队时，可按本帧头像、职业与费用都相符的卡片临时试排。连续读取要求连续两帧一致，单张截图请自己复核。精英阶段与技能均为假设，已有编队时以编队为准。不会用画面补齐决战转场的乘客。</p>
         <p>有压血或满血藏品时，可确认本帧的目标生命用于当前建议。更换读数即失效。生命上限与开战护盾只取本场手填值。只在本窗口重算，不改本局。</p>
@@ -143,7 +148,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
       paint();
     };
     $('watchSync').onclick=sync;
-    $('watchUndo').onclick=()=>{tiles.clear();paint();};
+    $('watchUndo').onclick=()=>{bars.undo(tiles);paint();};
     $('watchExclude').onclick=()=>{
       const key=$('watchExclude').dataset.tile;
       if(key)tiles.add(Number(key));
@@ -343,7 +348,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
     if(clock?.synced&&clock.scene===previous)clock={...clock,scene};
   }
   function branch(trigger){
-    spent.clear();
+    spent.clear();bars.reset();
     forget();stageLife();
     tiles.clear();cache.clear();
     const v=source.view;
@@ -534,7 +539,7 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
     const warnings=$('watchWarnings');
     warnings.replaceChildren();
     if(!t){
-      sight?.drop();
+      bars.reset();sight?.drop();
       forget();
       for(const id of ['watchMap','watchNext','watchInfo','watchTaken','watchWait','watchWaitName','watchAction'])$(id).replaceChildren();
       return;
@@ -559,28 +564,31 @@ window.LensWatchUI=function({$,esc,context,peek=()=>null}){
     $('watchNext').innerHTML=(next?moment(next,t):note('本段无后续固定出怪'))+
       (door?moment(door,t,true):note('本段没有可估算的进门目标'))+
       (warningsText?note(warningsText):'');
+    const signs=bars.update(pose,scene,frame);
+    const excluded=bars.exclude(tiles);
+    if(pose)pose.signs=signs;
     const restricted=scene.part==='final'&&(!plan||plan.kind==='ferry');
     const future=waiting(team,restricted);
     let state;
     if(restricted)state={note:'无忧觉仅可部署已送达的干员。请从授法决战页识图。'};
     else if(future){
-      state=W.reserve(scene,t,panel,team,future.index,paired,tiles,cache);
+      state=W.reserve(scene,t,panel,team,future.index,paired,excluded,cache);
       if(state.why==='operator'&&frame.live&&!demo)state.note='姓名待核，先暂停读数，再按这张卡的职业手选队员。';
-    }else state=W.suggest(scene,t,panel,team,$('watchOperator').value,tiles,cache);
+    }else state=W.suggest(scene,t,panel,team,$('watchOperator').value,excluded,cache);
     const {pick}=state;
     const move=pick?.move,focus=pick?.route||t.focus;
-    sight?.draw(pose,scene,pick,tiles,focus,t);
+    sight?.draw(pose,scene,pick,excluded,focus,t);
     const map=$('watchMap');
     if(focus){
-      const opts={mini:true,imprints:true,opened:scene.gateOpened,place:move,moves:move?[move]:[],layer:move?'idle':'path',highlight:[...tiles]};
+      const opts={mini:true,imprints:true,opened:scene.gateOpened,place:move,moves:move?[move]:[],layer:move?'idle':'path',highlight:[...excluded]};
       map.innerHTML=window.LensDiagram.map(scene,focus,opts)+
         `<small>${esc(focus.enemy.name)} · ${S.coord(focus.start)} → ${S.coord(focus.end)}</small>`;
     }else map.replaceChildren();
     const exclude=$('watchExclude');
     exclude.disabled=!pick;
     exclude.dataset.tile=pick?String(move.key):'';
-    $('watchUndo').disabled=tiles.size===0;
-    $('watchTaken').textContent=tiles.size?'已排除 '+[...tiles].map(k=>S.coord(T.cell(k))).join('、'):'';
+    $('watchUndo').disabled=excluded.size===0;
+    $('watchTaken').textContent=excluded.size?'已排除 '+[...excluded].map(k=>S.coord(T.cell(k))).join('、'):'';
     const action=$('watchInfo'),brief=$('watchAction');
     if(!pick){brief.innerHTML=note(state.note);action.replaceChildren();return;}
     const {card,known}=pick;

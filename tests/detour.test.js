@@ -226,3 +226,55 @@ test('实时提醒先避开未用的枷锁，确认用过后重算同一只目�
   assert.equal(only.move.key,65);
   assert.equal(done.move.key,65);
 });
+
+test('预览与试排共用入圈时刻，引爆后先眩晕再开路，单次确认只清对应的术师',()=>{
+  const paint=(g,time,spent)=>L.field(g,{...W.forecast(g,{scene:g,time,synced:true,margin:0}),spent});
+  const key=label=>T.tileKey([+label[1]-1,label.charCodeAt(0)-65]);
+  const ground=paint(live,20);
+  assert.equal(ground.device.name,'震撼装置');
+  approx(ground.until,37.19473684210527);
+  assert.equal(ground.tiles.size,10);
+  assert.equal(ground.tiles.get(key('B6')).now,true);
+  assert.equal(ground.tiles.has(key('B4')),false);
+  assert.equal(ground.tiles.has(key('E5')),false);
+  const stunned=at(20,{asOf:21}),open=at(20,{asOf:24});
+  const down=paint(stunned,21),beyond=paint(open,24);
+  assert.ok(down.device);
+  assert.equal(down.tiles.get(key('B2')).now,false);
+  approx(down.tiles.get(key('B2')).delay,6.75);
+  assert.ok(!beyond.device);
+  approx(beyond.tiles.get(key('B4')).delay,3.75);
+  assert.equal(beyond.countdown,4);
+  assert.equal(paint(open,25).countdown,3);
+  assert.equal(paint(live,80).countdown,null);
+  assert.equal(paint(open,28).tiles.get(key('B4')).now,true);
+  assert.equal(L.field(stunned,{at:21,part:0,door:{eta:27}}).tiles.size,0);
+  const [a,b]=L.casters(live);
+  const left=paint(live,100,new Set([a.event.key]));
+  assert.ok(left.tiles.size>0);
+  assert.ok([...left.tiles.values()].every(x=>x.order===2));
+  assert.equal(paint(live,100,new Set([a.event.key,b.event.key])).tiles.size,0);
+  const far=L.field(live,{at:20,part:0,door:{eta:90}});
+  assert.equal(far.until,44);
+  assert.equal(L.field(live,{at:21,part:1}),null);
+  assert.equal(L.field(setup().scene,{at:20,part:0}),null);
+});
+test('逐格扫描 3 条绕路与 2 种确认状态，紫格覆盖只以显示窗口内的真实进圈为准',()=>{
+  for(const g of [live,at(20,{asOf:27}),at(75,{asOf:78})]){
+    const done=new Set([L.casters(g)[0].event.key]);
+    for(const spent of [done,new Set()])for(let time=0;time<205;time+=.5){
+      const t={...W.forecast(g,{scene:g,time,synced:true,margin:0}),spent};
+      const map=L.field(g,t);
+      for(const s of g.spaces){
+        const q=L.danger(g,s.pos,time,map.until,spent);
+        const v=map.tiles.get(s.key);
+        assert.equal(!!v,!!q);
+        if(q){
+          assert.equal(v.order,q.order);
+          assert.equal(v.now,q.at-time<1e-7);
+          approx(v.delay+time,q.at);
+        }
+      }
+    }
+  }
+});

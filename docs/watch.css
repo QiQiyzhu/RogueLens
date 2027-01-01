@@ -99,6 +99,21 @@
 #battleWatch .sightHead button,#battleWatch #watchSightCandidates button{padding:5px 9px;font-size:12px}
 #battleWatch #sightTrace[aria-pressed=true]{background:#462e26;color:#ffb494;border-color:#c48462}
 #battleWatch #sightTrail{color:#ffbe94}
+#battleWatch #sightDanger[aria-pressed=true]{background:#352844;border-color:#a082c3;color:#e1c0ff}
+#battleWatch #sightRisk{color:#e1c0ff}
+.scopeBind,.scopeDevice{pointer-events:none}
+.scopeBind polygon,.scopeDevice polygon{vector-effect:non-scaling-stroke;stroke-width:1.5}
+.scopeBind polygon{stroke:#e3b6ff;fill:#ae66db;fill-opacity:.37}
+.scopeBind[data-now=false] polygon{stroke-dasharray:4 3;fill-opacity:.1}
+.scopeBind text,.scopeDevice text{text-anchor:middle;font:700 27px var(--mono);paint-order:stroke;fill:#f4ddff;stroke:#311d46;stroke-width:5;stroke-linejoin:round}
+.scopeDevice polygon{stroke:#ffdb86;fill:#64451f;fill-opacity:.86}
+.scopeDevice text{fill:#ffe8aa;stroke:#382304}
+#battleWatch #sightBars{color:#9bdaff}
+.scopeBar{pointer-events:none}
+.scopeBar polygon{stroke:#96ddff;stroke-width:1.9;stroke-dasharray:4 3;fill:none;vector-effect:non-scaling-stroke}
+.scopeBar[data-auto=true] polygon{stroke-dasharray:none;fill:#4a9acc;fill-opacity:.23}
+.scopeBar rect{fill:#b6ebff;stroke:#122f45;stroke-width:1;vector-effect:non-scaling-stroke}
+.scopeTouch[aria-pressed=true][data-cue-present] polygon{stroke:#a3dfff;fill:#4baace}
 .scopeTrace{pointer-events:none}
 .scopeTrace path{vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .scopeBack{stroke:#241814;opacity:.73;stroke-width:4.5px}

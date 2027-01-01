@@ -902,6 +902,15 @@ check('演练箭头与方向、枷锁和震撼装置联动，关闭后不留演�
   };
   assert.match(await txt('#sightLabel'),/演练/);
   await pin('E5',2);
+  assert.equal(await $('.scopeDevice').count(),1);
+  assert.equal(await $('.scopeBind[data-now="true"]').count(),10);
+  assert.equal(await $('.scopeBind[data-risk="E5"]').count(),0);
+  assert.match(await txt('#sightRisk'),/37\.2 秒.*10 格/);
+  assert.match(await $('.scopeTouch[data-name="B6"]').getAttribute('aria-label'),/术师 1 枷锁范围内/);
+  await click('#sightDanger');
+  assert.equal(await $('.scopeBind').count(),0);
+  await pin('E5',2);
+  await click('#sightDanger');
   assert.match(await txt('#sightTrail'),/猎狗pro.*C1 → D7.*17\.2 秒/);
   assert.equal(await $('#sightDot').getAttribute('visibility'),'visible');
   await click('#sightTrace');
@@ -911,8 +920,76 @@ check('演练箭头与方向、枷锁和震撼装置联动，关闭后不留演�
   await click('.scopeTouch[data-name=E5]');await pin('F5',2);
   await click('#watchUndo');await pin('E5',2);
   await click('#watchBlast');await pin('B7',2);
+  assert.equal(await $('.scopeBind[data-risk="B2"]').count(),1);
   await click('#watchBind button');await pin('B2',1);
+  assert.equal(await $('.scopeBind').count(),0);
+  assert.match(await txt('#sightRisk'),/未发现/);
+  await click('#watchBind button');
+  await click('#watchAdvance');
+  assert.equal(await $('.scopeDevice').count(),0);
+  assert.equal(await $('.scopeBind[data-risk="B4"]').getAttribute('data-now'),'false');
+  assert.equal(await $('.scopeBind text').count(),0);
+  assert.match(await txt('#sightRisk'),/虚线 11 格约 3 秒后入圈/);
+  await click('#watchAdvance');
+  assert.equal(await $('.scopeBind[data-risk="B4"]').getAttribute('data-now'),'true');
   await click('#watchSwitch');
   assert.equal(await $('.scopeTouch').count(),0);
   assert.ok(await $('#watchSight').isHidden());
+});
+
+check('蓝条连续两帧才避开，手动放行到信号消失，换窗销毁预览',async({page,$,act,click,txt,emit,get})=>{
+  const before=await get();
+  await emit({type:'state',target:'测试窗口 A',selection:2});
+  await act('hand','#capture');
+  const [empty,busy]=await page.evaluate(()=>{
+    const G=LensProjection,board=RLAtlas.ro4_n_2_2;
+    const c=document.createElement('canvas');
+    c.width=1280;c.height=720;
+    const ctx=c.getContext('2d'),geo=G.lens(board,c.width,c.height);
+    ctx.fillStyle='#333';ctx.fillRect(0,0,c.width,c.height);ctx.lineWidth=3;
+    for(const g of G.gates(board,geo)){
+      ctx.strokeStyle=g.goal?'#38b4ff':'#ff5040';
+      for(const [a,b] of G.edges(geo,g)){
+        ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
+      }
+    }
+    LensHUD.read=()=>({dp:56,slots:5,meter:{defeated:0,total:28,speed:1,life:3,paused:false},
+      cards:[{job:'狙击',fee:22,hit:{accepted:true,items:[{name:'维什戴尔'}]},box:[100,619,88,100]}]});
+    const jpeg=()=>c.toDataURL('image/jpeg',.96).split(',')[1],blank=jpeg();
+    const [x,y]=geo.tile([5,4]);
+    ctx.fillStyle='rgb(110,190,227)';ctx.fillRect(Math.round(x-41),Math.round(y+33),83,5);
+    return [blank,jpeg()];
+  });
+  const send=async(id,jpg)=>{
+    await page.waitForFunction(id=>sent.includes('preview:'+id),id);
+    await emit({type:'preview',id,jpg,at:4500+id*510,span:10});
+    await page.waitForFunction(id=>document.querySelector('#readerMessage').textContent.startsWith('第 '+id+' 帧'),id);
+  };
+  const tile=$('.scopeTouch[data-name="E6"]');
+  const state=async(cue,taken)=>{
+    assert.equal(await $('.scopeBar[data-cue="E6"]').count(),cue?1:0);
+    assert.equal(await tile.getAttribute('aria-pressed'),String(taken));
+    assert.equal((await txt('#watchTaken')).includes('E6'),taken);
+    if(cue)assert.match(await txt('#sightBars'),taken?/已避开 E6/:/请核对 E6/);
+  };
+  await click('#walkToggle');await send(1,busy);
+  await click('[data-match="0拆东补西"]');
+  await $('#watchSeconds').fill('20');await click('#watchSync');
+  await state(true,false);assert.equal(await $('.scopeBind').count(),0);await click('#sightTrace');await state(true,false);
+  await send(2,busy);await state(true,true);
+  await send(3,empty);await state(false,false);
+  await send(4,busy);await state(true,false);
+  await send(5,busy);await state(true,true);
+  await tile.click();await state(true,false);
+  await send(6,busy);await state(true,false);
+  await send(7,empty);await send(8,busy);await send(9,busy);await state(true,true);
+  await click('#watchUndo');await state(true,false);
+  await tile.press('Enter');await state(true,true);
+  await send(10,empty);await state(false,true);
+  await page.evaluate(()=>{window.oldPreview=document.getElementById('sightFrame');});
+  await emit({type:'state',target:'测试窗口 B',selection:3});
+  assert.ok(await $('#watchSight').isHidden());
+  assert.equal(await page.evaluate(()=>oldPreview.width),1);
+  assert.equal(await $('.scopeBar').count(),0);
+  assert.deepEqual(await get(),before);
 });

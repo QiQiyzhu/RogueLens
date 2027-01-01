@@ -14,18 +14,19 @@ window.LensSight=function({$,esc,choose,change}){
     el._painted=html;
     if(key)el.querySelector(`[data-space="${key}"]`)?.focus({preventScroll:true});
   };
-  let range=false,trace=null;
+  let range=false,trace=null,warning=null;
   function drop(){
     if(!$('watchSight'))return;
     $('watchSight').hidden=true;
     $('sightRange').onclick=null;
     $('sightTrace').onclick=null;
+    $('sightDanger').onclick=null;
     const raw=$('sightFrame');
     if(raw.width>1)raw.width=raw.height=1;
     frames.delete(raw);
     paint($('sightMarks'),'');
   }
-  function clear(){range=false;trace=null;drop();}
+  function clear(){range=false;trace=null;warning=null;drop();}
 
   function search(photo,scene,source,m){
     let cache=poses.get(photo);
@@ -106,7 +107,40 @@ window.LensSight=function({$,esc,choose,change}){
       <path class="scopePath" d="${d}"/><circle id="sightDot" visibility="hidden" r="1"/></g>`;
   }
 
-  function stage(geo,scene,demo,marks,move,tiles,path){
+
+  function bindLayer(geo,view,scene){
+    const marks=[];
+    const tag=(pos,words,y=0)=>{
+      const [a,b]=geo.tile(pos);
+      return `<text transform="translate(${n(a)} ${n(b)}) scale(${geo.h/720})" y="${y}">${words}</text>`;
+    };
+    for(const {key,pos} of scene.spaces){
+      const risk=view.tiles.get(key);
+      if(!risk)continue;
+      const text=risk.now||view.countdown?'':tag(pos,'+'+Math.ceil(risk.delay),9);
+      marks.push(`<g class="scopeBind" data-risk="${S.coord(pos)}" data-caster="${risk.order}" data-now="${risk.now}">
+        ${poly(geo.corners(pos,geo.raised(pos),.421),'')}${text}</g>`);
+    }
+    if(view.device){
+      const {pos,name}=view.device;
+      marks.push(`<g class="scopeDevice" role="img" aria-label="${S.coord(pos)} ${esc(name)}">
+        ${poly(geo.corners(pos,0,.396),'')}${tag(pos,S.coord(pos),8)}
+      </g>`);
+    }
+    return marks.join('');
+  }
+  function bindNote(view,t){
+    if(view.until<=t.at)return '已到预计进门时间，核对敌人位置后再校时。';
+    const all=[...view.tiles.values()],soon=all.filter(r=>!r.now);
+    const prefix='推算至 '+n(view.until)+' 秒 · ';
+    const active=all.length>soon.length?'紫色 '+(all.length-soon.length)+' 格已入圈':'';
+    const clock=view.countdown?' 格约 '+view.countdown+' 秒后入圈':' 格将入圈，数字为约剩秒数';
+    const later=soon.length?'虚线 '+soon.length+clock:'';
+    if(!all.length)return prefix+'未发现待确认的枷锁接触。仍要核对现场。';
+    return prefix+[active,later].filter(Boolean).join(' · ')+'。按术师未受阻推算，入圈不代表被选中。';
+  }
+
+  function stage(geo,scene,demo,marks,move,tiles,path,signs,view){
     const {board,region}=scene;
     const layers=[],hits=[];
     const grid=(p,r)=>geo.corners(p,geo.raised(p),r);
@@ -118,6 +152,7 @@ window.LensSight=function({$,esc,choose,change}){
         if(range&&move?.idle?.has(T.tileKey(pos)))layers.push(poly(grid(pos,.469),'class="scopeReach"'));
       }
     }
+    if(view)layers.push(bindLayer(geo,view,scene));
     if(path)layers.push(traceLayer(path.lines));
     for(const g of marks){
       if(demo){
@@ -131,11 +166,20 @@ window.LensSight=function({$,esc,choose,change}){
       const point=geo.tile(pos);
       if(point[0]<0||point[0]>geo.width||point[1]<0||point[1]>geo.height)continue;
       const off=tiles.has(key),name=S.coord(pos);
-      const words=esc(name+' · '+T.legend[terrain]+(off?'，恢复此格':'，排除此格'));
+      const sign=signs.find(b=>b.key===key);
+      const risk=view?.tiles.get(key);
+      const bind=risk?' · 术师 '+risk.order+(risk.now?' 枷锁范围内':' 约 '+n(risk.delay)+' 秒后进入枷锁范围'):'';
+      const words=esc(name+' · '+T.legend[terrain]+bind+(sign?' · 疑似已占':'')+(off?'，恢复此格':'，排除此格'));
       const path=grid(pos,.46);
-      hits.push(`<g class="scopeTouch" data-space="${key}" data-name="${name}" role="button"
+      hits.push(`<g class="scopeTouch" ${sign?'data-cue-present="yes"':''} data-space="${key}" data-name="${name}" role="button"
         tabindex="0" aria-label="${words}" aria-pressed="${off}"><title>${words}</title>${poly(path,'')}</g>`);
-      if(off){
+      if(sign){
+        const [x,y,w,h]=sign.box.map(n);
+        layers.push(`<g class="scopeBar" data-cue="${name}" data-auto="${sign.reliable&&off}">
+          ${poly(path,'')}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>
+        </g>`);
+      }
+      if(off&&!sign){
         const [a,b,c,d]=grid(pos,.28);
         layers.push(`<path class="scopeCross" d="M${a}L${c}M${b}L${d}"/>`);
       }
@@ -146,7 +190,7 @@ window.LensSight=function({$,esc,choose,change}){
 
   function draw(report,scene,pick,tiles,focus,t){
     if(!report)return;
-    const {image,demo,geo,marks}=report,move=pick?.move;
+    const {image,demo,geo,marks,signs=[]}=report,move=pick?.move;
     const raw=$('sightFrame'),svg=$('sightMarks'),button=$('sightRange');
     const {width:w,height:h}=geo;
     $('watchSight').hidden=false;
@@ -173,7 +217,20 @@ window.LensSight=function({$,esc,choose,change}){
     toggleTrace.setAttribute('aria-pressed',String(show));
     toggleTrace.onclick=()=>{trace=!show;redraw();};
     const path=show&&!toggleTrace.hidden?G.track(geo,focus,t.at):null;
-    paint(svg,stage(geo,scene,demo,marks,move,tiles,path));
+    const note=$('sightBars');
+    note.hidden=!signs.length;
+    const groups=[[],[]];
+    for(const s of signs)groups[tiles.has(s.key)?0:1].push(S.coord(s.pos));
+    const names=groups.map((items,i)=>items.length?(i?'请核对 ':'已避开 ')+items.join('、'):'');
+    note.textContent=signs.length?'蓝条 · '+names.filter(Boolean).join(' · ')+'。点格可改，未标也可能有人。':'';
+    const L=window.LensShackle,danger=$('sightDanger'),label=$('sightRisk');
+    danger.hidden=!L.enabled(scene)||t.part!==0;
+    const view=!danger.hidden&&(warning??!!demo)?L.field(scene,t):null;
+    danger.setAttribute('aria-pressed',String(!!view));
+    danger.onclick=()=>{warning=!view;redraw();};
+    label.hidden=!view;
+    label.textContent=view?bindNote(view,t):'';
+    paint(svg,stage(geo,scene,demo,marks,move,tiles,path,signs,view));
     trail.hidden=!path;
     if(path){
       const spot=$('sightDot');

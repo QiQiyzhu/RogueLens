@@ -26,6 +26,10 @@ EXPECTED = {
     '17267-2': ['ro4_n_1_3'],
 }
 
+# Manually inspected cyan allied bars on available tiles, irrespective of
+# unit identity. Ambiguous gate variants below share the same positions.
+OCCUPIED = {'17267-2': {'C8', 'E9'}, '9972-0': {'C2'}}
+
 NODE = r"""
 const fs=require('node:fs'),path=require('node:path'),dir=process.argv[1];
 const load=name=>require(path.join(dir,name));
@@ -33,6 +37,7 @@ load('digits.js');globalThis.LensDigits=load('digit-reader.js');
 const H=load('hud.js'),G=load('projection.js'),W=load('watch.js');
 global.window={};load('facts.js');
 const T=load('transit.js'),A=load('atlas.js');
+const O=load('occupancy.js'),S=load('schedule.js');
 const targets=Object.values(A).filter(b=>!b.karma).map(b=>{
   const stage=window.FACTS.stages.find(s=>s.name===b.title);
   return {b,refs:[false,true].map(hard=>W.catalog(stage,hard,b).text)};
@@ -55,11 +60,14 @@ function run(photo){
     const r=G.fit(photo,b,{dim:m.paused});
     if(!r?.quality)continue;
     const geo=r.geo;
-    const points=[];
+    const points=[],spaces=[];
     for(const [y,row] of b.grid.entries())for(const [x,t] of [...row].entries()){
-      if(T.surface(t))points.push(geo.tile([x,y]));
+      if(!T.surface(t))continue;
+      points.push(geo.tile([x,y]));
+      spaces.push({key:T.tileKey([x,y]),pos:[x,y]});
     }
-    hits.push({id:b.id,points});
+    const bars=O.inspect(photo,geo,spaces,m.paused).map(v=>[S.coord(v.pos),v.strength>=.55]);
+    hits.push({id:b.id,points,bars});
   }
   return {hits,n:m?.defeated,total:m?.total};
 }
@@ -147,6 +155,17 @@ def check(opts):
                         print(key, kind, j, 'drift', round(worst, 2))
                     else:
                         tally['agreed'] += 1
+                        wanted = OCCUPIED.get(key, set())
+                        bars = [pair for hit in read['hits'] for pair in hit['bars']]
+                        cues = {name for name, _ in bars}
+                        strong = {name for name, solid in bars if solid}
+                        tally['labels'] += len(wanted)
+                        tally['cue'] += len(wanted & cues)
+                        tally['strong'] += len(wanted & strong)
+                        tally['extra'] += len(cues - wanted)
+                        if cues - wanted or opts.verbose and wanted - strong:
+                            print(key, kind, j, 'extra', sorted(cues - wanted),
+                                  'not strong', sorted(wanted - strong))
         proc.stdin.close()
         if proc.wait():
             raise SystemExit('Node failed')
@@ -157,6 +176,8 @@ def check(opts):
         raise SystemExit('Missing originals')
     if not seen or any(t['wrong'] or t['misaligned'] for t in stats.values()) or stats['original']['skipped']:
         raise SystemExit('Review projection diagnostics')
+    if any(t['extra'] for t in stats.values()) or stats['original']['strong'] != stats['original']['labels']:
+        raise SystemExit('Review occupied-tile diagnostics')
 
 
 if __name__ == '__main__':

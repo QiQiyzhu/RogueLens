@@ -48,7 +48,26 @@ function danger(scene,pos,from,until,spent,buffer=0){
   }
   return best;
 }
-const api={enabled,isMage,casters,intervals,danger,damage,radius,coefficient,ticks};
+
+// The preview and the single-target ranking must use the same contact
+// intervals. Mark the first possible exposure, not a prediction of who
+// gets targeted. Ignore the rear wave on its separate clearance clock.
+function field(scene,t){
+  if(!enabled(scene)||!Number.isFinite(t?.at)||t.part!==0)return null;
+  const device=scene.board.barriers?.find(d=>d.name==='震撼装置'&&scene.blocked.has(T.tileKey(d.pos)));
+  const until=Number.isFinite(t.door?.eta)?Math.max(t.at,Math.min(t.at+24,t.door.eta)):t.at+24;
+  const tiles=new Map();
+  for(const space of scene.spaces){
+    const risk=danger(scene,space.pos,t.at,until,t.spent);
+    if(!risk)continue;
+    const delay=risk.at-t.at;
+    tiles.set(space.key,{order:risk.order,delay,now:delay<1e-7});
+  }
+  const delays=new Set([...tiles.values()].filter(r=>!r.now).map(r=>Math.ceil(r.delay)));
+  return {device,tiles,until,countdown:delays.size===1?[...delays][0]:null};
+}
+
+const api={enabled,isMage,casters,intervals,danger,damage,field,radius,coefficient,ticks};
 if(common)module.exports=api;
 else root.LensShackle=api;
 })(globalThis);
