@@ -549,3 +549,53 @@
  .syClock small{font-size:11px}
  #sPanel .syTable button{font-size:11px}
 }
+
+.eaPanel,.eaList,.eaTop{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.eaPanel .sNote,.eaPanel .sPart{margin:1px 0}
+.eaPanel .sNote{line-height:1.65}
+.eaPanel .sSwitch button{padding:4px 6px;flex:1 1 auto}
+.eaTop{border:1px solid #375c59;border-radius:12px;background:#153639;padding:11px;font-variant-numeric:tabular-nums}
+.eaTop.eaRisk{background:#392b25;border-color:#78523e}
+.eaTop>div:not(.sStats){display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}
+.eaTop strong{font-size:16px;color:#a0f0cf}
+.eaRisk strong{color:#ffc28a}
+.eaTop>div:last-child{font-size:12px;color:#cfdddd}
+.eaTop .sStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0}
+.eaTop .sStats span{padding:7px;background:#13262b;border:0}
+.eaRisk .sStats span{background:#2b211f}
+.eaPanel button{min-width:0;white-space:normal}
+.eaList{gap:5px}
+.eaPanel .eaStep{width:100%;display:grid;grid-template-columns:63px 1fr auto;align-items:center;text-align:left;gap:8px;background:#21292e;padding:7px 9px}
+.eaStep time,.eaPlan small,.eaStep small{font-size:12px;font-variant-numeric:tabular-nums;color:#b7c8cf}
+.eaStep small{max-width:172px;text-align:right}
+.eaStep b{font-size:13px}
+.eaPanel .eaStep.eaSkill{background:#1c302d;border-color:#2e4642}
+.eaPanel .eaStep.eaSkill b,.eaSkill time{color:#7ae1c5}
+.eaPanel .eaStep:hover,.eaPanel .eaPlan:hover,.eaPanel .eaOne:hover{border-color:#80cfbf}
+.eaPanel .eaLost b,.eaPanel .eaLost time{color:#ffb191}
+.eaPanel .eaLive b{color:#efce94}
+.eaGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.eaGrid.eaCases{grid-template-columns:repeat(8,minmax(0,1fr))}
+.eaGrid .eaOne{display:grid;text-align:left;gap:3px;padding:6px;min-width:0;font-variant-numeric:tabular-nums}
+.eaOne small{color:#afbdc6;font-size:11px;font-weight:400}
+.eaOne[aria-pressed=true]{box-shadow:inset 0 0 0 1px #8fdbc9}
+.eaPanel .eaPlan{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.eaPanel progress{width:100%;accent-color:#7ae1c5}
+.eaInputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:7px}
+.eaInputs label{display:grid;font-size:12px;gap:4px;min-width:0}
+.eaInputs input,.eaInputs select{width:100%;min-width:0;height:32px}
+.sMap .eaFoe circle{fill:#e27d66;stroke:#241c1a;stroke-width:1.2}
+.sMap .eaFoe text{fill:#171514;font-size:11px;font-weight:800}
+.sMap .eaTarget circle{fill:#ffc472;stroke:#fff2d0;stroke-width:2.3}
+.sMap .eaAim{fill:none;stroke:#ff7159;stroke-width:2.5;stroke-dasharray:4 3}
+.sMap .eaRange{fill:#ff7a5d0c;stroke:#ff836e;stroke-width:1.4;stroke-dasharray:2 4}
+@media(max-width:560px){
+ .eaPanel .eaStep{grid-template-columns:54px 1fr auto;gap:4px;padding:7px 6px}
+ .eaStep small{max-width:100px}
+ .eaPanel .sSwitch button{font-size:12px;padding:4px}
+ .eaGrid.eaCases{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .eaGrid .eaOne{padding:5px 3px;font-size:12px}
+ .eaTop .sStats span{padding:4px 2px}
+ .eaTop .sStats small{font-size:11px}
+ .eaPanel .eaTop strong{font-size:14px}
+}

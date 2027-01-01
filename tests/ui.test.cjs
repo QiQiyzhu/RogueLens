@@ -1954,3 +1954,75 @@ scenario('授法对空 · 左右分守、射程、进门生命和真伤时刻可
   await click('close');
   assert.equal(await snapshot(),initial);
 });
+
+scenario('授法开局 · 按路线查法弹、等双雷再下卡、复测可回放并保留原队伍',async({page,$,text})=>{
+  const snapshot=()=>page.evaluate(()=>JSON.stringify({...localStorage}));
+  const initial=await snapshot();
+  await page.goto(url+'#demo=early');
+  const el=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const press=(k,v)=>el(k,v).click();
+  await $('.eaTop').waitFor({timeout:20000});
+  assert.match(await text('.eaTop'),/零漏[\s\S]*24[\s\S]*16[\s\S]*仍在场[\s\S]*8/);
+  assert.match(await text('.eaList'),/玛恩纳 F8←[\s\S]*夜莺 D7↓[\s\S]*逻各斯 E6→[\s\S]*能天使 E8←[\s\S]*伊桑 F6→/);
+  assert.equal(await $('#sSeek').getAttribute('max'),'2851');
+  assert.ok(await $('#sMap .sTile.reach').count());
+  await press('eaLast');
+  assert.equal(await $('.eaOne').count(),8);
+  await press('eaFilter',0);await press('eaPick',2);
+  assert.equal(await $('.eaOne').count(),24);
+  assert.equal(await $('.eaRange').count(),1);
+  assert.equal(await $('.eaAim').count(),1);
+  assert.ok(await $('#sMap .sTrace').count());
+  assert.match(await text('#sRead'),/第 3 只[\s\S]*A2 → F7/);
+  assert.match(await text('.eaPanel'),/瞄准 逻各斯/);
+  await press('eaTab',2);
+  assert.match(await text('.eaPanel'),/最低 [\d,]+[\s\S]*← 妒/);
+  await press('eaTab',3);
+  await press('eaDouble');
+  assert.equal(await $('#sMap .sbMark').count(),2);
+  assert.match(await text('.eaPanel'),/35 秒[\s\S]*逻各斯倒下[\s\S]*3,000[\s\S]*35.5 秒/);
+  await press('eaSafe');
+  assert.match(await text('.eaTop'),/零漏/);
+  assert.match(await text('#sNow'),/35\.5/);
+  await press('eaClear');
+  await press('eaStorm',1);await press('cell','E8');await press('cell','E9');
+  assert.match(await text('.eaPanel'),/能天使倒下/);
+  assert.equal(await $('button[data-sact="eaSafe"]').count(),0);
+  await press('eaMerge');
+  assert.match(await text('.eaTop'),/零漏/);
+  await press('eaClear');await press('eaMerge');
+  await press('eaTab',4);await press('eaPlan',3);
+  await press('eaTab',0);await press('eaFirst');
+  assert.match(await text('#sNow'),/23.17 秒/);
+  assert.match(await text('#sRead'),/第 1 只 · 进门/);
+  await press('eaTab',4);await press('eaPlan',0);await press('eaCard',2);
+  await $('[data-sparam="eaLabel"]').selectOption('E8→');
+  assert.match(await text('.eaTop'),/重复/);
+  await press('eaPlan',0);
+  await press('eaTab',5);
+  await press('eaRun');
+  await $('.eaCases').waitFor({timeout:50000});
+  assert.equal(await $('.eaCases button').count(),32);
+  await $('.eaCases button.eaLost').first().click();
+  assert.match(await text('.eaTop'),/复测 \d+[\s\S]*返回/);
+  assert.match(await text('.eaTop'),/进门|倒下/);
+  await press('eaHome');
+  assert.match(await text('.eaTop'),/零漏/);
+  await press('eaTab',4);await press('eaPack',90);
+  assert.match(await text('#sStrip'),/90 源石锭/);
+  assert.match(await text('.eaTop'),/已击倒[\s\S]*19[\s\S]*仍在场[\s\S]*5/);
+  await page.setViewportSize({width:335,height:780});
+  for(let i=0;i<6;i++){
+    await press('eaTab',i);
+    for(const s of ['#sTabs','#sPanel','.eaPanel','.eaTop','#sFast']){
+      assert.ok(await $(s).evaluate(el=>el.scrollWidth<=el.clientWidth+1),s+' · '+i);
+    }
+  }
+  await press('source');
+  assert.match(await text('.eaPanel'),/缺少匹配|开技|按一倍速操作/);
+  await press('source');
+  await press('tab','ride');
+  assert.equal(await $('.eaPanel').count(),0);
+  await press('close');
+  assert.equal(await snapshot(),initial);
+});

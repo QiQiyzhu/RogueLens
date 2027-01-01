@@ -128,7 +128,7 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
-  if(!s&&['sermon','quilon','sweep','storm','thunder','late','recover','hold','front','bind','chain','sky'].includes(p.get('demo'))){
+  if(!s&&['sermon','quilon','sweep','storm','thunder','late','recover','hold','front','bind','chain','sky','early'].includes(p.get('demo'))){
     const id=p.get('demo');
     closeModal();sermonUI.open(id==='sermon'?true:id==='quilon'?'power':id);
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -696,7 +696,7 @@ function about(){
   <p>战斗中打开「识图 → 战斗部署栏」，可核对费用、剩余空位和待部署干员。打授法时，先点「火力 → 条件 → 识图填费」，核实后带入决战。只有在无忧觉刚转场、尚未部署时，才一起带入起手费和空位。预览不会自动修改本局。</p>
   <p>2. 点队伍能力标签，标明本局有或缺的手段。快活指快速复活或能临时处理漏怪的机动位。填起手费用时，使用不含收藏品额外费用的面板值。加入收藏品后，点击「对比另一关」。</p>
   <p>3. 查敌人面板、点击敌人名试算输出。打完点「通过」或「失利」，下次能看到相同关名、难度、层数和模式下的战绩。普通开局图下可点「出怪计时」，同步暂停或变速要手动操作。按 / 搜索，按 Esc 退出弹层。</p>
-  <div class="row">${b('lotusLab','试用 N18 双莲座推演','selected')}${b('crownLab','试用 N18 双王转场','','demo')}${b('crownLab','试用二转四撤退安排','','relay')}${b('crownLab','试用真伤阵容','','truth')}${b('crownLab','看收尾增援','','finish')}${b('crownLab','查挡球与挥砍','','guard')}${b('sermonLab','试用授法送船与决战','','demo')}${b('sermonLab','授法两条生命联排','','chain')}${b('sermonLab','授法圣杯分路防守','','sky')}${b('sermonLab','试算决战开技条件','','power')}${b('sermonLab','查无忧觉两路收尾','','sweep')}${b('sermonLab','试 N18 混乱排阵','','storm')}${b('sermonLab','练阵雷预警与补救','','thunder')}</div>
+  <div class="row">${b('lotusLab','试用 N18 双莲座推演','selected')}${b('crownLab','试用 N18 双王转场','','demo')}${b('crownLab','试用二转四撤退安排','','relay')}${b('crownLab','试用真伤阵容','','truth')}${b('crownLab','看收尾增援','','finish')}${b('crownLab','查挡球与挥砍','','guard')}${b('sermonLab','试用授法送船与决战','','demo')}${b('sermonLab','授法开局 · 前 95 秒','','early')}${b('sermonLab','授法两条生命联排','','chain')}${b('sermonLab','授法圣杯分路防守','','sky')}${b('sermonLab','试算决战开技条件','','power')}${b('sermonLab','查无忧觉两路收尾','','sweep')}${b('sermonLab','试 N18 混乱排阵','','storm')}${b('sermonLab','练阵雷预警与补救','','thunder')}</div>
   <p>4. N18 开局前在「整局」选目标并登记。按实际情况确认路线藏品、楼层和进节点后的构想。记战斗时关联本局，结算时选择游戏给出的结局。本机练习单独保存。整局档案和单关复盘分别导出。</p>
   <p>Windows 版只查已选窗口。连续模式约每 3.4 秒采样，未匹配时会保留上一关并提示，暂停后不再读屏。读屏默认只给候选关名，点击确认。连接窗口后可点「手动确认」切到自动切关，仅对唯一匹配生效。紧急状态请自行确认，识别到的收藏品需要逐件点选。切勿根据识别内容盲目进关。</p></section>
   <section><h2>判断边界</h2>
@@ -931,7 +931,7 @@ document.addEventListener('click',ev=>{
     case 'speed':if(clockState)clockSeek(clockNow(),clockState.paused,clockState.speed===1?2:1);return;
     case 'seek':if(clockState)clockSeek(+v,true);return;
     case 'nudge':if(clockState)clockSeek(clockNow()+Number(v));return;
-    case 'sermonLab':closeModal();sermonUI.open(['sky','chain','thunder','storm','sweep','power'].includes(v)?v:v==='demo');return;
+    case 'sermonLab':closeModal();sermonUI.open(['early','sky','chain','thunder','storm','sweep','power'].includes(v)?v:v==='demo');return;
     case 'crownLab':closeModal();crownUI.open(['relay','truth','finish','guard'].includes(v)?v:v==='demo');return;
     case 'lotusLab':closeModal();tryLotus();return;
     case 'teamStats':lineup.show();return;

@@ -9,8 +9,14 @@ scripts('schedule.js','operators.js','tempo.js','combat.js','sermon-data.js','fe
   'sermon.js','sermon-run.js','sermon-sweep.js');
 self.onmessage=event=>{
   try{
-    const {ctx,z,options,sweep,guide,changes,bolt,front,chain,flight}=event.data;
+    const {ctx,z,options,sweep,guide,changes,bolt,front,chain,flight,early}=event.data;
     const progress=info=>self.postMessage({info});
+    if(early){
+      scripts('sermon-block.js','sermon-field.js','sermon-cup.js','sermon-street.js','sermon-sky.js',
+        'sermon-front.js','sermon-early.js');
+      self.postMessage({report:LensSermonEarly.report(early,progress)});
+      return;
+    }
     if(flight){
       scripts('sermon-guide-data.js','sermon-guide.js','sermon-block.js','sermon-field.js',
         'sermon-cup.js','sermon-sky.js','sermon-front.js','sermon-bind.js','sermon-chain.js','sermon-flight.js');

@@ -209,6 +209,7 @@ function watch(crew,foes,t,h){
 function settle(p,f,amount,t,h,type){
   // Hit counters (such as Iron Spearheads) lose a single unit even to
   // a lethal-looking hit. The damage ledger records actual life lost.
+  if(f.mob&&h.wave?.absorb)amount=h.wave.absorb(t,p,type,amount,f);
   const n=f.path?.counter&&amount>0?Math.min(1,f.life):clamp(amount,0,f.life);
   if(n<=EPS)return;
   if(f.firstHit==null){f.firstHit=t/h.fps;f.firstHitBy=p.u.name;}
@@ -308,7 +309,7 @@ function acceleration(p,t,h){
 function canReach(p,f,skill){
   if(!alive(f)||!f.pos)return false;
   if((f.path?.seat||f.path?.airborne)&&!(skill?p.m.spec.active:p.m.spec.idle).air)return false;
-  if(p.u.name==='蕾缪安'&&f.wanted)return true;
+  if(f.bound===p||p.u.name==='蕾缪安'&&f.wanted)return true;
   return (skill?p.m.active:p.m.idle).has(f.pos.key);
 }
 function priority(f){
@@ -542,7 +543,7 @@ function defaultHit(p,targets,t,h){
     if(mode==='slash'&&p.shots>=10)scale=form.last;
     if(mode==='line'&&distance(p,f)<=3&&
        (p.m.pos[0]===Math.round(f.pos.x)||p.m.pos[1]===Math.round(f.pos.y)))scale=s.a.front;
-    if(mode==='liberator')scale*=p.kit.one.atk_scale_base||1;
+    if(mode==='liberator')scale*=(p.ranger?p.kit.one.atk_scale_up:p.kit.one.atk_scale_base)||1;
     const atk=strength(p,t,h)*scale;
     for(let i=0;i<hits;i++){
       if(!alive(f))break;

@@ -390,9 +390,10 @@ function trial(set,order,over={},route=null){
     first:null,last:null}]));
   const strikes=[];
   const shield=(cfg.cups||cfg.sky)&&!ctx.enemy.flying?Cup.field(k,cfg.cups):null;
-  const sky=cfg.sky&&shield?Sky.flight(shield,set,route,cfg):null;
+  const fire=G.wards(set,cfg,trace);
+  const sky=cfg.sky&&shield?Sky.flight(shield,set,route,cfg,fire):null;
   function log(t,p,type,amount,foe){
-    if(sky&&foe.cup)return sky.hit(t,p,type,amount,foe);
+    if(sky&&(foe.cup||foe.mob))return sky.hit(t,p,type,amount,foe);
     const part=rows[road.ticks[t]];
     const u=ledger.get(p.m);
     if(!part||!foe.pos||!u)throw Error('Hit without an active attack window');
@@ -408,7 +409,6 @@ function trial(set,order,over={},route=null){
     if(trace)strikes.push({t,name:p.u.name,type,amount,credit,i:part.i,
       layers:foe.pos.layers,direct:!!p.special&&type!=='element',key:foe.pos.key,total:part.paid});
   }
-  const fire=G.wards(set,cfg,trace);
   // The path and phase split are immutable inputs shared by other trials.
   const positions=road.active;
   const guards={extra:fire.extra,tick(t,all,direct,f){
@@ -747,7 +747,7 @@ function sensitivity(set,stack){
   });
 }
 
-const api={course,prepare,menu,book,trial,relief,helpers,encode,restore,choose,arrange,brief,follow,report,actions,sensitivity};
+const api={course,directSpec,prepare,menu,book,trial,relief,helpers,encode,restore,choose,arrange,brief,follow,report,actions,sensitivity};
 if(node)module.exports=api;
 else root.LensSermonFront=api;
 })(globalThis);

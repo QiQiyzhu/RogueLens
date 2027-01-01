@@ -76,7 +76,7 @@ SPECS = {
         0: "attack@main_atk_scale attack@bomb_atk_scale attack@range_radius",
         "gear": "attack@append_atk_scale attack@enable_third_attack",
     },
-    "玛恩纳": {0: "atk_scale_base cnt atk_scale_up damage_resistance", 1: "taunt_level", "gear": "init_atk"},
+    "玛恩纳": {0: "atk_scale_base cnt atk_scale_up damage_resistance", 1: "taunt_level atk_scale", "gear": "init_atk"},
     "伊内丝": {0: "steal_atk duration", 1: "move_speed"},
     "Mon3tr": {0: "atk attack@chain.extra_cnt", 1: "attack_speed buff_duration",
               "gear": "attack@chain.atk_scale attack@chain.max_target"},

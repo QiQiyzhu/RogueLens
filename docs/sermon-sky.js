@@ -71,13 +71,14 @@ function position(q,t){
 }
 function sort(p,list){
   return list.sort((a,b)=>{
+    if((a.bound===p)!==(b.bound===p))return a.bound===p?-1:1;
     if(p.u.op.branch==='fastshot'&&!!a.cup!==!!b.cup)return a.cup?-1:1;
     if(p.kind==='salute'&&a.armor!==b.armor)return a.armor-b.armor;
     return a.left-b.left||a.index-b.index;
   });
 }
 
-function flight(field,set,path,cfg){
+function flight(field,set,path,cfg,ward){
   const {ctx,z:{k}}=set;
   const {group,events}=field.summary;
   const data=field.summary.air={damage:0,hits:0,rows:[],leaks:0,cost:0,slow:0,fire:[],until:0};
@@ -85,7 +86,10 @@ function flight(field,set,path,cfg){
   const allow=new Set(cfg.sky.spend||[]);
   let main=null,live=[],next=0;
   const trace=!!cfg.trace;
-  function attach(foe){
+  const street=cfg.street?(node?require('./sermon-street'):root.LensSermonStreet).street(field,set,cfg,
+    {course,walk,spot,distance,key:Cup.tile,split,radius:Cup.RADIUS},ward):null;
+  function attach(foe,settle){
+    street?.attach(foe,settle);
     for(const q of group){
       const z=q.slot;
       q.initial=q.life;q.clocks=[];q.arrival=null;q.direct=0;q.count=0;
@@ -124,7 +128,7 @@ function flight(field,set,path,cfg){
     body.lastPos=body.pos;
     return true;
   }
-  function advance(t,foes){
+  function advance(t,foes,team,direct){
     main=foes[0];
     foes.length=1;
     data.until=t;
@@ -153,11 +157,12 @@ function flight(field,set,path,cfg){
       else q.contacts.push({t,end:t+1,i:main.pos.i,from:pos.key,key:main.pos.key});
     }
     live.length=count;
+    if(street)street.advance(t,foes,team,direct,live);
   }
   function sluggish(f,seconds,t){
     if(!seconds||cfg.sky.slow===false||f.life<=EPS)return;
     const end=t+fr(seconds);
-    if(f.cup)f.slowUntil=Math.max(end,f.slowUntil??0);
+    if(f.cup||f.mob)f.slowUntil=Math.max(end,f.slowUntil??0);
     else if(path){
       path.slowUntil=Math.max(end,path.slowUntil??0);
       data.slow++;
@@ -174,20 +179,26 @@ function flight(field,set,path,cfg){
     if(p.kind==='chimera')for(const a of live){
       if(a.life>EPS&&a.pos&&p.cover.has(a.pos.key))list.push(a);
     }
-    return sort(p,list).slice(0,1);
+    if(street){
+      for(const a of street.live)if(a.life>EPS&&a.pos&&(a.bound===p||p.cover.has(a.pos.key)))list.push(a);
+    }
+    const count=!p.using||!street?1:p.kind==='melt'?p.kit.ability.block_cnt+p.u.v.block:
+      p.kind==='oath'?p.kit.ability.max_target:1;
+    return sort(p,list).slice(0,count);
   }
   function hit(t,p,type,n,f){
+    if(f.mob)return street.hit(t,p,type,n,f);
     const q=f.cup;
     q.life=Math.max(0,q.life-n);
     if(q.life<=EPS){q.life=0;q.death=t;q.killer=p.u.name;}
     q.direct+=n;q.count++;
     data.damage+=n;data.hits++;
     if(trace)data.rows.push({t,code:q.code,name:p.u.name,type,amount:n,left:q.life,
-      key:f.pos.key,source:p.m.key,active:p.using});
+      key:f.pos.key,source:p.m?.key??null,active:p.using});
   }
-  function split(t,pos,n,name,type){
+  function split(t,pos,n,name,type,owners=seen,client=null){
     const before=events.length;
-    const result=field.split(t,pos,n,name,type,seen);
+    const result=field.split(t,pos,n,name,type,owners,client);
     if(events.length>before){
       const h=events.at(-1),f=catalog.get(h.code);
       f.life=h.left;
@@ -195,7 +206,7 @@ function flight(field,set,path,cfg){
     }
     return result;
   }
-  return {attach,advance,sluggish,command,sort,targets,hit,split,inRange:()=>false,lowest:true};
+  return {attach,advance,sluggish,command,sort,targets,hit,split,absorb:street?.absorb,inRange:()=>false,lowest:true};
 }
 const api={course,distance,walk,position,flight};
 if(node)module.exports=api;

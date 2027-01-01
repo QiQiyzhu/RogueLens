@@ -44,23 +44,30 @@ function field(k,options={}){
   let last=null;
   const events=[];
   const summary={group,events,total:0,due:0,excess:0};
-  function split(t,p,amount,name,type,live=null){
+  function split(t,p,amount,name,type,live=null,client=null){
     if(amount<=0||type==='execute')return amount;
     const active=live?live.filter(a=>a.unit.life>EPS):near(group,t,p);
-    if(!active.length){last=null;return amount;}
-    const target=active.find(q=>q.unit===last)||
+    if(!active.length){
+      if(client)client.owner=null;
+      else last=null;
+      return amount;
+    }
+    const prior=client?client.owner:last;
+    const target=active.find(q=>q.unit===prior)||
       (options.newest?active.at(-1):active[0]);
     const {unit,spot}=target;
     const moved=amount*SHARE;
     const paid=Math.min(unit.life,moved);
     unit.life-=paid;unit.assigned+=moved;unit.absorbed+=paid;
     if(unit.life<=EPS)unit.death=t;
-    last=unit;
+    if(client)client.owner=unit;
+    else last=unit;
     summary.total+=paid;
     summary.due+=moved;
     summary.excess+=moved-paid;
     events.push({t,i:p.i,name,type,code:unit.code,key:tile(spot),source:p.key,before:amount,
       moved,paid,left:unit.life,owners:active.length});
+    if(client)events.at(-1).mob=client.mob.code;
     // One damage packet has one owner. Lethal overflow is not passed on
     // again to a second chalice or to the boss.
     return amount-moved;

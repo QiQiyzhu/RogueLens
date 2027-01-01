@@ -120,12 +120,7 @@ function wards(set,opts,trace){
       hits.push({p,res,dodge,damage});
     }
     for(const {p,res,dodge,damage} of hits){
-      p.hp-=damage;p.lost+=damage;
-      if(p.special)direct.hitThreshold(p,t,kind);
-      else if(p.hp<=eps){
-        p.dead=true;p.up=false;p.end=sec(t);p.fallsTo=kind;
-        if(p.using)p.casts.at(-1).interrupted=true;
-      }
+      applyHit(p,t,direct,damage,kind);
       harm.push({t,source:source.id,kind,name:p.u.name,damage,res,dodge,
         hp:Math.max(0,p.hp),died:p.dead});
     }
@@ -204,9 +199,38 @@ function wards(set,opts,trace){
     const cast=Number.isFinite(boostAt)?boostAt:null;
     return {patients,harm,log,debuffs,cures,switches,heals,peak,expired,cleared,cast,
       end:cast==null?null:Math.min(boostEnd,fr(caregiver.end??Infinity)),res:prayer?.aura||0,
-      death:caregiver?.dead?fr(caregiver.end):null};
+      death:caregiver?.dead?fr(caregiver.end):null,cause:caregiver?.fallsTo};
   }
-  return {extra,tick,update,report};
+  function applyHit(p,t,direct,damage,kind){
+    p.hp-=damage;p.lost+=damage;
+    if(opts.street&&p.u.name==='煌'&&p.kit?.one?.hp_ratio){
+      const a=p.kit.one,life=high(p);
+      if(p.surviveTo==null&&p.hp<=a.hp_ratio*life+eps){
+        p.surviveTo=t+fr(a['huang_t_1[lock].duration']);
+        p.hp=Math.max(1,p.hp)+life*a['huang_t_1[heal].hp_ratio'];
+      }
+      if(t<p.surviveTo)p.hp=Math.max(p.hp,life*a['huang_t_1[lock].min_hp_ratio']);
+    }
+    if(p.special)direct.hitThreshold(p,t,kind);
+    else if(p.hp<=eps){
+      p.dead=true;p.up=false;p.end=sec(t);p.fallsTo=kind;
+      if(p.using)p.casts.at(-1).interrupted=true;
+    }
+  }
+  function single(t,p,direct,power,arts,kind){
+    const resistance=arts?medicine(p):p.u.v.def*(1+(p.using?p.m?.spec.a?.def||0:0));
+    const mitigate=p.ranger?p.kit.one.damage_resistance||0:0;
+    const sanctuaryDodge=arts&&wide&&visible(p)?prayer.ability.prob:0;
+    const dodge=p.u.op.branch==='stalker'?.5+.5*sanctuaryDodge:sanctuaryDodge;
+    const avoid=!!(dodge&&rng&&rng()<dodge);
+    const before=p.hp;
+    const amount=arts?power*(1-resistance/100):power-resistance;
+    const damage=avoid?0:Math.ceil(Math.max(power*.05,amount)*(1-mitigate)-eps);
+    applyHit(p,t,direct,damage,kind);
+    direct?.stop(t);
+    return {damage,resistance,dodge,avoid,before,mitigate,until:p.surviveTo,hp:Math.max(0,p.hp),died:p.dead};
+  }
+  return {extra,tick,update,single,power,applyHit,report};
 }
 
 const api={wards,eventList,sanctuary};

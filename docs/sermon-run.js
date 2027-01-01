@@ -153,7 +153,7 @@ function book(set,order,income=[]){
 function covers(a,b){
   return Math.abs((a%64)-(b%64))+Math.abs((a>>6)-(b>>6))<=1;
 }
-function thunder(list,trace=false){
+function thunder(list,trace=false,onHit=null){
   const hits=new Map(),records=[];
   const weather={u:{name:'阵雷'},kills:0,damage:0};
   const {cnt,value}=D.storm;
@@ -198,12 +198,16 @@ function thunder(list,trace=false){
         v.after=p.life;v.down=p.life<=EPS;
       }else{
         const form=p.kind==='melt'&&p.using;
-        p.hp-=v.raw;p.lost+=v.raw;
-        if(v.type==='token')direct.hitSummon(p,t,'阵雷');
-        else if(p.special)direct.hitThreshold(p,t,'阵雷');
-        else if(p.hp<=EPS){
-          p.up=false;p.dead=true;p.end=sec(t);p.fallsTo='阵雷';
-          if(p.using&&p.casts.length)p.casts.at(-1).interrupted=true;
+        if(onHit&&v.type==='ally'){
+          onHit(p,t,direct,v.raw,'阵雷');
+        }else{
+          p.hp-=v.raw;p.lost+=v.raw;
+          if(v.type==='token')direct.hitSummon(p,t,'阵雷');
+          else if(p.special)direct.hitThreshold(p,t,'阵雷');
+          else if(p.hp<=EPS){
+            p.up=false;p.dead=true;p.end=sec(t);p.fallsTo='阵雷';
+            if(p.using&&p.casts.length)p.casts.at(-1).interrupted=true;
+          }
         }
         v.returned=!!form&&!p.using&&!p.dead;
         v.after=Math.max(0,p.hp);v.down=p.hp<=EPS||!p.up;
