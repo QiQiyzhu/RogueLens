@@ -5,6 +5,7 @@
 const common=typeof module==='object'&&module.exports;
 const S=common?require('./schedule.js'):root.LensSchedule;
 const E=common?require('./engine.js'):root.Engine;
+const D=common?require('./detour.js'):root.LensDetour;
 const GROUND='.xtdivbmX', HIGH='^TM', EPS=1e-7;
 const tileKey=([x,y])=>Math.floor(y+.5)*64+Math.floor(x+.5);
 const cell=k=>[k%64,Math.floor(k/64)];
@@ -38,14 +39,19 @@ function split(a,b,from,until,visit){
     visit(center(pos),from+(until-from)*u,from+(until-from)*v);
   }
 }
-function travel(board,e,enemy,{speedFactor=1,emerge=true,late=false}={}){
-  const line=board.paths[e.path],spawn=late?e.latest:e.sec;
+function travel(board,e,enemy,config={}){
+  const {speedFactor=1,emerge=true,late=false}=config;
+  const path=board.paths[e.path],spawn=late?e.latest:e.sec;
   const speed=enemy.move*Math.max(.01,speedFactor);
-  const air=line.air||!!enemy.flying;
+  const air=path.air||!!enemy.flying;
   // The 95-second stationary, invulnerable phase is not part of any
   // targetable visit. The final arena uses its own entry time instead.
-  const immunity=board.id==='ro4_b_7'&&enemy.name==='奎隆，摩诃萨埵权化'&&line.steps[0][0]<14?95:0;
+  const immunity=board.id==='ro4_b_7'&&enemy.name==='奎隆，摩诃萨埵权化'&&path.steps[0][0]<14?95:0;
   const enter=spawn+immunity+(emerge?(e.unit.early||0)/30000:0);
+  const nav=config.navigation||D.prepare(board,null,config);
+  const {line,hit}=air&&path.via?{line:{...path,steps:path.via}}:D.resolve(board,path,nav,enter,speed,e);
+  const device=nav?.pulse&&enter<nav.pulse.opened&&!air&&!e.friendly?
+    {board,navigation:nav,settings:{speedFactor,emerge,late}}:null;
   const visits=[],segments=[],points=[],waits=[];
   let at=line.steps[0],now=enter,hidden=false,incomplete=false,distance=0,leg=0;
   const start=at;
@@ -69,8 +75,8 @@ function travel(board,e,enemy,{speedFactor=1,emerge=true,late=false}={}){
       save(center(at),now,now);
       continue;
     }
-    if(['S','F','W'].includes(key)){
-      const end=Math.max(now,(key==='S'?now:key==='F'?e.fragment:e.since)+arg);
+    if(['S','F','W','E'].includes(key)){
+      const end=Math.max(now,(key==='S'||key==='E'?now:key==='F'?e.fragment:e.since)+arg);
       if(end-now>EPS){
         waits.push({pos:at,start:now,end,hidden,kind:key});
         if(!hidden)save(center(at),now,end);
@@ -94,7 +100,7 @@ function travel(board,e,enemy,{speedFactor=1,emerge=true,late=false}={}){
   const objective=!!e.duel&&goal&&!e.friendly;
   const threat=goal&&!e.friendly&&(enemy.lifeCost>0||objective);
   return {event:e,enemy,line,immunity,start,end:at,goal,threat,objective,spawn,enter,air,speed,
-    eta:goal?now:null,finish:now,distance,visits,segments,points,waits,incomplete};
+    eta:goal?now:null,finish:now,distance,visits,segments,points,waits,incomplete,...(hit?{emp:hit}:{}),...(device?{device}:{})};
 }
 function routeTime(r,time){
   if(time==null)return '—';
@@ -345,10 +351,12 @@ function assemble(view,config={}){
   // trigger time is not an observation that a device has been destroyed.
   const main=clock.branch?S.follow(board,{...args,trigger:-1}):clock;
   const zone=imprints(view,main,region,{...config,trigger:clock.branch?config.trigger:-1});
+  const navigation=D.prepare(board,main,clock.branch?{...config,empAt:null}:config);
+  const routing=navigation?{...config,navigation}:config;
   const units=new Map();
   const routes=clock.events.map(e=>{
     if(!units.has(e.id))units.set(e.id,E.unitStats(view,e.id));
-    const r=travel(board,e,units.get(e.id),config);
+    const r=travel(board,e,units.get(e.id),routing);
     if(zone.intervals.size)r.zone=zone;
     return r;
   });
@@ -361,13 +369,15 @@ function assemble(view,config={}){
   // "Open" is a manual override for a removed obstacle. Terrain restrictions
   // still apply, as does the area boundary after switching phases.
   for(const p of config.open||[])if(Array.isArray(p))blocked.delete(tileKey(p));
+  const gateOpened=!!navigation?.pulse&&Number.isFinite(config.asOf)&&config.asOf>=navigation.pulse.opened;
+  if(gateOpened)blocked.delete(tileKey(navigation.pulse.pos));
   const spaces=[];
   for(let y=0;y<region.height;y++)for(let x=region.min;x<region.max;x++){
     const terrain=board.grid[y][x],type=surface(terrain);
     const pos=[x,y],key=tileKey(pos);
     if(type&&!blocked.has(key))spaces.push({pos,key,terrain,type});
   }
-  return {view,board,part,region,clock,zone,routes,targets,first,blocked,spaces,units,...carriers(board,routes,spaces)};
+  return {view,board,part,region,clock,zone,navigation,gateOpened,routes,targets,first,blocked,spaces,units,...carriers(board,routes,spaces)};
 }
 function branchName(board,i){
   if(i<0)return board.title==='授法'?'正面战场 · 主序列':'主序列';

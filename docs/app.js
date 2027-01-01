@@ -113,13 +113,18 @@ function readRoute(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
+  if(!s&&p.get('demo')==='detour'){
+    closeModal();tryDetour();
+    try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+    return;
+  }
   if(!s&&p.get('demo')==='imprint'){
     closeModal();tryImprint();
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
-  if(!s&&['watch','ready'].includes(p.get('demo'))){
-    closeModal();reader.example(p.get('demo')==='ready'?85:0);
+  if(!s&&['watch','ready','gate'].includes(p.get('demo'))){
+    closeModal();reader.example(p.get('demo')==='ready'?85:0,p.get('demo')==='gate'?'拆东补西':'授法');
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
     return;
   }
@@ -400,6 +405,12 @@ const sermonUI=window.LensSermonUI({$,esc,opts,read:()=>state,hand:plan=>reader.
     }
     return demo;
   }});
+function tryDetour(){
+  const demo={...baseState(),name:'拆东补西',depth:2,hard:true,d:18,
+    squad:['维什戴尔','焰影苇草','香草','斑点','砾','安赛尔']};
+  const view=E.advise(STAGE.get(demo.name),CARD.get(demo.name),demo,D,[]);
+  atlasUI.detour(demo,view);
+}
 function tryImprint(){
   const demo={...baseState(),d:18,depth:4,name:'争议频发',tech:true,
     squad:['伊内丝','逻各斯','维什戴尔','山','锏','提丰','黍','夜莺'],relics:['文学的开端','雕词錾刀','眼熟的雕像']};
@@ -747,6 +758,7 @@ function watchContext(plan,example,code){
     for(const [i,name] of s.squad.entries()){
       s.details[name]=Ops.normalize(Book,name,{phase:2,level:90,rank:10,skill:[2,2,3,3,3][i],trust:100,potential:6,known:true});
     }
+    if(example==='拆东补西')Object.assign(s,{hard:true,depth:2,tech:false,relics:[],ore:0});
     const v=E.advise(STAGE.get(example),CARD.get(example),s,D,[]);
     return {view:v,crew:FX.roster(Ops,Book,EffectData,s,v)};
   }

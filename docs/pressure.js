@@ -65,6 +65,36 @@ function rideDelay(segments,loadedAt,now){
   }
   return extra;
 }
+// Convert the two wall-clock events to the target's movement clock. An
+// earlier block may bring a different tile into range. Never carry the
+// no-block hit over after a miss, or apply stun twice while still held.
+function device(f,now,params){
+  const r=f.r,{board,navigation,settings}=r.device;
+  const p=navigation.pulse;
+  const blast=!f.tested&&now+EPS>=p.impact;
+  const opened=!f.replanned&&now+EPS>=p.opened;
+  if(!blast&&!opened)return;
+  if(blast)f.tested=true;
+  if(opened)f.replanned=true;
+  if(f.stunnedUntil!=null)return;
+  let current=r;
+  if(f.lag>EPS||opened&&!blast){
+    const pulse={...p,impact:blast?p.impact-f.lag:-Infinity,opened:p.opened-f.lag,release:p.release-f.lag};
+    const nav={...navigation,pulse};
+    const delta=T.travel(board,r.event,r.enemy,{...settings,navigation:nav});
+    current={...r,emp:null,...delta,device:r.device};
+    f.k=0;f.r=current;
+  }
+  if(!blast||!current.emp)return;
+  const target=T.tileKey(current.emp.pos);
+  const shade=params.brand.has(target)||T.shaded(current.zone,target,p.impact);
+  const out=C.harm({attack:true,atk:p.power,scale:1,arts:true,hits:1},{...current,arts:1},f.hits,false,shade);
+  f.empDamage=Math.min(f.life,out);
+  f.life=Math.max(0,f.life-out);
+  if(!current.emp.immune)f.stunnedUntil=p.release;
+  if(f.firstHit==null){f.firstHit=p.impact;f.firstHitBy='震撼装置';}
+  if(!f.life)f.death=now;
+}
 function locate(f,now,dt,places){
   const r=f.r;
   if(f.loadedAt!=null)f.lag=rideDelay(r.segments,f.loadedAt,now);
@@ -89,9 +119,10 @@ function locate(f,now,dt,places){
   if(f.blockedAt==null)f.blockedAt=now;
   if(old!==p)f.ready=Math.max(f.ready,now+Math.min(.8,(r.enemy.interval||2)/2));
   p.held+=need;
-  f.lag+=dt;
+  if(!(now+EPS<f.stunnedUntil))f.lag+=dt;
 }
 function attack(f,team,now,params){
+  if(now+EPS<f.stunnedUntil)return;
   if(!f.pos||now+EPS<f.ready||f.life<=0||f.arrival!=null)return;
   const u=f.r.event.unit,e=f.r.enemy;
   if(!e.power||!e.interval||u.damage==='none')return;
@@ -170,7 +201,7 @@ function strike(p,flow,now,params){
 }
 function cashier(team,bank){
   if(!bank)return ()=>{};
-  const entries=[];
+  const entries=(bank.credits||[]).filter(c=>c.reserve).map(c=>({t:c.at,n:c.amount}));
   for(const p of team){
     const m=p.m;
     entries.push({p,t:m.at,n:-p.u.v.dp,place:true});
@@ -185,7 +216,7 @@ function cashier(team,bank){
       const {p,t,n,place}=entries[i++];
       value=Math.min(bank.cap,value+(t-prev)*bank.rate);
       prev=t;
-      if(!place&&p.dead)continue;
+      if(!place&&p?.dead)continue;
       if(place&&value+n<-EPS){
         p.short=Math.ceil(-value-n-EPS);p.dead=true;p.end=now;p.fallsTo='前序回费未兑现';continue;
       }
@@ -265,7 +296,10 @@ function measure(trial,request,options={}){
     if(carry)carry(now);
     while(idx<list.length&&list[idx].r.enter<=now+EPS)queue.push(list[idx++]);
     if(!queue.length)continue;
-    for(const f of queue)locate(f,now,dt,places);
+    for(const f of queue){
+      if(f.r.device&&!f.replanned)device(f,now,params);
+      if(f.death==null)locate(f,now,dt,places);
+    }
     for(const p of team){
       if(!linked(p)||now+EPS<p.ready)continue;
       if(p.form.heal)heal(p,team,now);

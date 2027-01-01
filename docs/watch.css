@@ -81,3 +81,9 @@
 .watchGauge i+i{background:#f4cf80}
 .watchGauge i+i+i{background:#55d0a8}
 @media(max-width:425px){#watchWait button{flex-basis:73px}.watchWindow>div{font-size:11px}.watchPreset span{flex-basis:100%}}
+
+#watchEMP{margin-block:8px;padding:10px;border-radius:8px;background:#102129;border:1px solid #325161}
+#watchEMP .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:4px 0}
+#watchEMP input{width:74px}
+#watchGateState{color:var(--mint)}
+#watchEMP small{font-size:12px;line-height:1.55}

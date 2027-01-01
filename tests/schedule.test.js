@@ -17,7 +17,7 @@ const count=(v,name)=>v.clock.events.filter(e=>e.unit.name===name).length;
 
 test('74 stages, 78 distinct layouts or queues, all source variants resolve',()=>{
   assert.equal(Object.keys(A).length,78);
-  assert.equal(Object.values(A).reduce((n,b)=>n+b.paths.length,0),1718);
+  assert.equal(Object.values(A).reduce((n,b)=>n+b.paths.length,0),1721);
   assert.equal(Object.values(A).reduce((n,b)=>n+b.extra.length,0),154);
   for(const s of D.stages){
     const keys=s.stageIds.filter(key=>A[key]);

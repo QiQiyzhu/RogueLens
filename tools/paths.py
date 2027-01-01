@@ -38,6 +38,45 @@ def grid(level):
     return tuple("".join(tiles[i] for i in row) for row in raw["map"])
 
 
+# These devices rewrite a passable tile. A conventional blocker which
+# fights enemies (city barricade, guard, etc.) does not change wayfinding.
+# "!" carries a high, finite cost. "#" is impassable to ground units.
+DEVICES = {
+    "trap_002_emp": ("震撼装置", "!"),
+    "trap_027_stone": ("碎石", "!"),
+    "trap_111_wdfarm": ("街头应急储备", "!"),
+    "trap_480_roadblockxb": ("道路障碍物", "!"),
+    "trap_008_farm": ("指挥终端", "#"),
+    "trap_010_frosts": ("源石冰晶", "#"),
+    "trap_011_ore": ("源石祭坛", "#"),
+    "trap_014_tower": ('L-44"留声机"', "#"),
+    "trap_037_airsup": ("可移动战术机库", "#"),
+}
+
+
+def barriers(board, tokens):
+    cells = []
+    for token in tokens:
+        code = token["inst"]["characterKey"]
+        if code not in DEVICES:
+            continue
+        x, y = point(board, token["position"])
+        if board[y][x] in HARD:
+            continue
+        name, mark = DEVICES[code]
+        cells.append(dict(pos=[x, y], name=name, mark=mark, initial=not token["hidden"]))
+    return cells
+
+
+def layout(board, devices):
+    rows = [list(s) for s in board]
+    for device in devices:
+        if device["initial"]:
+            x, y = device["pos"]
+            rows[y][x] = device["mark"]
+    return tuple("".join(s) for s in rows)
+
+
 @lru_cache(maxsize=500)
 def field(board, goal):
     """Reverse queue relaxation, reproducible up/right/down/left tiebreak."""
@@ -55,7 +94,7 @@ def field(board, goal):
             tile = board[r][c]
             if tile in HARD:
                 continue
-            cost = scores[pos] + (1_000_000 if tile == "O" else 1)
+            cost = scores[pos] + (1_000_000 if tile == "O" else 1000 if tile == "!" else 1)
             if scores.get(adj, float("inf")) <= cost:
                 continue
             scores[adj] = cost
@@ -76,7 +115,7 @@ def visible(board, start, end):
 
     def blocked(c, r):
         return (not 0 <= r < len(board) or not 0 <= c < len(board[r]) or
-                board[r][c] in HARD or board[r][c] == "O")
+                board[r][c] in HARD or board[r][c] in "O!")
 
     while ix < nx or iy < ny:
         step = (1+2*ix)*ny - (1+2*iy)*nx
@@ -129,7 +168,7 @@ def center(p):
     return tuple(floor(v+.5) for v in p)
 
 
-def lane(board, route):
+def lane(board, route, *, direct=False):
     """Encode a wayfinding summary. D = lost sight, A = reappearance,
     S = fixed wait, W/F = wait until wave/fragment time, ? = no ground path.
     """
@@ -160,7 +199,7 @@ def lane(board, route):
             if hidden:
                 steps.append(["?", *dest])
             elif dest != here:
-                trace = () if flying else walk(board, center(here), center(dest))
+                trace = () if flying or direct else walk(board, center(here), center(dest))
                 if trace is None:
                     steps.append(["?", *dest])
                 else:

@@ -3,13 +3,14 @@
 const T=root.LensTransit,S=root.LensSchedule;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyph={A:'空',S:'入',U:'出',I:'传',G:'守',O:'◎',x:'║',d:'−',i:'♦',v:'▲',b:'➚',t:'∴',T:'∴',z:'×',M:'〰',m:'〰',X:'〰'};
-function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[],highlight=[],passed=[],markers=false,imprints=false}={}){
+function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[],highlight=[],passed=[],markers=false,imprints=false,snapshot=false,opened=false}={}){
   const {board,region,blocked}=scene;
   const tile=40,pad=24,wide=region.width*tile+pad+5,tall=region.height*tile+pad+5;
   const x=i=>pad+(i-region.min+.5)*tile,y=j=>pad+(j+.5)*tile;
   const label=(a,b,txt,cls)=>`<text class="${cls}" x="${a}" y="${b}" text-anchor="middle" dominant-baseline="central">${esc(txt)}</text>`;
   const fills=[],notes=[],line=[],badges=[],hot=[];
   const sources=new Map((imprints?scene.zone?.list||[]:[]).filter(q=>!q.off).map(q=>[q.key,q.kind==='tear'?'饮泣之刺':'年代之刺']));
+  const gates=new Map((scene.board.barriers||[]).flatMap((b,i)=>scene.navigation?.mask&(1<<i)&&!(opened&&b.name==='震撼装置')?[[T.tileKey(b.pos),b.name]]:[]));
   const keys=new Set(highlight),path=new Set(route?.visits.map(v=>v.key)||[]);
   const occupied=new Map(moves.map((m,i)=>[m.key,i]));
   for(let i=region.min;i<region.max;i++)notes.push(label(x(i),11,i+1,'axis'));
@@ -20,7 +21,7 @@ function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[
       if(ch==='#')continue;
       const exposed=!mini&&scene.danger?.has(key);
       const spike=sources.get(key),shade=imprints&&scene.zone?.intervals.has(key);
-      const c=x(i),r=y(j),name=S.coord(pos),title=name+' · '+T.legend[ch]+(blocked.has(key)?' · 已占用':'')+(exposed?' · 莲座经过':'')+(shade?' · 年代印痕':'')+(spike?' · '+spike:'');
+      const c=x(i),r=y(j),name=S.coord(pos),title=name+' · '+T.legend[ch]+(gates.has(key)?' · '+gates.get(key):blocked.has(key)?' · 已占用':'')+(exposed?' · 莲座经过':'')+(shade?' · 年代印痕':'')+(spike?' · '+spike:'');
       const isRange=layer==='skill'?place?.active.has(key):layer==='idle'?place?.idle.has(key):false;
       const cls=[type||'road',ch==='G'?'dest':'',ch==='S'||ch==='A'?'src':'',ch==='U'||ch==='I'?'gate':'',
         path.has(key)?'cross':'',isRange?'cover':'',keys.has(key)?'chosen':''].join(' ');
@@ -29,6 +30,11 @@ function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[
         ${type==='ground'&&!glyph[ch]?'<circle cy="0" r="1.4" fill="#a3b7c3" opacity=".35"/>':''}</g>`);
       if(shade)fills.push(`<g class="imprintCell" transform="translate(${c} ${r})"><rect x="-16" y="-16" width="32" height="32" rx="4"/><path d="M-15-15h8l-8 8z"/></g>`);
       if(spike)notes.push(`<g class="imprintSrc"><circle r="14" cx="${c}" cy="${r}"/>${label(c,r,spike==='饮泣之刺'?'泣':'刺','stamp')}</g>`);
+      else if(gates.has(key)){
+        const device=gates.get(key),id=snapshot&&device==='震撼装置'?' id="corrGate"':'';
+        notes.push(`<g${id}><rect x="${c-12}" y="${r-12}" width="24" height="24" rx="4" fill="#3d2d20" stroke="#e2ac84"/>`+
+          label(c,r,device==='震撼装置'?'震':device==='碎石'?'石':'障','stamp')+'</g>');
+      }
       else if(blocked.has(key))notes.push(`<path d="M${c-7},${r-7}l14,14m-14,0l14,-14" stroke="#e2ac84" opacity=".87" stroke-width="2.8"/>`);
       else if(glyph[ch])notes.push(label(c,r,glyph[ch],'stamp '+(ch==='G'?'blue':'SA'.includes(ch)?'coral':'')));
       if(exposed)badges.push(`<path class="seatAlert" d="M${c-15} ${r-15}h10l-10 10Z" fill="#f8a1dc"/>`);
@@ -60,7 +66,7 @@ function map(scene,route,{mini=false,layer='path',selected=-1,place=null,moves=[
   const desc=route?route.enemy.name+' · '+S.coord(route.start)+' 到 '+S.coord(route.end):'未选敌人';
   return `<svg class="laneMap${mini?' smallMap':''}" viewBox="0 0 ${wide} ${tall}" role="${mini?'img':'group'}" aria-label="${esc(desc)}">
     <g>${fills.join('')}</g><g class="traces" opacity="${layer==='path'?'1':'.43'}">${line.join('')}</g>
-    <g>${notes.join('')}</g><g>${badges.join('')}</g>${markers?'<g id="seatMarkers" aria-hidden="true"></g>':''}<g class="hitbox">${hot.join('')}</g></svg>`;
+    <g>${notes.join('')}</g><g>${badges.join('')}</g>${snapshot?'<g id="corrMarkers" aria-hidden="true"></g>':''}${markers?'<g id="seatMarkers" aria-hidden="true"></g>':''}<g class="hitbox">${hot.join('')}</g></svg>`;
 }
 
 // Coordinates and HP are numerical predictions at a chosen tick. All

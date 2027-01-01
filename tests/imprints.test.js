@@ -59,7 +59,18 @@ test('争议频发切换 95% 与 5% 整包，D6 普通刺与饮泣之刺、组�
   approx(x.first,25/3)
   approx(x.last,35)
   assert.equal(x.times.length,2)
-  assert.deepEqual([I.timeline(s).length,I.timeline(z).length],[32,42])
+  const clear=setup(2,{open:[[5,1],[6,1],[7,1],[8,1]]})
+  assert.deepEqual([I.timeline(s).length,I.timeline(z).length,I.timeline(clear).length],[32,36,42])
+  const before=new Map(I.timeline(z).map(x=>[x.r.event.key,x]))
+  const difference=I.timeline(clear).filter(x=>!before.has(x.r.event.key))
+  assert.equal(difference.length,6)
+  for(const {r:other} of difference){
+    const full=z.routes.find(x=>x.event.key===other.event.key)
+    assert.equal(full.enemy.name,'深池伙友卫队精英')
+    assert.ok(full.visits.some(x=>tile(x.key)==='G11'))
+    assert.ok(other.visits.some(x=>tile(x.key)==='D5'))
+    assert.ok(full.visits.every(x=>tile(x.key)!=='D5'))
+  }
   assert.deepEqual([I.stats(v,a).health,I.stats(v,a).armor,I.stats(v,b).health,I.stats(v,b).armor],[14400,600,159504,500])
 })
 

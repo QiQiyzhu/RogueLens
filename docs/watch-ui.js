@@ -9,6 +9,8 @@ window.LensWatchUI=function({$,esc,context}){
   const note=s=>`<p class="watchHint">${esc(s)}</p>`;
   const tiles=new Set(),cache=new Map();
   let plan,demo,source,scene,panel,frame,clock,alarm,pulse,refCount;
+  let empAt=null;
+  const spent=new Set(),Bind=window.LensShackle;
   let sampled,confirmed,lastLife,selected,paired,initialTicks;
   function clear(){
     sampled=lastLife=null;confirmed=false;forget();initialTicks=0;
@@ -22,7 +24,7 @@ window.LensWatchUI=function({$,esc,context}){
   function template(){
     box.innerHTML=`
       <div class="watchSample" id="watchSample" hidden>
-        <div class="between"><strong>出怪演练</strong><button id="watchSwitch"></button></div>
+        <div class="between"><strong>出怪演练</strong><div class="row"><button id="watchGate">换到拆东补西</button><button id="watchSwitch"></button></div></div>
         <p>固定手牌与模拟读数。按按钮推进画面，观察出怪、进门和站位提示。不会写入本局。</p>
         <div class="row"><button id="watchAdvance" class="selected">推进现实 5 秒</button>
           <button id="watchRate"></button><button id="watchPause"></button>
@@ -49,6 +51,14 @@ window.LensWatchUI=function({$,esc,context}){
         <select id="watchAnchor" aria-label="校时参照点"></select>
         <label><input id="watchSeconds" type="number" min="0" max="3600" step="0.1" value="0" aria-label="自参照点经过的游戏秒数"> 秒</label>
         <button id="watchSync" class="selected">按本帧校时</button>
+      </div>
+      <div id="watchEMP" hidden>
+        <div class="row"><b>震撼装置</b><span id="watchGateState"></span></div>
+        <div class="row"><button id="watchBlast">记为本帧引爆</button>
+          <label>开局后 <input type="number" id="watchAt" min="5" max="3600" step="0.01" required aria-label="B4 引爆的游戏秒数"> 秒</label>
+          <button id="watchWhen">按秒数记</button><button id="watchHold" class="bare">撤销记录</button></div>
+        <small>只记时间。晚录请填实际按下的时刻，费用以底栏读数为准。</small>
+        <div id="watchBind" hidden></div>
       </div>
       <div class="watchStatus" id="watchStatus" role="status"></div>
       <div id="watchWarnings"></div>
@@ -101,6 +111,24 @@ window.LensWatchUI=function({$,esc,context}){
       if(key)tiles.add(Number(key));
       paint();
     };
+    $('watchGate').onclick=()=>example('拆东补西');
+    $('watchBind').onclick=e=>{
+      const key=e.target.closest('[data-spent]')?.dataset.spent;
+      if(!key)return;
+      if(spent.has(key))spent.delete(key);else spent.add(key);
+      paint();
+    };
+    $('watchBlast').onclick=()=>{
+      const f=W.forecast(scene,clock,age());
+      if(f&&f.part===0&&f.at>=5&&f.at<=3600)record(f.at);
+    };
+    $('watchWhen').onclick=()=>{
+      const field=$('watchAt'),f=W.forecast(scene,clock,age());
+      if(!f||f.part!==0)return;
+      field.max=String(Math.min(3600,Math.floor(f.at*100)/100));
+      if(field.reportValidity())record(field.valueAsNumber);
+    };
+    $('watchHold').onclick=()=>record(null);
     $('watchSwitch').onclick=()=>example(demo==='授法'?'朝谒':'授法');
     $('watchRestart').onclick=()=>example(demo,initialTicks);
     $('watchExit').onclick=clear;
@@ -157,11 +185,11 @@ window.LensWatchUI=function({$,esc,context}){
     const press=wait+lead;
     const have=etaPct(wait-.1),deploy=etaPct(press);
     const last=etaPct(press+slack);
-    const head=holds?'可试阻挡':'只算射程';
+    const head=pick.exposure?'需先处理枷锁':holds?'可试阻挡':'只算射程';
     const tone=slack<.8?' tight':'';
     const gap=slack<.1?'余量小于 0.1 秒':'约可再晚 '+slack.toFixed(1)+' 秒';
     const d=move.at-t.at-t.margin;
-    const touch=pick.blockAt==null?'':' · 约 '+seconds(pick.blockAt-t.at)+'尝试阻挡';
+    const touch=pick.exposure||pick.blockAt==null?'':' · 约 '+seconds(pick.blockAt-t.at)+'尝试阻挡';
     return `<div class="watchWindow${tone}">
       <div><strong>${head}</strong><b>${gap}</b></div>
       <div class="watchGauge" aria-hidden="true"><i style="width:${have}%"></i><i style="width:${deploy-have}%"></i><i style="width:${last-deploy}%"></i></div>
@@ -240,11 +268,30 @@ window.LensWatchUI=function({$,esc,context}){
     return info.crew;
   }
 
+  function record(time){
+    if(scene?.board.id!=='ro4_n_2_2'||scene.clock.branch)return;
+    empAt=time;
+    $('watchAt').value=time==null?'':String(Math.floor(time*100)/100);
+    rebuild(clock?.time??0);
+    paint();
+  }
+  // A terrain change does not reset the spawn clock. Preserve an already
+  // validated anchor, but discard cached contact times from the old path.
+  function rebuild(asOf){
+    const previous=scene;
+    scene=T.assemble(source.view,{empAt,asOf});
+    cache.clear();
+    if(clock?.synced&&clock.scene===previous)clock={...clock,scene};
+  }
   function branch(trigger){
+    spent.clear();
     forget();stageLife();
     tiles.clear();cache.clear();
     const v=source.view;
+    empAt=null;
+    $('watchAt').value='';
     scene=T.assemble(v,{trigger});
+    $('watchEMP').hidden=scene.board.id!=='ro4_n_2_2'||!!scene.clock.branch;
     const routes=W.anchors(scene),part=W.segments(scene);
     const label=trigger<0?'本场开局':'此分支触发';
     const list=routes.map(r=>{
@@ -279,8 +326,9 @@ window.LensWatchUI=function({$,esc,context}){
     template();box.hidden=false;
     $('watchSample').hidden=false;
     $('watchPreset').hidden=name!=='授法';
+    $('watchGate').hidden=name==='拆东补西';
     $('watchSwitch').textContent=name==='授法'?'换到朝谒':'换到授法';
-    const meter={defeated:0,total:name==='授法'?31:65,life:3,speed:1,paused:false};
+    const meter={defeated:0,total:name==='授法'?31:name==='拆东补西'?28:65,life:3,speed:1,paused:false};
     panel={meter,dp:38,slots:5,cards:[]};
     frame={meter,live:true,at:0};
     setup();
@@ -293,7 +341,7 @@ window.LensWatchUI=function({$,esc,context}){
       if(b)b.setAttribute('aria-pressed','true');
     }
     if(name==='朝谒')$('watchAnchor').value=W.anchors(scene).find(r=>r.event.conditional)?.event.key||'';
-    $('watchSeconds').value=name==='授法'?'9':'17';
+    $('watchSeconds').value=name==='授法'?'9':name==='拆东补西'?'20':'17';
     sync();
   }
   function update(v,currentPlan,reading){
@@ -371,7 +419,39 @@ window.LensWatchUI=function({$,esc,context}){
       $('watchRate').textContent='切至 '+(m.speed===1?2:1)+'×';
       $('watchPause').textContent=m.paused?'继续':'暂停';
     }
-    const t=invalid?null:W.forecast(scene,clock,delay);
+    let t=invalid?null:W.forecast(scene,clock,delay);
+    if(!$('watchEMP').hidden){
+      const valid=t?.part===0&&t.at>=5&&t.at<=3600;
+      $('watchBlast').disabled=!valid||empAt!=null;
+      $('watchWhen').disabled=!valid;
+      $('watchHold').disabled=empAt==null;
+      const after=t?.part===0?t.at-t.margin:-1;
+      if(empAt!=null&&t?.part===0&&t.at<empAt-.01){
+        empAt=null;$('watchAt').value='';rebuild(after);t=W.forecast(scene,clock,delay);
+      }
+      const gone=empAt!=null&&after>=empAt+1.5;
+      if(!!scene.gateOpened!==gone){
+        rebuild(after);
+        t=invalid?null:W.forecast(scene,clock,delay);
+      }
+      $('watchGateState').textContent=empAt==null?'默认 B4 在场 · 下路绕行':
+        fmt(empAt)+' 秒已记 · '+(gone?'B4 通路':'约 '+fmt(empAt+1.5)+' 秒通路');
+    }
+    if(Bind.enabled(scene)){
+      const wrap=$('watchBind'),mages=Bind.casters(scene);
+      if(!t)spent.clear();
+      const buttons=t?.part===0?mages.flatMap((r,i)=>{
+        if(r.enter>t.at-t.margin){spent.delete(r.event.key);return [];}
+        if(r.eta<t.at-t.margin)return [];
+        const done=spent.has(r.event.key);
+        return ['<button class="'+(done?'selected':'bare')+'" data-spent="'+esc(r.event.key)+'" aria-pressed="'+done+'">'+
+          '术师 '+(i+1)+(done?' · 已交':' · 未确认')+'</button>'];
+      }):[];
+      wrap.hidden=!buttons.length;
+      const text='<div class="row">'+buttons.join('')+'</div><small>各自仅施放一次。看到已交枷锁或击倒后点选，优先避开未确认的 3 格圈。</small>';
+      if(wrap.innerHTML!==text)wrap.innerHTML=text;
+      if(t)t.spent=spent;
+    }
     if(t&&frame.live&&clock.speed>0&&Number.isFinite(frame.sampledAt)&&!demo){
       pulse=setTimeout(paint,250);
     }
@@ -416,7 +496,7 @@ window.LensWatchUI=function({$,esc,context}){
     const move=pick?.move,focus=pick?.route||t.focus;
     const map=$('watchMap');
     if(focus){
-      const opts={mini:true,imprints:true,place:move,moves:move?[move]:[],layer:move?'idle':'path',highlight:[...tiles]};
+      const opts={mini:true,imprints:true,opened:scene.gateOpened,place:move,moves:move?[move]:[],layer:move?'idle':'path',highlight:[...tiles]};
       map.innerHTML=window.LensDiagram.map(scene,focus,opts)+
         `<small>${esc(focus.enemy.name)} · ${S.coord(focus.start)} → ${S.coord(focus.end)}</small>`;
     }else map.replaceChildren();
@@ -430,13 +510,18 @@ window.LensWatchUI=function({$,esc,context}){
     const {card,known}=pick;
     const cast=move.cast,castUseful=move.spec.manual&&cast!=null&&cast<door.eta;
     const labels=[card.manual?'手选假设':'手牌匹配',card.fee+' 费',known?'':'练度待核',
-      pick.holds?'可尝试阻挡':'尝试覆盖路线',move.bursts?.length?'约 '+seconds(move.bursts[0]-t.at)+'后凋亡，锁技 15 秒':'',move.aoe?.length?'注意十字火力':'',move.pickup!=null?'可能被莲座带走':''];
-    const skill=castUseful?' · 约 '+seconds(cast-t.at)+'开技':'';
+      pick.exposure?'需先处理枷锁':pick.holds?'可尝试阻挡':'尝试覆盖路线',move.bursts?.length?'约 '+seconds(move.bursts[0]-t.at)+'凋亡，锁技 15 秒':'',move.aoe?.length?'注意十字火力':'',move.pickup!=null?'可能被莲座带走':''];
+    const bind=pick.exposure||pick.edge;
+    const risk=bind?Bind.damage(bind.r,move.spec.u.v):null;
+    const caution=bind?'<p class="watchAlert">'+(pick.exposure?'术师 '+bind.order+' 枷锁风险 · '+seconds(bind.at-t.at)+
+      '入圈，最多 20 秒不能攻击或阻挡。每跳约 '+Math.round(risk.hit)+' 法伤，'+
+      (risk.fatal<=20?'满血无治疗约第 '+risk.fatal+' 跳倒下。':'请预留治疗。'):'接近枷锁边界，核对站位与术师状态。')+'</p>':'';
+    const skill=castUseful&&!pick.exposure?' · 约 '+seconds(cast-t.at)+'开技':'';
     brief.innerHTML=`<div class="watchOrder">
       <strong>${future?'冷却后试放':'试放'} ${esc(card.name)} · ${S.coord(move.pos)} ${P.ARROW[move.dir]} 朝${P.DIR[move.dir]}</strong>
       <span>${future?'约 '+seconds(move.at-t.at-t.margin)+'落地 · ':''}约 ${seconds(move.first-t.at)}接敌</span>
       </div>`;
-    action.innerHTML=(future?timing(pick,t):'')+
+    action.innerHTML=caution+(future?timing(pick,t):'')+
       note(labels.filter(Boolean).join(' · ')+skill+'。请核对空格、冷却和在场敌人。');
   }
 

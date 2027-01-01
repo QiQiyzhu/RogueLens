@@ -290,6 +290,8 @@ function rank(scene,crew,settings={}){
   const cap=clip(Math.trunc(T.slots(v,settings.slots??v.cap)),0,Math.min(12,team.length));
   const width=clip(Math.trunc(settings.width??5),1,20);
   const bank=C.budget(v,team,settings);
+  const pulse=scene.navigation?.pulse;
+  if(pulse)bank.credits.push({at:pulse.at,amount:-pulse.cost,reserve:true});
   const specs=team.map(C.descriptor);
   const pools=request.rows.length&&cap?specs.map(x=>alternatives(scene,x,request)):[];
   const first={moves:[],used:new Set(),busy:new Set(),rem:new Float64Array(request.rows.length).fill(1),

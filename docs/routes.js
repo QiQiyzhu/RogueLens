@@ -10,11 +10,12 @@ const opt=(v,n,sel)=>`<option value="${esc(v)}"${String(sel)===String(v)?' selec
 const btn=(act,txt,cls='',v='')=>`<button class="${cls}" data-map="${act}" data-key="${esc(v)}">${txt}</button>`;
 const pill=(txt,cls='')=>`<span class="laneTag ${cls}">${esc(txt)}</span>`;
 const dlg=$('atlasDialog'),main=$('routeView'),result=$('planResult');
+const corridor=window.LensCorridor,gateUI=corridor.ui({btn,esc});
 const ink=window.LensImprintUI({esc,btn,pill,opt,num});
 let status,scene,measures,crew,answer,worker,job=0,cycle=0;
 function reset(){
   status={trigger:-1,duel:[],declared:[],extra:[],pins:{},gates:{},sent:[],block:new Set(),open:new Set(),pickup:[],
-    dp:null,spread:false,quick:false,placement:[],wave:-1,select:0,cell:-1,layer:'path',step:-1,tab:'wave',
+    empAt:null,survey:corridor.preset,dp:null,spread:false,quick:false,placement:[],wave:-1,select:0,cell:-1,layer:'path',step:-1,tab:'wave',
     demo:false,expanded:false,recent:null,source:null,extraShown:false,selectedName:'',brand:[],fires:0,
     clears:{},focusKey:null,inkLimit:60,paired:false,inkRow:0,inkRun:false,
     horizon:0,query:'',showFull:false,detail:false};
@@ -50,7 +51,7 @@ function preview(view){
     <div class="lanePreview">${link}<div class="laneLead">
     <span class="laneSmall">${duel?'选择目标':r?.goal?'开局先看这一路':'首批出场'}</span>
     <b>${name}</b><small>${esc(note)}</small>
-    <div class="laneActions">${btn('open','查看路线','bare')}${btn('plan',count?'用 '+count+' 人排站位':'试排站位','selected')}${ink.available(s)?btn('imprint','拆刺与印痕','bare'):''}</div>
+    <div class="laneActions">${btn('open','查看路线','bare')}${btn('plan',count?'用 '+count+' 人排站位':'试排站位','selected')}${s.navigation?btn('showCorridor','绕路对照','bare'):''}${ink.available(s)?btn('imprint','拆刺与印痕','bare'):''}</div>
     </div></div>`;
 }
 function cancelJob(){
@@ -59,7 +60,7 @@ function cancelJob(){
 }
 function available(){
   const v=status.sandbox?.view||viewOf();
-  if((status.sandbox?.history||status.sandbox?.imprint)&&!status.demo)return window.LensField.roster(window.LensOps,window.RLProfiles,
+  if((status.sandbox?.history||status.sandbox?.imprint||status.sandbox?.detour)&&!status.demo)return window.LensField.roster(window.LensOps,window.RLProfiles,
     window.RLEffects,status.sandbox.config,v);
   if(status.demo==='salute')return window.LensField.roster(window.LensOps,window.RLProfiles,window.RLEffects,
     {...(status.sandbox?.config||stateOf()),squad:['蕾缪安','逻各斯'],details:Object.fromEntries([['蕾缪安','DEA-Y/3'],['逻各斯','CCR-D/3']].map(
@@ -75,7 +76,7 @@ function selectRoute(r){
 function sync(){
   const v=status.sandbox?.view||viewOf();
   scene=T.assemble(v,{trigger:status.trigger,duel:status.duel,pins:status.pins,gates:status.gates,extra:status.extra,clears:status.clears,
-    locked:[...status.block].map(T.cell),open:[...status.open].map(T.cell)});
+    empAt:status.empAt,locked:[...status.block].map(T.cell),open:[...status.open].map(T.cell)});
   crew=available();
   status.sent=status.sent.filter(n=>crew.some(u=>u.name===n));
   status.declared=status.declared.filter(n=>crew.some(u=>u.name===n));
@@ -83,8 +84,11 @@ function sync(){
   status.step=-1;status.layer='path';
   answer=null;
   if(status.tab==='imprint'&&!ink.available(scene))status.tab='wave';
+  if(status.tab==='corridor'&&!scene.navigation)status.tab='wave';
   status.report=status.chosen=status.opts=null;
-  selectRoute(status.tab==='imprint'?ink.select(scene,status):featured(scene));
+  const present=status.tab==='corridor'&&status.sandbox?.detour&&!scene.clock.branch?
+    corridor.sample(scene,status.survey).live.find(x=>x.r.enemy.name==='猎狗pro')?.r:null;
+  selectRoute(present||(status.tab==='imprint'?ink.select(scene,status):featured(scene)));
   cancelJob();
   measures=null;
 }
@@ -94,7 +98,7 @@ function sync(){
 function toolbar(){
   const v=scene.view;
   const board=scene.board,duel=isDuel(board);
-  $('atlasTitle').textContent=v.s.name+'　N'+v.d+(status.sandbox?.history?' · 历史试排':status.sandbox?.imprint?' · 独立示例':'');
+  $('atlasTitle').textContent=v.s.name+'　N'+v.d+(status.sandbox?.history?' · 历史试排':status.sandbox?.imprint||status.sandbox?.detour?' · 独立示例':'');
   $('atlasMode').textContent=duel?'第 '+v.depth+' 层估算 · '+board.duel.limit+' 秒':board.karma?'阿纳萨羯磨':v.hard?'紧急作战':'普通作战';
   let controls='';
   if(duel){
@@ -241,12 +245,14 @@ function mapDetail(){
   const layers=place?['路线','普攻','技能'].map((t,i)=>btn('layer',t,status.layer===['path','idle','skill'][i]?'selected':'bare',['path','idle','skill'][i])).join(''):'';
   const mode=r?.event.conditional?'待清场 · 最早':scene.clock.branch?'触发后':'本局时钟';
   const span=r?r.event.hi!==r.event.lo?`${S.frameText(r.event.lo)} – ${S.frameText(r.event.hi)}`:S.frameText(r.event.lo):'';
-  const wait=r?.waits.filter(x=>!x.hidden).map(w=>S.coord(w.pos)+' 停 '+duration(w.end-w.start))||[];
+  const wait=r?.waits.filter(x=>!x.hidden).map(w=>S.coord(T.center(w.pos))+(w.kind==='E'?' 晕眩延迟 ':' 停 ')+duration(w.end-w.start))||[];
   main.innerHTML=`<div class="between laneTitle"><div><b>${r?esc(r.enemy.name):isDuel(b)?'先选择对手':'未找到出场事件'}</b>
-    ${r?pill(r.air?'空中':'地面'):''}${r?.event.optional?pill('随机预览','caution'):''}</div><div class="row">${layers}</div></div>
+    ${status.tab==='corridor'&&r?pill(esc( secondsAt(r.enter)+' 秒出场'), 'caution'):''}${r?pill(r.air?'空中':'地面'):''}${r?.event.optional?pill('随机预览','caution'):''}</div><div class="row">${layers}</div></div>
     <div class="laneSvg">${chart(scene,r,{imprints:true,layer:status.layer,selected:status.cell,place,moves,highlight:[...status.pickup,...status.brand],
-      markers:!!tape(),passed:((status.tab==='plan'&&answer?.team)||[]).filter(x=>x.dead).map(p=>p.order)})}</div>
+      markers:!!tape(),snapshot:status.tab==='corridor',passed:((status.tab==='plan'&&answer?.team)||[]).filter(x=>x.dead).map(p=>p.order)})}</div>
     ${scrub()}
+    ${scene.navigation?'<div class="corrCaption">'+btn('tab',corridor.caption(scene),'bare','corridor')+
+      (status.tab==='corridor'?'<span id="corrMark"></span>':'<small>点此对照装置与路线</small>')+'</div>':''}
     <div class="laneLegend">${legend.map(([c,t])=>`<span class="${c}">${t}</span>`).join('')}</div>
     ${ink.strip(scene,r)}
     ${info?`<div class="tileInfo">${info}${pickup}<div class="row">${hits||'<small>所选序列中没有经过该格的目标。</small>'}${times.length>5?'<small>另有 '+(times.length-5)+' 次经过</small>':''}</div><div id="placeEdit"></div></div>`:''}
@@ -262,6 +268,7 @@ function mapDetail(){
         <p class="tiny">生命 ${num(r.enemy.health)}　攻击 ${num(r.enemy.power)}　防御 ${num(r.enemy.armor)}　法抗 ${num(r.enemy.resistance)}　${r.enemy.unblockable?'无法阻挡':'最低阻挡 '+(r.enemy.minBlock||1)}</p>
         <p class="tiny">帧号表示同刻排队区间。路线按地形和检查点推算，格时刻取首次入格，到达取终点中心。传送不连线。实际会受出生偏移、攻击停顿、场景变化、控制和转阶段影响。</p></details>`:''}
       ${pickInfo}${mechanics()}`;
+  if(status.tab==='corridor')inspect(status.survey);
   if(tape())position(+$('seatTick').value);
 }
 
@@ -331,6 +338,14 @@ function example(config,view){
   result.scrollTop=0;main.scrollTop=0;dlg.scrollTop=0;
   repaint();
 }
+function detour(config,view){
+  cancelJob();reset();
+  status.source=view;status.sandbox={config,view,detour:true};
+  status.tab='corridor';
+  if(!dlg.open)dlg.showModal();
+  result.scrollTop=0;main.scrollTop=0;dlg.scrollTop=0;
+  repaint();
+}
 function imprint(config,view){
   cancelJob();reset();
   status.source=view;status.sandbox={config,view,imprint:true};
@@ -350,6 +365,7 @@ function practice(config,view,meta){
 }
 function labConditions(){
   if(!status.sandbox)return '';
+  if(status.sandbox.detour)return '<div class="labConditions"><b>独立示例 · 第二层紧急</b><small>示例队按默认练度，手牌与藏品没有从截图推断。开局数据不写入战绩。</small></div>';
   if(status.sandbox.imprint)return '<div class="labConditions"><b>独立示例 · 第四层</b><small>精二 90 级，潜一，满信赖、专三、未装模组。携带雕词錾刀、眼熟的雕像、文学的开端。开局数据不写入战绩。</small></div>';
   if(status.sandbox.history){
     const m=status.sandbox.history;
@@ -685,15 +701,33 @@ function inkPanel(){
   if(status.inkRun&&!status.report)ink.calc(scene,status,crew,r);
   result.innerHTML=ink.panel(scene,status,crew,r)+(status.sandbox?labConditions():'');
 }
+function inspect(time){
+  const bar=$('corrTime');
+  if(!bar||!$('corrMarkers'))return;
+  bar.value=String(time);
+  status.survey=+bar.value;
+  const stamp=Number(status.survey.toFixed(1))+' 秒';
+  $('corrSec').textContent=stamp;
+  $('corrMark').textContent='开局后 '+stamp;
+  const gate=$('corrGate'),pulse=scene.navigation.pulse;
+  if(gate)gate.style.display=pulse&&status.survey>=pulse.opened?'none':'';
+  $('corrSnapshot').innerHTML=gateUI.summary(scene,status.survey,status.select);
+  $('corrMarkers').innerHTML=corridor.markers(scene,status.survey,status.select);
+}
+function inspectPanel(){
+  result.innerHTML=gateUI.readout(scene,status.survey,status.select);
+}
 function content(){
   const plan=status.tab==='plan';
-  const printing=status.tab==='imprint';
-  $('atlasTabs').innerHTML=btn('tab','出场表',status.tab==='wave'?'on':'','wave')+btn('tab','站位试排',plan?'on':'','plan')+
+  const printing=status.tab==='imprint',survey=status.tab==='corridor';
+  $('atlasTabs').innerHTML=btn('tab','出场表',status.tab==='wave'?'on':'','wave')+
+    (scene.navigation?btn('tab','绕路对照',survey?'on':'','corridor'):'')+btn('tab','站位试排',plan?'on':'','plan')+
     (ink.available(scene)?btn('tab','拆刺',printing?'on':'','imprint'):'');
   if(printing)inkPanel();
+  if(survey)inspectPanel();
   mapDetail();
   if(plan)planBody();
-  else if(!printing)waves();
+  else if(!printing&&!survey)waves();
 }
 function repaint(){
   sync();toolbar();content();
@@ -740,6 +774,7 @@ function pick(index,stay=false){
   status.select=index;status.layer='path';
   if(!stay)status.cell=-1;
   if(status.tab==='imprint'){status.report=status.chosen=null;inkPanel();}
+  if(status.tab==='corridor')inspectPanel();
   if(status.tab==='wave'){
     for(const el of result.querySelectorAll('.eventRow')){
       const val=+el.dataset.key===index;
@@ -753,7 +788,26 @@ function act(action,key){
   switch(action){
     case 'open':open('wave');return;
     case 'plan':open('plan');return;
+    case 'showCorridor':open('corridor');return;
     case 'imprint':open('imprint');return;
+    case 'corrTime':inspect(i);return;
+    case 'corrPress':{
+      const field=$('corrAt');
+      if(key==='input'&&!field.reportValidity())return;
+      const at=key==='hold'?null:key==='input'?field.valueAsNumber:i;
+      status.empAt=at;
+      status.open.delete(67);status.block.delete(67);
+      if(at!=null)status.survey=Math.round((at+.75)*10)/10;
+      status.placement=[];break;
+    }
+    case 'obstacle':{
+      const device=corridor.options(scene).find(q=>q.k===i);
+      if(!device)return;
+      if(device.active)status.open.add(i);else status.open.delete(i);
+      status.block.delete(i);status.placement=[];
+      if(device.name==='震撼装置')status.empAt=null;
+      break;
+    }
     case 'inkReset':{
       const q=ink.source(scene,status);
       if(q){delete status.clears[q.key];status.open.delete(q.key);}
@@ -784,6 +838,7 @@ function act(action,key){
     case 'roster':dlg.close();roster();return;
     case 'clear':
       if(status.sandbox?.history){practice(status.sandbox.config,status.sandbox.view,status.sandbox.history);return;}
+      if(status.sandbox?.detour){detour(status.sandbox.config,status.sandbox.view);return;}
       if(status.sandbox?.imprint){imprint(status.sandbox.config,status.sandbox.view);return;}
       if(status.sandbox){example(status.sandbox.config,status.sandbox.view);return;}
       status.source=null;open(status.tab);return;
@@ -801,7 +856,7 @@ function act(action,key){
     case 'config':status.expanded=!status.expanded;toolbar();return;
     case 'uncustom':status.clears={};status.pins={};status.gates={};status.extra=[];break;
     case 'jump':
-      status.clears={};status.trigger=i;status.query='';status.gates={};main.scrollTop=0;result.scrollTop=0;status.pickup=[];status.placement=[];status.open.clear();status.block.clear();break;
+      status.clears={};status.empAt=null;status.trigger=i;status.query='';status.gates={};main.scrollTop=0;result.scrollTop=0;status.pickup=[];status.placement=[];status.open.clear();status.block.clear();break;
     case 'wave':status.wave=i;waves();result.scrollTop=0;return;
     case 'pick':pick(i);return;
     case 'linkRoute':pick(i,true);main.scrollTop=0;return;
@@ -811,6 +866,7 @@ function act(action,key){
     case 'choose':configureCell();return;
     case 'lock':{
       const k=status.cell;
+      if(corridor.options(scene).some(q=>q.k===k)){act('obstacle',String(k));return;}
       if(scene.blocked.has(k)){status.open.add(k);status.block.delete(k);}
       else{status.open.delete(k);status.block.add(k);}
       const index=status.placement.findIndex(p=>p.key===k);
@@ -884,7 +940,7 @@ dlg.addEventListener('click',onclick);
 dlg.addEventListener('close',()=>{
   if(dlg.open)return;
   cancelJob();
-  if(status.sandbox?.history||status.sandbox?.imprint){
+  if(status.sandbox?.history||status.sandbox?.imprint||status.sandbox?.detour){
     reset();scene=measures=answer=null;crew=[];
     main.replaceChildren();result.replaceChildren();
     for(const id of ['atlasTitle','atlasMode','atlasTools','atlasTabs','atlasOptions'])$(id).replaceChildren();
@@ -933,6 +989,7 @@ dlg.addEventListener('change',ev=>{
   repaint();
 });
 dlg.addEventListener('input',ev=>{
+  if(ev.target.id==='corrTime'){inspect(+ev.target.value);return;}
   if(ev.target.id==='seatTick'){position(+ev.target.value);return;}
   if(ev.target.id!=='enemyFilter')return;
   status.query=ev.target.value.trim();
@@ -945,6 +1002,6 @@ dlg.addEventListener('input',ev=>{
   if(title)title.textContent='出场清单 · '+count;
 });
 reset();
-return {preview,open,example,practice,imprint};
+return {preview,open,example,practice,imprint,detour};
 
 };

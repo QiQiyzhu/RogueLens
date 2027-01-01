@@ -131,7 +131,7 @@ function follow(board,config={}){
         if(id===-2){
           occupancy(birth,'guide',false);occupancy(birth+9000,'guide',false);
         }else if(!unit){
-          queue.push({at:birth,kind:'aux',cell:row[10],thorn:row[11],group:pool.enabled.get(idx),flag:row[6]});
+          queue.push({at:birth,kind:'aux',cell:row[10],thorn:row[11],barrier:row[12],group:pool.enabled.get(idx),flag:row[6]});
         }else{
           for(let ordinal=0;ordinal<count;ordinal++){
             queue.push({at:birth+gap*ordinal,kind:'unit',id:which,path,unit,ordinal,bits,
@@ -157,6 +157,7 @@ function follow(board,config={}){
           const step=queue[k];
           if(step.cell){
             const v={cell:step.cell,lo,hi};
+            if(step.barrier)v.barrier=true;
             if(step.thorn)Object.assign(v,{thorn:true,conditional,group:step.group?.key,
               optional:!!step.group&&!step.group.manual,flag:step.flag,wave:i});
             devices.push(v);

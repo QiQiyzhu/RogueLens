@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 
-from paths import grid, lane, num, point
+from paths import DEVICES, barriers, grid, lane, layout, num, point
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,8 +141,16 @@ def stage(key, row, b, db, birth):
             foes.append(enemy(code, refs, db, birth))
         return ids[code]
 
+    pre = b.get("predefines") or {}
+    devices_on_path = barriers(board, pre.get("tokenInsts") or [])
+    terrain = layout(board, devices_on_path)
+
     def track(raw):
-        line = lane(board, raw)
+        line = lane(terrain, raw)
+        # Keep actual move/wait directives separate from inferred bends.
+        # Opening a corridor must not skip a scheduled stop or a portal.
+        if devices_on_path and not line["air"]:
+            line["via"] = lane(board, raw, direct=True)["steps"]
         end = point(board, raw["endPosition"])
         line["goal"] = board[end[1]][end[0]] == "G"
         if key.startswith("ro4_duel_") and board[end[1]][end[0]] == "#":
@@ -158,11 +166,13 @@ def stage(key, row, b, db, birth):
 
     device_map = {}
     thorn_aliases = set()
-    pre = b.get("predefines") or {}
+    barrier_aliases = set()
     for t in (pre.get("tokenInsts") or []) + (pre.get("characterInsts") or []):
         alias = t.get("alias") or t["inst"]["characterKey"]
         where = point(board, t["position"])
         device_map[alias] = [*where, not t["hidden"]]
+        if t['inst']['characterKey'] in DEVICES and any(a["pos"] == where for a in devices_on_path):
+            barrier_aliases.add(alias)
         if t['inst']['characterKey'] == 'trap_760_skztzs':
             assert t['inst']['level'] == 1
             thorn_aliases.add(alias)
@@ -185,12 +195,13 @@ def stage(key, row, b, db, birth):
             if cls == "ACTIVATE_PREDEFINED" and code in device_map:
                 cell = device_map[code][:2]
             # id, path, count, delay and gap in milli-frames, occupancy flags,
-            # optional visibility name, choice, bundle, weight, device cell and thorn marker.
+            # optional visibility name, choice, bundle, weight, device cell, thorn marker and route modifier.
             event = [kind, route, action["count"] if is_spawn else 1, round(action["preDelay"]*30000),
                      round(action["interval"]*30000) if is_spawn and action["count"] > 1 else 0, bit,
                      action["hiddenGroup"], action["randomSpawnGroupKey"], action["randomSpawnGroupPackKey"],
                      action["weight"] if action["randomSpawnGroupKey"] else None, cell,
-                     1 if cell is not None and code in thorn_aliases else None]
+                     1 if cell is not None and code in thorn_aliases else None,
+                     1 if cell is not None and code in barrier_aliases else None]
             while event[-1] is None:
                 event.pop()
             events.append(event)
@@ -215,6 +226,10 @@ def stage(key, row, b, db, birth):
     result = dict(id=key, title=row["name"].strip() or "「」", karma=key in KARMA,
                 grid=board, move=opt["moveMultiplier"], dp=opt["initialCost"],
                 cap=opt["characterLimit"], units=foes, paths=paths, modes=modes, waves=waves, extra=extra)
+    if devices_on_path:
+        result["barriers"] = devices_on_path
+        for a in devices_on_path:
+            assert all((a["pos"] in mode["occupied"]) == a["initial"] for mode in modes)
     if key.startswith("ro4_duel_"):
         control, = [t for t in pre["tokenInsts"] if t["inst"]["characterKey"] == "trap_767_duelcdt"]
         flags = {e["key"]: e["value"] for e in control["overrideSkillBlackboard"]}

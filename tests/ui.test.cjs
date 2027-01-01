@@ -2097,3 +2097,56 @@ scenario('授法首船 · 连续回放、残敌与四轮雷、查召唤物、换
   await press('source');await press('close');
   assert.equal(await snapshot(),initial);
 });
+
+scenario('拆东补西 · 勾选挡路状态和引爆时刻，在窄屏对照五个目标',async({page,$})=>{
+  await page.goto(url+'#demo=detour');
+  const hit=(a,v)=>$('[data-map="'+a+'"][data-key="'+v+'"]').click();
+  await $('#corrAt').waitFor();
+  assert.match(await $('#corrSnapshot').innerText(),/在途 5 · 到门 7/);
+  assert.equal(await $('#corrMarkers circle').count(),5);
+  await hit('corrPress',10);
+  assert.match(await $('.corrNote').innerText(),/30.88 秒/);
+  await hit('corrTime',69.4);
+  assert.ok(!await $('#corrGate').isVisible());
+  await hit('corrPress','hold');
+  assert.ok(await $('#corrGate').isVisible());
+  assert.match(await $('.corrNote').innerText(),/37.19 秒/);
+  await hit('obstacle',67);
+  assert.match(await $('.corrNote').innerText(),/30.88 秒/);
+  await hit('corrPress',58);
+  assert.match(await $('.empTip').innerText(),/58.75 秒 命中/);
+  await $('#corrAt').fill('20');await hit('corrPress','input');
+  assert.match(await $('.corrNote').innerText(),/33.17/);
+  await $('#corrTime').fill('21.7');assert.ok(!await $('#corrGate').isVisible());
+  await $('#corrTime').fill('21.3');assert.ok(await $('#corrGate').isVisible());
+  await page.setViewportSize({width:320,height:720});
+  for(const id of ['atlasDialog','planResult','routeView']){
+    assert.ok(await $('#'+id).evaluate(x=>x.scrollWidth<=x.clientWidth+1),id);
+  }
+  await $('#triggerSelect').selectOption('0');
+  assert.equal(await $('#corrAt').count(),0);
+  await $('#triggerSelect').selectOption('-1');
+  assert.match(await $('.corrNote').innerText(),/37.19/);
+});
+
+scenario('拆东补西 · 读数记录 B4 和独立枷锁，不改动当前队伍',async({page,$})=>{
+  const state=()=>page.evaluate(()=>localStorage.getItem('rl2:state'));
+  const before=await state();
+  await page.goto(url+'#demo=gate');await $('#watchBlast').waitFor();
+  const hint=()=>$('#watchAction').innerText();
+  assert.match(await hint(),/E5/);
+  await $('#watchBlast').click();
+  assert.match(await hint(),/B7/);
+  await $('#watchBind button').click();
+  assert.match(await hint(),/B2/);
+  await $('#watchAdvance').click();
+  assert.match(await $('#watchGateState').innerText(),/B4 通路/);
+  await $('#watchHold').click();await $('#watchAt').fill('58');await $('#watchWhen').click();
+  assert.match(await $('#watchGateState').innerText(),/默认/);
+  await $('#watchAt').fill('10');await $('#watchWhen').click();
+  assert.match(await $('#watchGateState').innerText(),/10 秒已记/);
+  await $('#watchSeconds').fill('2');await $('#watchSync').click();
+  assert.match(await $('#watchGateState').innerText(),/默认/);
+  await $('#watchSwitch').click();assert.ok(!await $('#watchEMP').isVisible());
+  assert.equal(await state(),before);
+});

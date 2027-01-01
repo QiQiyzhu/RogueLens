@@ -790,5 +790,5 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
     finish();apply(type,list);
   };
   $('runModel').onclick=run;
-  return {show,receive,finish,example:delay=>{show('hud');watch.example('授法',delay);}};
+  return {show,receive,finish,example:(delay,name='授法')=>{show('hud');watch.example(name,delay);}};
 };

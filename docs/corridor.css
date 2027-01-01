@@ -1,0 +1,35 @@
+.corridor{display:grid;gap:11px;padding-top:14px;min-width:0;font-variant-numeric:tabular-nums}
+.corridor>*{min-width:0;margin:0}
+.corridor small,.corrCaption small{color:var(--muted);font-size:12px;line-height:1.6}
+.corrNote{color:#e2e8ed;line-height:1.75}
+.corridor .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.corridor button,.corrCaption button{min-height:32px}
+.empBox,.corrClock{display:grid;gap:8px;background:#13191c;border:1px solid var(--line);padding:12px;border-radius:10px;min-width:0}
+.empBox label{display:inline-flex;align-items:center;gap:8px;color:#c6d3db}
+.empBox input{max-width:85px;font:14px var(--mono)}
+.empTip{padding-top:9px;border-top:1px solid #363e40;display:grid;gap:7px}
+.empTip b{color:#ffd398;font-size:14px}
+.corrClock output,.corrCaption span{color:var(--mint);font:600 14px var(--mono)}
+#corrTime{width:100%;min-width:0;margin:0;padding:1px 0;accent-color:var(--accent);cursor:ew-resize}
+#corrSnapshot{display:grid;gap:7px}
+.corridor .passers,.corrRows{display:grid;gap:4px}
+.corridor .passer,.corridor .corrLine{align-items:center;display:grid;min-width:0;gap:5px;text-align:left;padding:7px 8px;line-height:1.4;font-size:13px;font-weight:500;border-radius:7px;white-space:normal;overflow-wrap:anywhere}
+.corridor .passer{grid-template-columns:23px minmax(0,1fr) 32px auto}
+.corridor .passer b{border-radius:12px;background:#22343b;color:#95dded;text-align:center;padding:2px 0}
+.corridor .corrLine{grid-template-columns:minmax(0,1.65fr) .65fr .65fr 1.14fr;text-align:right}
+.corridor .corrLine>span:first-child{text-align:left}
+.corridor .corrLine small{display:block;line-height:1.4;margin-top:3px}
+.corridor .corrLine b,.corridor .passer strong{color:var(--mint)}
+.corridor .corrLine.chosen,.corridor .passer.chosen{background:#342a20;border-color:#bf8658;color:#ffd69f}
+.corridor .corrLine.heading{background:#272e32;color:var(--muted)}
+.corrCaption{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0;flex-wrap:wrap}
+.corrCaption button{font-size:13px;white-space:normal;text-align:left}
+#atlasTabs:has([data-key="corridor"]){gap:clamp(3px,1.2vw,12px);flex-wrap:wrap}
+@media(max-width:510px){
+#atlasTabs:has([data-key="corridor"]){padding:0 6px;justify-content:space-between}
+#atlasTabs:has([data-key="corridor"]) button{padding-inline:2px;font-size:12px}
+.corridor .passer{grid-template-columns:21px 1fr auto}
+.corridor .passer small{grid-column:2/-1}
+.corridor .corrLine{padding:6px 4px;font-size:12px;gap:2px}
+.corrClock,.empBox{padding:9px}
+}

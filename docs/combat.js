@@ -139,8 +139,15 @@ function pay(wallet,spec,after=0,spacing=.8){
     dp=Math.min(cap,dp+Math.max(0,t-at)*rate);at=t;
   }
   roll(tick(Math.max(wallet.available,after)));
-  while(dp+EPS<cost){
-    const time=rate>0?tick(at+(cost-dp)/rate):Infinity;
+  // A requested EMP must be payable even if a deployed generator dies.
+  // Only count passive recovery after this purchase towards its reserve.
+  const charge=credits.find(c=>c.reserve);
+  const enough=()=>!charge||at>=charge.at-EPS||
+    dp-cost+rate*(charge.at-at)+EPS>=-charge.amount;
+  if(charge&&(cap<-charge.amount||wallet.at<charge.at-EPS&&
+      wallet.dp+rate*(charge.at-wallet.at)+EPS<-charge.amount))return null;
+  while(dp+EPS<cost||!enough()){
+    const time=rate>0&&dp+EPS<cost?tick(at+(cost-dp)/rate):Infinity;
     const next=Math.min(time,credits[i]?.at??Infinity);
     if(!Number.isFinite(next)||next<=at+EPS)return null;
     roll(next);

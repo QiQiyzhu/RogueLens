@@ -12,7 +12,7 @@ const STRESS=[
   {speedFactor:.94,output:1,attack:1,late:true}
 ];
 function alternatives(scene,limit,params){
-  const routes=scene.routes.map(r=>T.travel(scene.board,r.event,r.enemy,params));
+  const routes=scene.routes.map(r=>T.travel(scene.board,r.event,r.enemy,{...params,navigation:scene.navigation}));
   const targets=routes.filter(r=>r.threat);
   const first=targets.slice().sort((a,b)=>Number(a.event.conditional)-Number(b.event.conditional)||a.eta-b.eta)[0]||null;
   const moved={...scene,targets,routes,first,...T.carriers(scene.board,routes,scene.spaces)};

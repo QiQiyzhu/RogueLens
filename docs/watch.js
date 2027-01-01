@@ -7,6 +7,7 @@ const S=common?require('./schedule'):root.LensSchedule;
 const T=common?require('./transit'):root.LensTransit;
 const C=common?require('./combat'):root.LensCombat;
 const P=common?require('./planner'):root.LensPlanner;
+const Bind=common?require('./shackle'):root.LensShackle;
 const H=common?require('./hud'):root.LensHUD;
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 function support(q){
@@ -241,9 +242,13 @@ function placement(scene,report,panel,crew,available,wait,ignore,cache,preferBlo
           if(!viable(later,r)||!catches(later)){tolerant=false;break;}
         }
       }
-      const priority=preferBlock?(tolerant?2:holds?1:0):0;
+      // A high-scoring blocker cannot hold while stunned. Prefer a valid
+      // lane outside an unspent caster's circle through this target's ETA.
+      const exposure=Bind.danger(scene,loc.pos,at,r.eta,report.spent);
+      const edge=exposure?null:Bind.danger(scene,loc.pos,at,r.eta,report.spent,.25);
+      const priority=(preferBlock?(tolerant?2:holds?1:0):0)-(exposure?4:edge?0.5:0);
       if(pick&&(pick.priority>priority||pick.priority===priority&&pick.score>=score-1e-8))continue;
-      pick={move,score,card,known:!!u.c.known,route:r,holds,lead,wait,priority};
+      pick={move,score,card,known:!!u.c.known,route:r,holds,lead,wait,priority,exposure,edge};
       source={loc,request:batch.request};
     }
   }
