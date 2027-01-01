@@ -87,3 +87,76 @@
 #watchEMP input{width:74px}
 #watchGateState{color:var(--mint)}
 #watchEMP small{font-size:12px;line-height:1.55}
+
+#watchTrial:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0}
+#watchTrial small{font-size:12px;flex:1 0 160px;color:#b5c6cf}
+#watchTrial label{display:flex;align-items:center;gap:5px}
+#watchSightCandidates:not([hidden]),.sightHead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0}
+#watchSight small,#watchSightCandidates small,.sightHead b{font-size:12px;color:#b4cad4}
+#watchSightCandidates .selected:disabled{opacity:1;color:#b4efdc;background:#193837;border-color:#43635e}
+#watchSight{margin:9px 0;border-bottom:1px solid #344651;padding-bottom:7px}
+.sightHead{justify-content:space-between}
+#battleWatch .sightHead button,#battleWatch #watchSightCandidates button{padding:5px 9px;font-size:12px}
+#battleWatch #sightTrace[aria-pressed=true]{background:#462e26;color:#ffb494;border-color:#c48462}
+#battleWatch #sightTrail{color:#ffbe94}
+.scopeTrace{pointer-events:none}
+.scopeTrace path{vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.scopeBack{stroke:#241814;opacity:.73;stroke-width:4.5px}
+.scopePath{stroke:#ffb584;stroke-width:2.5px;stroke-dasharray:6 5}
+.scopeTrace circle{stroke:#312322;fill:#ffb185;stroke-width:2;vector-effect:non-scaling-stroke}
+#battleWatch #sightRange[aria-pressed=true]{background:#463923;border-color:#bd975c;color:#ffd98d}
+.sightFrame{position:relative;overflow:hidden;border-radius:9px;background:radial-gradient(ellipse at 50% 40%,#1f363b,#0c161e)}
+#sightFrame:not([hidden]){position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#sightMarks{position:relative;display:block;width:100%;height:auto;isolation:isolate;user-select:none}
+.scopeBase{fill:#243940;stroke:#39505a;stroke-width:2}
+.scopeBase.high{fill:#394c57;stroke:#617780}
+.scopeTouch{cursor:pointer;fill:#fff;fill-opacity:.015;outline:none;touch-action:manipulation}
+.scopeTouch polygon{stroke:#cde8ee;stroke-opacity:.27;stroke-width:1;vector-effect:non-scaling-stroke}
+.scopeTouch:hover polygon,.scopeTouch:focus-visible polygon{fill-opacity:.15;stroke:#fff;stroke-opacity:1;stroke-width:1.75}
+.scopeTouch[aria-pressed=true] polygon{fill:#f19374;fill-opacity:.25;stroke:#ffaf91;stroke-opacity:.9}
+.scopeCross{fill:none;stroke:#ffb79d;stroke-width:3;stroke-linecap:round;pointer-events:none;vector-effect:non-scaling-stroke}
+.scopePin,.scopeReach,.scopeGoal,.scopeGate,.scopeBase{pointer-events:none}
+.scopeReach{fill:#ffc356;fill-opacity:.33;stroke:#ffd488;stroke-width:1.25;vector-effect:non-scaling-stroke}
+.scopeSquare{fill:#32c894;fill-opacity:.42;stroke:#64ffce;stroke-width:2.75;vector-effect:non-scaling-stroke}
+.scopeArrow{fill:#e4fff7;stroke:#0a2629;stroke-width:1.3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.scopePin rect{fill:#86ffda}
+.scopeGate,.scopePin text{font:700 27px var(--mono);fill:#051b21;text-anchor:middle}
+.scopeGoal{fill:#c05f47;stroke:#ff997d;stroke-width:2.5}
+.scopeGoal.end{fill:#3275a4;stroke:#78bfdd}
+.scopeGate{font:600 26px sans-serif;fill:#fff}
+#watchSight small{display:block;line-height:1.55;margin-top:6px}
+
+/* Put the next action and its screen location together above secondary
+   controls. In the wide training layout the controls stay alongside it. */
+#reader[data-aim=yes] #battleWatch:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr);grid-auto-flow:row;align-items:start
+}
+#reader[data-aim=yes] #watchResult:not([hidden]){display:contents}
+#reader[data-aim=yes] #watchSample{order:-5}
+#reader[data-aim=yes] .watchReadout{order:-4}
+#reader[data-aim=yes] #watchStatus{order:-3;margin-bottom:2px}
+#reader[data-aim=yes] #watchDisplay{order:-2}
+#reader[data-aim=yes] #watchInfo{order:-1}
+#reader[data-aim=yes] #watchSight{margin:3px 0 5px}
+#reader[data-aim=yes] .watchOrder{justify-content:space-between}
+#reader[data-aim=yes] #watchTune{margin-block:6px}
+#reader[data-aim=yes] #watchWarnings:not(:empty){order:-3}
+#reader[data-aim=yes] .watchStatus{font-size:12px}
+#reader[data-aim=yes] .sightHead{margin-block:5px}
+#reader[data-aim=yes] .sightFrame{border:1px solid #32454e}
+#reader[data-aim=yes] #watchTrial{order:-1}
+#reader[data-aim=yes] .watchCommand{order:-1;margin-block:6px}
+@media(min-width:960px){
+  #reader[data-practice=yes][data-aim=yes]{width:min(1080px,96vw)}
+  #reader[data-practice=yes][data-aim=yes] #battleWatch{grid-template-columns:minmax(0,1.48fr) minmax(0,1fr);column-gap:18px}
+  #reader[data-practice=yes][data-aim=yes] #battleWatch *:is(.watchSample,.watchReadout,.watchHelp,.watchGuide){grid-column:1/-1}
+  #reader[data-practice=yes][data-aim=yes] #watchStatus{grid-column:1/2;grid-row:3}
+  #reader[data-practice=yes][data-aim=yes] #watchDisplay{grid-column:1/2;grid-row:4/6}
+  #reader[data-practice=yes][data-aim=yes] #watchTune{grid-column:2/3;grid-row:3/5;margin:0}
+  #reader[data-practice=yes][data-aim=yes] .watchCommand{grid-column:2/3;grid-row:5;margin-top:5px}
+  #reader[data-practice=yes][data-aim=yes] #watchInfo{grid-column:1/2;grid-row:6}
+  #reader[data-practice=yes][data-aim=yes] #watchTaken{grid-column:2/3;grid-row:6}
+  #reader[data-practice=yes][data-aim=yes] .watchControls select{flex-basis:100%}
+  #reader[data-practice=yes][data-aim=yes] .watchCommand select{flex-basis:100%}
+  #reader[data-practice=yes][data-aim=yes] #watchMap svg.laneMap{max-height:165px}
+}

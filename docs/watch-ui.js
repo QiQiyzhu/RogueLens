@@ -1,5 +1,5 @@
 'use strict';
-window.LensWatchUI=function({$,esc,context}){
+window.LensWatchUI=function({$,esc,context,peek=()=>null}){
   const W=window.LensWatch,T=window.LensTransit,S=window.LensSchedule;
   const P=window.LensPlanner,box=$('battleWatch');
   const fmt=n=>Number(n.toFixed(1)),value=v=>v??'—';
@@ -12,13 +12,19 @@ window.LensWatchUI=function({$,esc,context}){
   let empAt=null;
   const spent=new Set(),Bind=window.LensShackle;
   let sampled,confirmed,lastLife,selected,paired,initialTicks;
+  const sight=window.LensSight?.({$,esc,choose:setup,change:key=>{
+    if(tiles.has(key))tiles.delete(key);else tiles.add(key);
+    paint();
+  }});
   function clear(){
+    sight?.clear();
     sampled=lastLife=null;confirmed=false;forget();initialTicks=0;
     clearTimeout(alarm);clearTimeout(pulse);
     plan=source=scene=panel=frame=clock=refCount=null;
     demo='';tiles.clear();cache.clear();
     box.hidden=true;box.replaceChildren();
     delete $('reader').dataset.practice;
+    delete $('reader').dataset.aim;
     delete $('reader').dataset.watching;
   }
   function template(){
@@ -37,6 +43,7 @@ window.LensWatchUI=function({$,esc,context}){
         </div>
       </div>
       <div class="watchReadout" id="watchReadout"></div>
+      <div id="watchTune">
       <div class="watchLife" id="watchLife" hidden>
         <div class="lifeHint" id="watchLifeNote"></div>
         <button id="watchLifeApply" class="selected"></button>
@@ -47,6 +54,8 @@ window.LensWatchUI=function({$,esc,context}){
         <select id="watchStage" aria-label="仅切换提醒关卡"></select>
         <select id="watchBranch" aria-label="选择战场或分支"></select>
       </div>
+      <div id="watchSightCandidates" hidden></div>
+      <div id="watchFloor" class="watchHint" hidden></div>
       <div class="watchControls">
         <select id="watchAnchor" aria-label="校时参照点"></select>
         <label><input id="watchSeconds" type="number" min="0" max="3600" step="0.1" value="0" aria-label="自参照点经过的游戏秒数"> 秒</label>
@@ -60,11 +69,37 @@ window.LensWatchUI=function({$,esc,context}){
         <small>只记时间。晚录请填实际按下的时刻，费用以底栏读数为准。</small>
         <div id="watchBind" hidden></div>
       </div>
+      </div>
       <div class="watchStatus" id="watchStatus" role="status"></div>
       <div id="watchWarnings"></div>
       <div id="watchResult" hidden>
+        <div id="watchTrial" hidden>
+          <label>手牌试排
+            <select id="watchTrialLevel" aria-label="本帧手牌试排练度">
+              <option value="1">最高精一</option><option value="2">最高精二</option><option value="0">关闭</option>
+            </select>
+          </label>
+          <small id="watchTrialNote"></small>
+        </div>
         <div id="watchWait" hidden></div>
+        <div id="watchDisplay">
         <div id="watchAction"></div>
+        <div id="watchSight" hidden>
+          <div class="sightHead">
+            <b id="sightLabel"></b>
+            <div class="row">
+            <button class="bare" id="sightTrace" aria-pressed="false">目标路线</button>
+            <button class="bare" id="sightRange" aria-pressed="false">常态范围</button>
+            </div>
+          </div>
+          <div class="sightFrame">
+            <canvas id="sightFrame" width="1" height="1" aria-hidden="true"></canvas>
+            <svg id="sightMarks" role="group" aria-label="部署格，可选中或取消排除"></svg>
+          </div>
+          <small id="sightTrail" hidden></small>
+          <small id="sightHelp"></small>
+        </div>
+        </div>
         <div class="watchGuide">
           <div class="watchMap" id="watchMap"></div>
           <div id="watchNext"></div>
@@ -82,14 +117,17 @@ window.LensWatchUI=function({$,esc,context}){
         <summary>如何校时和读图</summary>
         <p>先核对关卡，再用开局、转场或某只敌人的出现作为零点。秒数填从零点到这帧的游戏内时间。若刚看到它，填 0。切换关卡仅影响本页。总数相同的关卡可能有多种。</p>
         <p>连续读取时，按画面中的倍速和暂停按钮估算。卡面保留截图秒数，路线和补位条扣除编码、识别及两帧之间的预计经过时间。时间区间只反映采样和同帧次序。选人慢速、卡顿、切屏及两帧内多次变速均可能偏移，请按出怪重新校时。暂停读取后只看最后一帧。</p>
+        <p>点关名核对普通或紧急。校时后，出入口和总数吻合时才会在本地预览上标注。若箭头偏移，先暂停并改用完整战斗画面。预览里的候选格可以逐个排除，再点恢复，操作只影响建议。</p>
         <p>箭头是站位朝向，虚线是所示路线。按目标仍存活、没有阻挡时的速度估计进门。不会读取场上血条、已有站位或技能。手选假设可以部署，费用优先用已匹配卡片。排除的格子只在本次当前分支有效。</p>
         <p>红色圆环内的数字表示剩余游戏秒数。点对应卡片，先按一倍速预留 0.4 秒操作时间，二倍速预留 0.8 秒，再考虑进场准备。每隔 0.1 秒重试同格同朝向，直到第一次错过阻挡或射程。仅比较当前目标，未预测其余干员的攻击、阻挡和回费。灰条表示到进门的剩余时间，红色为冷却，黄色为准备操作，绿色为可延后的范围。</p>
+        <p>空编队时，可按本帧头像、职业与费用都相符的卡片临时试排。连续读取要求连续两帧一致，单张截图请自己复核。精英阶段与技能均为假设，已有编队时以编队为准。不会用画面补齐决战转场的乘客。</p>
         <p>有压血或满血藏品时，可确认本帧的目标生命用于当前建议。更换读数即失效。生命上限与开战护盾只取本场手填值。只在本窗口重算，不改本局。</p>
         <p>只看所选序列，未定随机组、召唤与其他分支不并入。阵雷按主场开局推算。试排比较单名目标，未计算全场协同，不能据此判断整局胜率。</p>
       </details>`;
     $('watchStage').onchange=e=>setup(e.target.value);
     $('watchBranch').onchange=e=>branch(Number(e.target.value));
     $('watchOperator').onchange=paint;
+    $('watchTrialLevel').onchange=paint;
     $('watchWaitName').onchange=e=>{paired=e.target.value;paint();};
     $('watchWait').onclick=e=>{
       const b=e.target.closest('[data-delay]');
@@ -212,12 +250,10 @@ window.LensWatchUI=function({$,esc,context}){
   }
   function setup(code){
     source=context(plan,demo,code);
-    const {view:v,crew}=source;
+    const {view:v}=source;
     refCount=-1;
     $('watchStage').hidden=!source.choices;
-    $('watchOperator').innerHTML=option('','自动 · 匹配本局手牌')+
-      crew.map(u=>option(u.name,'手选 · '+u.name+'　'+u.v.dp+' 费')).join('');
-    $('watchOperator').disabled=!crew.length;
+    options(source.crew);
     if(!v?.board){clear();return;}
     const list=[-1,...v.board.extra.keys()];
     $('watchBranch').hidden=list.length===1||v.board.id.startsWith('ro4_duel_');
@@ -225,6 +261,29 @@ window.LensWatchUI=function({$,esc,context}){
     branch(source.branch??-1);
   }
 
+  function options(crew,trial=false){
+    const menu=$('watchOperator'),keep=trial?menu.value:'';
+    menu.innerHTML=option('',trial?'自动 · 本帧候选':'自动 · 匹配本局手牌')+
+      crew.map(u=>option(u.name,'手选 · '+u.name+'　'+(trial?'精'+u.c.phase+' '+(u.c.skill?'S'+u.c.skill:'无技能'):u.v.dp+' 费'),u.name===keep)).join('');
+    menu.disabled=!crew.length;
+  }
+  function draft(enabled){
+    const bar=$('watchTrial');
+    bar.hidden=true;
+    if(!source.draft)return;
+    const names=enabled&&scene.part!=='final'?W.temporary(panel,window.RLProfiles):[];
+    bar.hidden=!names.length;
+    const level=+$('watchTrialLevel').value;
+    const token=[level,...names].join('|');
+    if(source.trial===token)return;
+    source.trial=token;
+    source.crew=source.draft(level?names:[],level);
+    if(source.life)source.life.temp=null;
+    cache.clear();
+    options(source.crew,!!level);
+    $('watchTrialNote').textContent=!names.length?'':level?
+      names.length+' 张高分卡 · 按该阶段满级、技能最高 7 级估算，不写入编队。':'已关闭，未选编队。';
+  }
   function stageLife(){
     const val=source.life;
     sampled=null;
@@ -388,9 +447,10 @@ window.LensWatchUI=function({$,esc,context}){
     status.dataset.good=t?'yes':'no';
     if(!t){status.textContent=reason||clock?.note||'请校时';return;}
     const lead=demo?'演练':frame.live?'连续读数':'定格';
+    const stage=source.choices?(scene.view.hard?'紧急 · ':'')+scene.view.s.name+' · ':'';
     const when=t.origin?'参照点后':scene.clock.branch?'触发后':'开局后';
     const spread=t.margin>=.1?' ± '+fmt(t.margin):'';
-    status.textContent=lead+' · '+when+' '+fmt(t.at-t.offset)+spread+' 游戏秒'+
+    status.textContent=stage+lead+' · '+when+' '+fmt(t.at-t.offset)+spread+' 游戏秒'+
       (t.elapsed>=.05?' · 已推算 '+fmt(t.elapsed)+' 秒':'')+
       (t.origin?' · '+t.origin.enemy.name+' '+S.coord(t.origin.start):'');
   }
@@ -412,14 +472,26 @@ window.LensWatchUI=function({$,esc,context}){
       clock=W.stop('画面更新超时，请重新校时');
     }
     const reason=frame?.stale?'画面更新超时，请重新校时':W.problem(scene,m);
-    const invalid=reason||frame.live&&W.rate(m)==null&&'看不清倍速或暂停状态，请重新校时';
+    const pose=sight?.inspect({scene,source,m,demo,ready:!!clock?.synced,
+      image:demo||frame?.stale||panel?.ambiguous?null:peek()});
+    const invalid=reason||pose?.other&&'出入口与所选关卡不符，请核对画面与候选关名'||
+      frame.live&&W.rate(m)==null&&'看不清倍速或暂停状态，请重新校时';
+    if(pose?.other)clock=W.stop('关卡画面已变，请重新校时');
     $('watchSync').disabled=!!invalid;
-    const team=liveRoster(m,invalid);
     if(demo){
       $('watchRate').textContent='切至 '+(m.speed===1?2:1)+'×';
       $('watchPause').textContent=m.paused?'继续':'暂停';
     }
     let t=invalid?null:W.forecast(scene,clock,delay);
+    const floor=$('watchFloor'),min=invalid?null:W.earliest(scene,m);
+    floor.hidden=!min||!!t?.part;
+    if(!floor.hidden)floor.textContent='按计数，最早约在开局 '+fmt(min)+' 秒达到 '+m.defeated+'。只作下限。';
+    if(W.conflict(scene,t,m)){
+      clock=W.stop('本帧计数超过该时刻可能出场的数量。请核对时间、关卡和画面。');
+      t=null;
+    }
+    draft(!invalid&&clock?.synced);
+    const team=liveRoster(m,invalid);
     if(!$('watchEMP').hidden){
       const valid=t?.part===0&&t.at>=5&&t.at<=3600;
       $('watchBlast').disabled=!valid||empAt!=null;
@@ -457,9 +529,12 @@ window.LensWatchUI=function({$,esc,context}){
     }
     status(t,invalid);
     root.hidden=!t;
+    const mark=!!t&&!!pose?.geo;
+    if(mark)$('reader').dataset.aim='yes';else delete $('reader').dataset.aim;
     const warnings=$('watchWarnings');
     warnings.replaceChildren();
     if(!t){
+      sight?.drop();
       forget();
       for(const id of ['watchMap','watchNext','watchInfo','watchTaken','watchWait','watchWaitName','watchAction'])$(id).replaceChildren();
       return;
@@ -494,6 +569,7 @@ window.LensWatchUI=function({$,esc,context}){
     }else state=W.suggest(scene,t,panel,team,$('watchOperator').value,tiles,cache);
     const {pick}=state;
     const move=pick?.move,focus=pick?.route||t.focus;
+    sight?.draw(pose,scene,pick,tiles,focus,t);
     const map=$('watchMap');
     if(focus){
       const opts={mini:true,imprints:true,opened:scene.gateOpened,place:move,moves:move?[move]:[],layer:move?'idle':'path',highlight:[...tiles]};
@@ -509,7 +585,8 @@ window.LensWatchUI=function({$,esc,context}){
     if(!pick){brief.innerHTML=note(state.note);action.replaceChildren();return;}
     const {card,known}=pick;
     const cast=move.cast,castUseful=move.spec.manual&&cast!=null&&cast<door.eta;
-    const labels=[card.manual?'手选假设':'手牌匹配',card.fee+' 费',known?'':'练度待核',
+    const u=move.spec.u;
+    const labels=[source.draft?'手牌试排 · 精'+u.c.phase+' Lv.'+u.c.level+(u.c.skill?' · S'+u.c.skill+' '+u.c.rank+'级':''):card.manual?'手选假设':'手牌匹配',card.fee+' 费',known?'':'练度待核',
       pick.exposure?'需先处理枷锁':pick.holds?'可尝试阻挡':'尝试覆盖路线',move.bursts?.length?'约 '+seconds(move.bursts[0]-t.at)+'凋亡，锁技 15 秒':'',move.aoe?.length?'注意十字火力':'',move.pickup!=null?'可能被莲座带走':''];
     const bind=pick.exposure||pick.edge;
     const risk=bind?Bind.damage(bind.r,move.spec.u.v):null;

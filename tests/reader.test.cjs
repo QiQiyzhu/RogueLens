@@ -828,3 +828,91 @@ check('按需读模型 · 等待时关窗换图，只处理最后一帧',async({
     assert.deepEqual(await get(),before);
   }finally{done();}
 });
+
+check('透视预览核对门与总数，空编队按本帧试排，排除格和切换练度均不写回',async({page,$,click,act,txt,get})=>{
+  const before=await get();
+  await act('hand','#capture');
+  const encoded=await page.evaluate(()=>{
+    const G=LensProjection,board=RLAtlas.ro4_n_2_2;
+    const c=document.createElement('canvas');
+    c.width=1280;c.height=720;
+    const ctx=c.getContext('2d'),geo=G.lens(board,c.width,c.height);
+    ctx.fillStyle='#333';ctx.fillRect(0,0,c.width,c.height);ctx.lineWidth=3;
+    for(const g of G.gates(board,geo)){
+      ctx.strokeStyle=g.goal?'#38b4ff':'#ff5040';
+      for(const [a,b] of G.edges(geo,g)){
+        ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
+      }
+    }
+    LensHUD.read=()=>({dp:56,slots:5,meter:{defeated:7,total:28,speed:2,life:1,paused:false},
+      cards:[{job:'狙击',fee:22,hit:{accepted:true,items:[{name:'维什戴尔'}]},box:[100,619,88,100]}]});
+    return c.toDataURL().split(',')[1];
+  });
+  await $('#pictureFile').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64')});
+  await $('[data-match="0拆东补西"]').waitFor();
+  assert.equal(await $('#watchSightCandidates button').count(),2);
+  await click('[data-match="0拆东补西"]');
+  await $('#watchSeconds').fill('20');await click('#watchSync');
+  assert.match(await txt('#watchFloor'),/35.4 秒/);
+  assert.match(await txt('#watchStatus'),/计数超过/);
+  assert.ok(await $('#watchSight').isHidden());
+  await $('#watchSeconds').fill('58');await click('#watchSync');
+  await $('.scopePin').waitFor();
+  assert.equal(await $('#sightFrame').evaluate(c=>c.width),1280);
+  assert.match(await txt('#sightLabel'),/对齐 4 处/);
+  assert.match(await txt('#watchInfo'),/精1 .*S2/);
+  await $('#watchTrialLevel').selectOption('2');
+  assert.match(await txt('#watchInfo'),/精2 .*S3/);
+  const pos=await $('.scopePin').getAttribute('data-tile');
+  assert.ok((await txt('#watchAction')).includes(pos));
+  await click('#sightRange');
+  assert.ok(await $('.scopeReach').count()>1);
+  const cell=$('.scopeTouch[data-name="'+pos+'"]');
+  await cell.click();
+  assert.equal(await cell.getAttribute('aria-pressed'),'true');
+  assert.ok((await txt('#watchTaken')).includes(pos));
+  assert.notEqual(await $('.scopePin').getAttribute('data-tile'),pos);
+  await cell.press('Enter');
+  assert.equal(await cell.getAttribute('aria-pressed'),'false');
+  assert.equal(await $('.scopePin').getAttribute('data-tile'),pos);
+  await $('#watchTrialLevel').selectOption('0');
+  assert.equal(await $('.scopePin').count(),0);
+  assert.ok(await $('#watchSight').isVisible());
+  await $('#watchTrialLevel').selectOption('1');
+  assert.equal(await $('.scopePin').count(),1);
+  await page.setViewportSize({width:320,height:720});
+  for(const sel of ['#reader','#battleWatch','#watchSight','#watchSightCandidates']){
+    assert.ok(await $(sel).evaluate(el=>el.scrollWidth<=el.clientWidth+1),sel);
+  }
+  await page.evaluate(()=>{window.oldPreview=document.getElementById('sightFrame');});
+  await click('[data-match="1拆东补西"]');
+  assert.equal(await page.evaluate(()=>oldPreview.width),1);
+  assert.ok(await $('#watchSight').isHidden());
+  await click('#escapeImage');
+  assert.equal(await $('#sightFrame').count(),0);
+  assert.deepEqual(await get(),before);
+  assert.deepEqual(await page.evaluate(()=>sent),['hello']);
+});
+check('演练箭头与方向、枷锁和震撼装置联动，关闭后不留演练格',async({page,$,act,txt,click})=>{
+  await act('hand','#capture');await click('#watchExample');await click('#watchGate');
+  const pin=async(id,dir)=>{
+    assert.equal(await $('.scopePin').getAttribute('data-tile'),id);
+    assert.equal(await $('.scopePin').getAttribute('data-dir'),String(dir));
+    assert.ok((await txt('#watchAction')).includes(id));
+  };
+  assert.match(await txt('#sightLabel'),/演练/);
+  await pin('E5',2);
+  assert.match(await txt('#sightTrail'),/猎狗pro.*C1 → D7.*17\.2 秒/);
+  assert.equal(await $('#sightDot').getAttribute('visibility'),'visible');
+  await click('#sightTrace');
+  assert.ok(await $('#sightTrail').isHidden());
+  assert.equal(await $('.scopeTrace').count(),0);
+  await click('#sightTrace');
+  await click('.scopeTouch[data-name=E5]');await pin('F5',2);
+  await click('#watchUndo');await pin('E5',2);
+  await click('#watchBlast');await pin('B7',2);
+  await click('#watchBind button');await pin('B2',1);
+  await click('#watchSwitch');
+  assert.equal(await $('.scopeTouch').count(),0);
+  assert.ok(await $('#watchSight').isHidden());
+});

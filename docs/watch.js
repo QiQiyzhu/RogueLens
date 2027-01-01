@@ -47,6 +47,79 @@ function support(q){
   return [...sums].sort((a,b)=>a-b);
 }
 
+
+// The earliest possible arrival of counted spawns is a lower bound on
+// defeats, never a clock anchor. Enumerate complete compatible queues so
+// mutually exclusive spawn packs cannot accidentally contribute together.
+// Decline expensive, timed-out, conditional-clock or incomplete references.
+
+// Distinct paths, enemies and devices may have the same spawn schedule.
+// Preserve multiplicity, all queue flags and the attached ungrouped rows
+// of each pack. Only coalesce private packs within the same fragment.
+function variants(q,g){
+  const [i,j]=g.key.split('/').map(Number);
+  const rows=q.board.waves[i][2][j][1].filter(r=>!r[6]||q.active.includes(r[6]));
+  const seen=new Map();
+  for(const option of g.options){
+    const row=rows[option.i],pack=row[8];
+    if(pack&&rows.filter(r=>r[7]&&r[8]===pack).length!==1)return g.options;
+    const bundle=row[0]===-3?[]:[row,...rows.filter(r=>pack&&pack===r[8]&&!r[7])];
+    const key=JSON.stringify(bundle.map(r=>{
+      const [id,path,n,offset,gap,bits]=r,unit=q.board.units[q.mode.swaps[id]??id];
+      return [unit?'unit':id===-2?'guide':'aux',n,offset,gap,bits,
+        unit?.early||0,!!unit?.hiddenCount,!!q.board.paths[path]?.pen];
+    }));
+    if(!seen.has(key))seen.set(key,option);
+  }
+  return Array.from(seen.values());
+}
+
+const timingTables=new WeakMap();
+function envelope(q){
+  if(!q||q.branch||!q.board?.modes||q.board.id.startsWith('ro4_duel')||
+    q.waves.some(w=>w.marked||w.timedOut))return null;
+  const groups=q.groups.filter(g=>!g.manual).map(g=>({key:g.key,options:variants(q,g)}));
+  if(groups.reduce((n,g)=>n*g.options.length,1)>256)return null;
+  const pins=Object.fromEntries(q.groups.filter(g=>g.manual).map(g=>[g.key,g.chosen]));
+  const cfg={hard:q.board.modes[1]===q.mode,extra:q.active,pins};
+  const byTotal=new Map();
+  let complete=true;
+  function collect(i){
+    const g=groups[i];
+    if(g){
+      for(const o of g.options){
+        pins[g.key]=o.i;
+        collect(i+1);
+      }
+      return;
+    }
+    const clock=i?S.follow(q.board,cfg):q;
+    if(clock.waves.some(w=>w.timedOut)||clock.fragments.some((f,k)=>
+      f.fragBlock&&clock.waves[f.wave].timeout>0&&clock.fragments[k+1]?.wave===f.wave)){
+      complete=false;return;
+    }
+    const times=clock.events.filter(e=>!e.friendly&&!e.pen&&!e.unit.hiddenCount).map(e=>e.sec);
+    const old=byTotal.get(times.length);
+    if(!old)byTotal.set(times.length,times);
+    else times.forEach((v,k)=>{old[k]=Math.min(old[k],v);});
+  }
+  collect(0);
+  return complete?byTotal:null;
+}
+function earliest(scene,m){
+  const q=scene?.clock;
+  if(!q||!nat(m?.defeated)||!m.defeated||!nat(m.total)||m.defeated>m.total)return null;
+  if(!timingTables.has(q))timingTables.set(q,envelope(q));
+  const times=timingTables.get(q)?.get(m.total);
+  return times?.[m.defeated-1]??null;
+}
+function conflict(scene,report,m){
+  if(!report||report.part)return false;
+  const sec=earliest(scene,m);
+  // Allow one game second for sampling, queue differences and rounding.
+  return sec!=null&&sec>report.at+report.margin+1;
+}
+
 function displayRange(values){
   const parts=[];
   for(let i=0;i<values.length;){
@@ -272,6 +345,18 @@ function consistent(a,b,from,to){
   return change+.15>=Math.min(u,v)*(dt-err)&&change-.15<=Math.max(u,v)*(dt+err);
 }
 
+// Empty saved squad only. Same card on two consecutive live frames, or a
+// single still image. Never use ranking runners-up or infer promotion by DP.
+function temporary(panel,book){
+  if(!panel?.cards||panel.ambiguous)return [];
+  return H.proposed(panel,null).flatMap(({name,duplicate},i)=>{
+    const c=panel.cards[i],op=book.units[name];
+    if(!name||!op||duplicate||c.steady===false||!c.hit?.accepted||
+       !c.job||c.job!==op.job||!nat(c.fee)||c.fee>999||
+       (c.cooldown&&(!nat(c.coolTicks)||c.coolTicks>999)))return [];
+    return [name];
+  });
+}
 function clocks(panel,crew){
   if(!panel?.cards)return [];
   const clean=H.proposed(panel,{crew:[]});
@@ -343,7 +428,7 @@ function storm(scene,report){
   const lock=30*cycle-at,strike=lock+5;
   return lock>7+margin?null:{lock,strike,uncertain:margin>0};
 }
-const api={support,catalog,reference,field,storm,matches,problem,rate,follow,stop,anchors,forecast,segments,suggest,reserve,clocks,consistent};
+const api={support,earliest,conflict,catalog,reference,field,storm,matches,problem,rate,follow,stop,anchors,forecast,segments,suggest,reserve,clocks,consistent,temporary};
 if(common)module.exports=api;
 else root.LensWatch=api;
 })(globalThis);

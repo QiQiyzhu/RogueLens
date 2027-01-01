@@ -768,7 +768,7 @@ function watchContext(plan,example,code){
       const board=window.LensSchedule.pick(window.RLAtlas,stage,state.relics);
       const ref=board?.karma?E.advise(stage,null,{...state,name,hard},D,[]).mode.enemyCount:
         window.LensWatch.catalog(stage,hard,board).text;
-      choices.push({id:(hard?'1':'0')+name,name,hard,ref});
+      choices.push({id:(hard?'1':'0')+name,name,hard,ref,boardId:board?.id});
     }
   }
   const local=choices.find(c=>c.id===code);
@@ -781,14 +781,21 @@ function watchContext(plan,example,code){
   }
   const v=E.advise(STAGE.get(s.name),CARD.get(s.name),s,D,[]);
   const base=FX.life(s.field?.life);
+  let sample=s;
   const roster=current=>{
     const raw=FX.life({...base,current}),field={...s.field,life:raw};
     return {raw,report:FX.condition(raw,EffectData,s.relics),
-      crew:FX.roster(Ops,Book,EffectData,{...s,field},v)};
+      crew:FX.roster(Ops,Book,EffectData,{...sample,field},v)};
   };
   const initial=roster(base.current);
   const life=initial.report.needs.length?initial:null;
-  return {view:v,crew:initial.crew,choices,life,roster,code:(v.hard?'1':'0')+s.name};
+  const draft=s.squad.length?null:(names,phase)=>{
+    const details={};
+    for(const name of names)details[name]=Ops.normalize(Book,name,{phase,known:false});
+    sample={...s,squad:names,details};
+    return roster(base.current).crew;
+  };
+  return {view:v,crew:initial.crew,choices,life,roster,draft,code:(v.hard?'1':'0')+s.name};
 }
 const reader=window.LensReader({watchContext,offerUI,book:Book,ops:Ops,items:RELIC,bridge,target:()=>native.target?(native.selection||1)+'|'+native.target:'',
   send:m=>bridge&&bridge.postMessage(m),apply:pictureCommit,stateOf:()=>state,esc,opts,$,

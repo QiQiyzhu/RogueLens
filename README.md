@@ -4,10 +4,15 @@
 
 **[打开在线作战台](https://qiqiyzhu.github.io/RogueLens/)**　·　**[下载 Windows x64 版](https://github.com/QiQiyzhu/RogueLens/releases/latest)**　·　[试比「坏邻居」和「公害」](https://qiqiyzhu.github.io/RogueLens/#stage=坏邻居&n=15&vs=公害)　·　[计算方法](DATA.md)
 
+[![N18 紧急拆东补西，保留 B4 时伊内丝 E5 朝左，沿线查看无阻挡到门时间](media/aim.png)](https://qiqiyzhu.github.io/RogueLens/#demo=gate)
+
+图中是[固定手牌演练](https://qiqiyzhu.github.io/RogueLens/#demo=gate)。点 E5 排除该格，比较 F5 补位。点「清空排除」，再记一次 B4 引爆，看建议如何改变。也可以[导入一张战斗截图](https://qiqiyzhu.github.io/RogueLens/#demo=hand)，核对关卡后按出怪校时。
+
 ## N18 第二、第四结局速查
 
 | 现在遇到的问题 | 打开对应的独立示例 |
 | --- | --- |
+| 在画面上看站位、朝向和敌人的路线 | [查看 E5 补位演练](https://qiqiyzhu.github.io/RogueLens/#demo=gate) · [用我的战斗截图](https://qiqiyzhu.github.io/RogueLens/#demo=hand) · [操作与误差](VISION.md#在截图上看落点) |
 | 拆东补西，开装置会让哪只怪提前到门 | [B4 绕路对照](https://qiqiyzhu.github.io/RogueLens/#demo=detour) · [桌面补位演练](https://qiqiyzhu.github.io/RogueLens/#demo=gate) |
 | 遇到饮泣之刺，第一波该不该拆 | [争议频发 · 切换分支与双人试拆](https://qiqiyzhu.github.io/RogueLens/#demo=imprint) |
 | 伊内丝还有 8.5 秒冷却，转好能挡住吗 | [授法 · 试放与剩余时间](https://qiqiyzhu.github.io/RogueLens/#demo=ready) |
@@ -337,6 +342,7 @@
 
 需要 Windows 10 或 11 x64、.NET Framework 4.8、Edge WebView2 运行时。识别关名等文字另需系统简体中文 OCR。下载 Release 中的 `RogueLens-Windows-x64.zip`，完整解压后启动 `RogueLens.exe`。请保留旁边的 DLL 和 docs 目录。程序未签名，可对照 Release 的 SHA-256 或自行构建。
 
+- **战斗中看落点**　选窗口后打开「部署栏 → 连续读数」。按顶部计数和出入口核对关名、普通或紧急，再按出现的敌人校时。点预览里的格子可排除已占位置，打开「目标路线」可查看无阻挡推算。空编队可按高分手牌和假设练度临时比较，已保存的编队不会被改写。
 - 点「置顶」「窄窗」放到游戏旁边。手动读取或开启约每 3.4 秒一次的连续识别。默认只列关名候选，点选才切换。只有连接窗口后才能打开自动切关。
 - 多个标题、单字干员、花体和藏品后缀容易漏读。先核对候选。没匹配时会保留上次的关卡。
 - 模拟器最小化、显卡渲染黑屏或卡住时，先点「断开」，再截取关名区域。回到桌面助手按 `Ctrl+V` 读文字，或点击「文字识别」。网页和桌面版都能在「识图」弹窗中粘贴图标截图。

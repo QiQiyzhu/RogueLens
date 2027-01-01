@@ -59,9 +59,9 @@ def sources(folder, cases):
         yield ref[0], ref[1], cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
 
 
-def variants(i, bgr, kind):
+def variants(i, bgr, kind, *, geometry=False):
     if kind == 'original':
-        yield bgr
+        yield (bgr, (0, 0, bgr.shape[1], bgr.shape[0])) if geometry else bgr
         return
     params = [(810, 91, 1, 0), (600, 77, .92, 13), (540, 66, .84, 16),
               (432, 80, .94, 0), (720, 85, .75, 4)]
@@ -77,7 +77,9 @@ def variants(i, bgr, kind):
             a = cv2.copyMakeBorder(a, pad+11, pad, pad*2, pad,
                                    cv2.BORDER_CONSTANT, value=(22, 27, 35))
         buf = cv2.imencode('.jpg', a, [cv2.IMWRITE_JPEG_QUALITY, q])[1]
-        yield cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        image = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        box = (2*pad, pad+11 if pad else 0, round(height*w/h), height)
+        yield (image, box) if geometry else image
 
 
 def score(want, got, tally):

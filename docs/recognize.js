@@ -60,7 +60,7 @@ window.LensReader=function makeReader({watchContext,offerUI,book,ops,items,bridg
   const hand=window.LensHandView({$,esc,paint,finish});
   // A previously cached entry point may still have the earlier reader shell.
   const watch=window.LensWatchUI&&watchContext&&$('battleWatch')?
-    window.LensWatchUI({$,esc,context:watchContext}):{clear(){},update(){},example(){}};
+    window.LensWatchUI({$,esc,context:watchContext,peek:()=>data&&isHand()?{photo:data,frame}:null}):{clear(){},update(){},example(){}};
   const isHand=()=>layout.value==='hud';
   if($('watchExample'))$('watchExample').onclick=()=>{if(isHand()&&!hudPlan&&!active&&!data)watch.example();};
   const walkMode=()=>['belt','cards','hud'].includes(layout.value);
