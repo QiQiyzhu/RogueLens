@@ -15,7 +15,7 @@ const pos=p=>p.anchor||p.m?.pos||T.cell(p.key);
 const key=p=>p.onTile??p.m?.key??p.key;
 const high=p=>p.maxLife??p.u.v.hp;
 const usable=p=>p.up&&!p.dead&&!p.withdrew;
-const forbidden=new Set(['juggernaut','reaper','musha','geek']);
+const forbidden=new Set(['juggernaut','reaper','musha','geek','revenant']);
 const valid=n=>Number.isFinite(n)&&n>=0;
 const order=(a,b)=>a.hp/high(a)-b.hp/high(b)||b.at-a.at;
 function sanctuary(set,opts={}){
@@ -93,7 +93,7 @@ function wards(set,opts,trace){
   function expire(q,all,t){
     q.up=false;q.splash=true;
     expired++;
-    const group=all.filter(p=>usable(p)&&!(p.weakenUntil>t));
+    const group=all.filter(p=>usable(p)&&!p.shade&&!(p.weakenUntil>t));
     group.sort((a,b)=>power(b,t)-power(a,t)||b.at-a.at);
     const p=group[0];
     if(p&&!opts.noDebuff){
@@ -155,6 +155,14 @@ function wards(set,opts,trace){
     next=t+med.period;
     heals++;clear(t);
   }
+  // Every landed strike of a live boss may set off the same fires as a
+  // precomputed event. Use the fires still present on this frame.
+  function anger(t,all,direct,count=1){
+    const sources=extra.filter(q=>q.t+fr(def.shield)<=t);
+    if(sources.length)log.push({t,sources:sources.map(q=>q.id),times:count});
+    for(let i=0;i<count;i++)for(const a of sources)burst(t,a,'怒目',ctx.enemy.power,all,direct);
+    return sources.length;
+  }
   function tick(t,all,direct,foe){
     if(t===0&&med)caregiver=all.find(p=>!p.m&&p.u.name===med.u.name);
     if(prayer&&t===prayer.at&&caregiver&&usable(caregiver)){
@@ -175,11 +183,7 @@ function wards(set,opts,trace){
     }
     for(const a of ending)burst(t,a,'熄灭',def.expiry,all,direct);
     const count=actions.get(t)||0;
-    if(count){
-      const sources=extra.filter(q=>q.t+fr(def.shield)<=t);
-      if(sources.length)log.push({t,sources:sources.map(q=>q.id),times:count});
-      for(let i=0;i<count;i++)for(const a of sources)burst(t,a,'怒目',ctx.enemy.power,all,direct);
-    }
+    if(count)anger(t,all,direct,count);
     peak=Math.max(peak,extra.length);
     healAll(t,all);
     if(foe.pos){foe.pos.taken=def.resistance**extra.length;foe.pos.layers=extra.length;}
@@ -230,7 +234,7 @@ function wards(set,opts,trace){
     direct?.stop(t);
     return {damage,resistance,dodge,avoid,before,mitigate,until:p.surviveTo,hp:Math.max(0,p.hp),died:p.dead};
   }
-  return {extra,tick,update,single,power,applyHit,report};
+  return {extra,tick,update,single,power,applyHit,report,anger};
 }
 
 const api={wards,eventList,sanctuary};

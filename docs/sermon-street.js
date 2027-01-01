@@ -36,7 +36,7 @@ const record=(z,i)=>{
 };
 function street(field,set,cfg,tools,ward){
   const {course,walk,spot,distance,key,split}=tools;
-  const options=rules(cfg.street);
+  const options=rules(cfg.street),duel=cfg.duel;
   const trace=!!cfg.trace,entries=set.z.k.spawns.filter(opening).sort((a,b)=>a.at-b.at||a.id-b.id);
   const group=entries.map(record);
   const data=field.summary.street={group,options,hits:[],spells:[],log:[],cost:0,
@@ -71,7 +71,7 @@ function street(field,set,cfg,tools,ward){
     if(t>=z.stop||f.life<=EPS)return false;
     if(t>z.at){
       const slow=ethan?.up&&ethan.cover.has(key0)?ethan.kit.gear.move_speed||0:0;
-      const rate=f.bound||t<=f.wait||t<=f.holdUntil?0:(f.slowUntil>=t?.2:1)*(1+slow);
+      const rate=f.bound||t<=f.wait||t<=f.holdUntil||t<=f.stun?0:(f.slowUntil>=t?.2:1)*(1+slow);
       addClock(f,t,rate);
       if(rate>0)f.age=walk(f.route,f.age,1/FPS,rate);
       else q.locked++;
@@ -101,8 +101,8 @@ function street(field,set,cfg,tools,ward){
     if(trace)data.log.push({t:data.until,code:f.mob.code,name:spot.u.name,key:tile(spot),kind:'阻挡'});
   }
   function aim(f,t,team){
-    if(f.focus||t<f.next||!options.threat)return;
-    const p=f.bound||(f.ranged?target(team.filter(p=>near(f,p,options.radius)&&
+    if(f.focus||t<f.next||t<f.stun||!options.threat)return;
+    const p=f.bound||(f.ranged?target(team.filter(p=>!p.camouflage&&near(f,p,options.radius)&&
       !(cfg.street.cloak&&p.u.name==='维什戴尔'))) :null);
     if(!p)return;
     const release=t+options.wind,land=release+(f.ranged?options.flight:0);
@@ -145,7 +145,7 @@ function street(field,set,cfg,tools,ward){
     for(const h of queue){
       const {f,p,meta:m}=h;
       if(!h.sent){
-        if(!up(p)||f.life<=EPS||f.arrival!=null||!f.ranged&&p!==f.bound){
+        if(!up(p)||f.life<=EPS||f.arrival!=null||t<f.stun||!f.ranged&&p!==f.bound){
           m.state=!up(p)?'目标离场':'出手前打断';m.end=t;
           f.focus=null;f.wait=Math.min(t,f.wait);continue;
         }
@@ -170,17 +170,21 @@ function street(field,set,cfg,tools,ward){
     if(!t)ethan=team.find(p=>p.u.name==='伊桑');
     data.until=t;
     while(next<units.length&&units[next].mob.slot.at<=t)live.push(units[next++]);
-    if(!live.length&&!queue.length&&!bolts){
+    if(!live.length&&!queue.length&&!bolts&&!duel){
       for(const p of team)if(p.ranger)p.ranger=false;
       return;
     }
     const active=team.filter(p=>up(p)&&t>=p.at);
     used.clear();
+    if(duel)duel.carry(t,foes[0],used,block);
     for(const f of live)if(f.bound){
       const p=f.bound,k=used.get(p)||0;
       if(!up(p)||f.life<=EPS||t>=f.mob.slot.stop||k>=block(p))f.bound=null;
       else used.set(p,k+1);
     }
+    // Existing catches consume capacity before new arrivals. The boss
+    // precedes an ordinary enemy on an exact same-frame tie.
+    if(duel)duel.catch(t,foes[0],active,used,block);
     let n=0;
     for(const f of live){
       if(!move(f,t))continue;
@@ -197,7 +201,11 @@ function street(field,set,cfg,tools,ward){
     }
     live.length=n;
     if(bolts)bolts.tick(t,team,direct,foes,retaliate);
-    resolve(t,direct,knightReady(active,foes));
+    const knight=knightReady(active,foes);
+    resolve(t,direct,knight);
+    if(duel)duel.fight(t,foes[0],team,direct,ward,(source,p,m)=>{
+      if(knight&&up(knight))reflect(t,source,p,knight,m);
+    });
   }
   function absorb(t,p,type,amount,f){
     const q=f.mob;

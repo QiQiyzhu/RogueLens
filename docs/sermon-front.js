@@ -389,21 +389,26 @@ function trial(set,order,over={},route=null){
   const ledger=new Map(moves.map(m=>[m,{sum:0,hits:0,phases:zeros(),types:allDamage(),
     first:null,last:null}]));
   const strikes=[];
+  let lightning=0;
   const shield=(cfg.cups||cfg.sky)&&!ctx.enemy.flying?Cup.field(k,cfg.cups):null;
   const fire=G.wards(set,cfg,trace);
   const sky=cfg.sky&&shield?Sky.flight(shield,set,route,cfg,fire):null;
   function log(t,p,type,amount,foe){
     if(sky&&(foe.cup||foe.mob))return sky.hit(t,p,type,amount,foe);
     const part=rows[road.ticks[t]];
-    const u=ledger.get(p.m);
-    if(!part||!foe.pos||!u)throw Error('Hit without an active attack window');
+    const u=ledger.get(p.m||p.creator);
+    const weather=!p.m&&p.u.name==='阵雷';
+    if(!part||!foe.pos||(!u&&!weather))throw Error('Hit without an active attack window');
     if(shield)amount=(sky??shield).split(t,foe.pos,amount,p.u.name,type);
     const credit=Math.min(amount,Math.max(0,part.target-part.paid));
     part.sum+=amount;part.types[type]+=amount;part.count++;part.first??=t;
     part.paid+=credit;
     part.over+=amount-credit;
-    u.sum+=amount;u.hits++;u.phases[part.i]+=amount;u.types[type]+=amount;
-    u.first??=t;u.last=t;
+    if(weather)lightning+=amount;
+    else{
+      u.sum+=amount;u.hits++;u.phases[part.i]+=amount;u.types[type]+=amount;
+      u.first??=t;u.last=t;
+    }
     if(part.paid>=part.target-eps)part.met??=t;
     if(route)route.hit(t,p,type,foe);
     if(trace)strikes.push({t,name:p.u.name,type,amount,credit,i:part.i,
@@ -411,7 +416,19 @@ function trial(set,order,over={},route=null){
   }
   // The path and phase split are immutable inputs shared by other trials.
   const positions=road.active;
+  const vitals=trace&&cfg.street?Object.create(null):null;
+  let units=null;
+  function record(t){
+    for(const p of units){
+      if(t<p.at||!p.up&&!p.dead)continue;
+      const events=vitals[p.u.name]??=[];
+      const hp=Math.max(0,p.hp),cap=p.maxLife??p.u.v.hp;
+      const prev=events.at(-1);
+      if(!prev||prev.hp!==hp||prev.cap!==cap)events.push({t,hp,cap});
+    }
+  }
   const guards={extra:fire.extra,tick(t,all,direct,f){
+    if(vitals&&!units)units=all;
     if(route){
       f.pos=rising&&t>=k.ko?null:route.position(t,all,rows);
       if(f.pos)f.lastPos=f.pos;
@@ -427,6 +444,7 @@ function trial(set,order,over={},route=null){
     return stop&&!(rising&&t+1===k.ko&&rows[3].met===t&&!route.failed);
   }):null,update(t,f){
     fire.update(t,f);
+    if(vitals)record(t);
     if(f.pos){
       const part=rows[f.pos.i];
       part.weight+=f.pos.taken;part.span++;
@@ -466,7 +484,7 @@ function trial(set,order,over={},route=null){
   const first=rows.find(v=>v.left>eps)?.i??null;
   const spent=build.rows.filter(e=>e.kind==='unit'||e.kind==='help'||e.kind==='core').reduce((n,e)=>n+e.price,0);
   const fires=fire.report();
-  return {order,build,raw,paid,first,spent,rows,all,fires,strikes,events:timeline.events,
+  return {order,build,raw,paid,first,spent,rows,all,fires,strikes,lightning,vitals,events:timeline.events,
     shield:shield?.summary,
     present:shot.party.filter(p=>p.up).length,leak,trace,minimum:Math.min(...rows.map(v=>v.share)),
     ok:first==null&&build.ok&&leak==null&&!set.guard?.concealed.length};

@@ -588,7 +588,8 @@ function act(p,foes,t,h){
   if(p.kind==='salute'&&p.using){lock(p,targets,t,h);return;}
   const before=p.damage;
   const dt=Math.max(1,(h.frameTime||Math.round)(acceleration(p,t,h)*h.fps));
-  if(p.kind==='ammo'&&p.using)wisdel(p,targets[0],foes,t,h);
+  if(p.kind==='ammo'&&h.wave?.spirits&&p.u.name==='维什戴尔')h.wave.spirits.shot(p,targets[0],foes,t,h,punch);
+  else if(p.kind==='ammo'&&p.using)wisdel(p,targets[0],foes,t,h);
   else if(p.u.name==='提丰')typhon(p,targets,t,h);
   else defaultHit(p,targets,t,h);
   p.attacks++;p.ready=t+dt;
@@ -1159,6 +1160,7 @@ function focus(moves,enemy,positions,waves,opts){
     f.pos=alive(f)?positions[Math.min(t,positions.length-1)]:null;
     if(f.pos)f.lastPos=f.pos;
     board(t);
+    h.wave?.spirits?.frame(t,all);
     opts.wards?.tick(t,all,direct,f);
     if(h.wave)h.wave.advance(t,foes,all,direct);
     if(snipers){
@@ -1190,6 +1192,7 @@ function focus(moves,enemy,positions,waves,opts){
       if(opts.necrosis&&!necrosis(p,t,h))continue;
       if(skillReady(p,foes,t,h)&&(!opts.command||opts.command(p,t)))activate(p,foes,t,h);
     }
+    h.wave?.spirits?.shoot(t,all,foes,(p,f,n,type,now)=>punch(p,f,n,type,now,h),h.wave.sluggish);
     watch(party,foes,t,h);
     for(const p of party)if(!p.special)act(p,foes,t,h);
     land(foes,t,h);

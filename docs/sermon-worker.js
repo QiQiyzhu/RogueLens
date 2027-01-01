@@ -14,7 +14,9 @@ self.onmessage=event=>{
     if(early){
       scripts('sermon-block.js','sermon-field.js','sermon-cup.js','sermon-street.js','sermon-sky.js',
         'sermon-front.js','sermon-early.js');
-      self.postMessage({report:LensSermonEarly.report(early,progress)});
+      if(early.extended)scripts('sermon-bind.js','sermon-shades.js','sermon-meet.js');
+      const engine=early.extended?LensSermonMeet:LensSermonEarly;
+      self.postMessage({report:engine.report(early,progress)});
       return;
     }
     if(flight){

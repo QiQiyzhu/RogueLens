@@ -21,7 +21,7 @@ function scene(ore=60,items=E.light,changes={},actors={}){
 }
 function fees(m,p){
   const {set}=m;
-  const {rows}=p.build;
+  const rows=p.build.issued||p.build.rows;
   let value=set.dp*30,j=0;
   const taken=new Set(),names=new Set();
   for(let t=0;t<=p.end;t++){
@@ -48,13 +48,14 @@ function allies(m,p){
   // still arrive after the healer has already used this frame's action.
   let seen=0;
   const {r,e}=p;
-  for(const a of p.build.rows){
+  for(const a of p.build.issued||p.build.rows){
     const who=a.name;
     const u=m.cards.get(who).u,player=r.all.find(q=>q.name===who);
     const max=u.v.hp*(who==='能天使'?1+(m.cards.get(who).spec.kit.two.max_hp||0):1);
     let value=Math.min(max,(u.start??u.v.hp)*max/u.v.hp),fall=null;
     const ledger=[];
-    for(const b of r.fires.harm)if(b.name===who)ledger.push({...b,rank:0});
+    for(const b of r.fires.harm)if(b.name===who)ledger.push({...b,
+      rank:b.kind==='怒目'&&p.duel?.hits.some(s=>s.t===b.t)?5:0});
     for(const b of r.fires.cures)if(b.who===who)ledger.push({...b,rank:1});
     for(const b of e.bolts)for(const v of b.snapshot)if(v.type==='ally'&&v.name===who&&v.n){
       const n=b.cells.filter(key=>Math.abs(key%64-a.key%64)+Math.abs((key>>6)-(a.key>>6))<=1).length;
@@ -62,11 +63,21 @@ function allies(m,p){
       ledger.push({t:b.t,before:v.hp,damage:(b.merge?1:n)*1500,hp:v.after,rank:2});
     }
     for(const h of e.spells)if(h.name===who&&h.damage!=null)ledger.push({...h,t:h.land,rank:3});
+    for(const h of p.duel?.hits||[])if(h.name===who)ledger.push({...h,rank:4});
+    let last=null;
     for(const h of ledger.sort((a,b)=>a.t-b.t||a.rank-b.rank)){
       assert.equal(fall,null);
       assert.ok(h.t>=a.at&&h.t<p.end);
       if(h.before!=null)same(h.before,value);
       value=Math.max(0,value+(h.amount||0)-(h.damage||0));
+      if(who==='煌'&&h.damage!=null){
+        const talent=m.cards.get(who).spec.kit.one;
+        if(last==null&&value<=talent.hp_ratio*max+1e-7){
+          last=h.t+time(talent['huang_t_1[lock].duration']);
+          value=Math.max(value,1)+max*talent['huang_t_1[heal].hp_ratio'];
+        }
+        if(h.t<last)value=Math.max(value,max*talent['huang_t_1[lock].min_hp_ratio']);
+      }
       assert.ok(value<=max+1e-5);
       same(value,h.hp);seen++;
       if(value<1e-7)fall=h.t;
@@ -76,9 +87,10 @@ function allies(m,p){
   }
   return seen;
 }
-function verify(m,p){
+function verify(m,p,boss=null){
   assert.ok(p.ok);const {r,e}=p;
-  assert.equal(p.end,m.set.z.k.open);
+  if(boss)assert.equal(p.end,p.path.stop);
+  else assert.equal(p.end,m.set.z.k.open);
   assert.equal(e.until,p.end-1);
   const cards=fees(m,p);
   const data=e.group.filter(q=>q.slot.at<=e.until);
@@ -94,7 +106,7 @@ function verify(m,p){
       if(t!=null)assert.equal(Sky.position(q,t),null);
     }
   }
-  let debt=0,loss=0;
+  let debt=0,loss=0,help=0;
   for(const q of targets){
     const hits=q.kind?e.hits:r.shield.air.rows;
     const items=hits.filter(h=>h.code===q.code).concat(r.shield.events.filter(h=>h.code===q.code));
@@ -109,6 +121,13 @@ function verify(m,p){
         assert.ok(Math.hypot(where[0]-other[0],where[1]-other[1])<=1.7000001);
         same(hit.moved,hit.before*.95);same(hit.paid,Math.min(hit.moved,hp));
         debt+=hit.paid;
+      }else if(hit.paid!=null){
+        const other=boss?.get(hit.t);
+        assert.ok(other);
+        assert.equal(cell(other),hit.source);
+        assert.ok(Math.hypot(where[0]-other[0],where[1]-other[1])<=1.7000001);
+        same(hit.moved,hit.before*.95);same(hit.paid,Math.min(hit.moved,hp));
+        help+=hit.paid;
       }
       hp-=hit.amount??hit.paid;same(Math.max(0,hp),hit.left);
     }
@@ -120,7 +139,7 @@ function verify(m,p){
       assert.ok(hp>0);loss+=q.slot.r.enemy.lifeCost;
     }
   }
-  same(e.paid,debt);same(r.shield.total,debt);assert.equal(loss,p.cost);
+  same(e.paid,debt);same(r.shield.total,debt+help);assert.equal(loss,p.cost);
   assert.equal(p.total,p.left+e.arrivals+e.down);
   for(const h of e.spells){
     const loc=points.get(h.code).get(h.t);

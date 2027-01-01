@@ -599,3 +599,32 @@
  .eaTop .sStats small{font-size:11px}
  .eaPanel .eaTop strong{font-size:14px}
 }
+
+.eaPanel .emHeadline .emTrack{height:5px;display:block;overflow:hidden;border-radius:5px;background:#0f2428}
+.emTrack i{display:block;height:100%;border-radius:inherit;background:#7ae2c0}
+.eaRisk .emTrack i{background:#ecaf77}
+.emCheckpoint{display:grid;gap:6px;min-width:0}
+.emPath button{font-size:12px;font-variant-numeric:tabular-nums}
+.eaPanel .eaStep :is(b,small){overflow-wrap:anywhere}
+.eaPanel .eaStep small{min-width:0}
+.eaPanel .eaPlan small{max-width:none}
+@media (max-width:520px){
+ .eaPanel .eaStep small{max-width:116px}
+ .eaPanel .emHeadline strong{font-size:13px}
+ .eaPanel .sSwitch{flex-wrap:wrap}
+}
+
+.emUnit{font-variant-numeric:tabular-nums}
+.emUnit rect{fill:#18584f;stroke:#9ce4cb;stroke-width:1.5px}
+.emUnit.skill rect{fill:#195353;stroke:#ffd991;stroke-width:2px}
+.emUnit.spirit rect{fill:#1c4558;stroke:#8bd2fa}
+.emUnit.out rect{fill:#512f2b;stroke:#ffad91}
+.emUnit .meter,.emUnit .life{stroke:#0d2524;stroke-width:3;stroke-linecap:round}
+.emUnit .life{stroke:#76edbc}
+.emUnit .life.low{stroke:#ff9263}
+.emUnit text{font-size:13px;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:#e2fcf5}
+.emUnit.skill text{fill:#ffe5a7}
+.emUnit.out text{fill:#ffb699}
+.emUnit.spirit text{fill:#aae4ff}
+.eaPanel>.sStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+@media(max-width:520px){.eaPanel>.sStats{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -52,7 +52,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
   const opening=window.LensSermonEarlyUI({$,esc,btn,number,select,group,part,stats,note,warn,num,ft,sec,
     move(t,name){clock=t;focus=name;},
     paint(reset=false,only=false){if(tab==='early'){if(only)seek(clock);else paint(reset);}},
-    swap(ore){open('early',ore);}});
+    swap(ore,extended){open(extended?'meet':'early',ore);}});
   const repair=window.LensFerryRepairUI({esc,btn,number,stats,part,warn,note,ft,sec,fmt,group,tags,hand,
     get:()=>({ctx,cfg,z,clock,trip,open:box.open}),
     replace(value,i,t,site,reset){
@@ -68,15 +68,15 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     lab.init(sample==='sweep',sample==='storm',sample==='thunder',sample==='late');
     const v=make({...source,name:'授法',depth:6,hard:false});
     ctx=U.prepare(T.assemble(v),roster(source,v),{chaos:source.confusion});
-    const wanted=(sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'||sample==='recover'||sample==='hold'||sample==='front'||sample==='early')?['伊内丝','玛恩纳','维娜·维多利亚','Mon3tr','阿米娅','蕾缪安','维什戴尔']:sample?['Mon3tr','蕾缪安','逻各斯','维什戴尔','伊内丝','玛恩纳','伊桑']:U.formation(ctx);
+    const wanted=(sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'||sample==='recover'||sample==='hold'||sample==='front'||sample==='early'||sample==='meet')?['伊内丝','玛恩纳','维娜·维多利亚','Mon3tr','阿米娅','蕾缪安','维什戴尔']:sample?['Mon3tr','蕾缪安','逻各斯','维什戴尔','伊内丝','玛恩纳','伊桑']:U.formation(ctx);
     cfg={wanted,pins:sample?{Mon3tr:{boat:2,at:'D7'}}:{},prior:{},ready:{},missing:[],
-      first:sample==='recover'||sample==='hold'||sample==='front'||sample==='early'?18:10,gaps:[10,10,10],extend:0,pause:false,stacks:0,flex:1,funds:40,reserve:0,lead:1.5,spacing:.8,
+      first:sample==='recover'||sample==='hold'||sample==='front'||sample==='early'||sample==='meet'?18:10,gaps:[10,10,10],extend:0,pause:false,stacks:0,flex:1,funds:40,reserve:0,lead:1.5,spacing:.8,
       shadow:[[],[],[]],locked:[[],[],[]],meds:['',''],every:0,uptime:1,chain:true,pure:0,
       mainAt:22,finalAt:0,light:true,active:true,offsets:{},land:{},seconds:65.5,change:3,hold:false};
     tab='ride';clock=0;trip=0;zone=0;edit=wanted[0]||'';row=0;focus='';track=null;mode='look';face='';activeSite='';
   }
-  function open(standalone=false,ore=60){
-    const early=standalone==='early';
+  function open(standalone=false,ore=standalone==='meet'?90:60,extend=standalone==='meet'){
+    const early=standalone==='early'||standalone==='meet';
     const sky=standalone==='sky',chained=standalone==='chain',continuation=standalone==='bind'||chained||sky;
     sample=continuation?'front':standalone;
     source=sample?example(sky||early):structuredClone(read());
@@ -88,10 +88,10 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     source.name='授法';source.depth=6;source.hard=false;
     if((sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'||sample==='recover'||sample==='hold'||sample==='front')){source.ore=sample==='late'||sample==='recover'||sample==='hold'||sample==='front'?90:95;source.relics.push(...lab.presets);}
     if(sample==='storm'||sample==='thunder'){source.confusion=true;source.relics.push('统帅肖像','投币玩具');}
-    init();
+    init();cfg.meet=extend;
     if((sample==='power'||sample==='sweep'||sample==='storm'||sample==='thunder'||sample==='late'))tab='fight';
     box.innerHTML=`<div class="sShell">
-      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${early?'N18 现身前防守':sky?'N18 圣杯分路防守':chained?'N18 两条生命联排':continuation?'N18 束缚接力示例':sample==='front'?'N18 正面压血示例':sample==='hold'?'N18 正面阻挡示例':sample==='recover'?'N18 送船重排示例':sample==='late'?'N18 莲座收尾示例':sample==='thunder'?'N18 阵雷示例':sample==='storm'?'N18 混乱示例':(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
+      <div class="sTop"><h2 id="sHeading">授法</h2><span id="sSource">${standalone==='meet'?'N18 开局至首船':early?'N18 现身前防守':sky?'N18 圣杯分路防守':chained?'N18 两条生命联排':continuation?'N18 束缚接力示例':sample==='front'?'N18 正面压血示例':sample==='hold'?'N18 正面阻挡示例':sample==='recover'?'N18 送船重排示例':sample==='late'?'N18 莲座收尾示例':sample==='thunder'?'N18 阵雷示例':sample==='storm'?'N18 混乱示例':(sample==='power'||sample==='sweep')?'N18 真伤示例':sample?'N18 示例':'本局队伍'}</span>
         <div class="sSpace"></div>${btn('source','',sample?'用本局队伍':'试 N18 示例')}${btn('close','','关闭　×',false,'bare')}</div>
       <div class="sStrip" id="sStrip"></div>
       <div class="sWork">
@@ -160,6 +160,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     $('sTabs').innerHTML=Object.entries(tabNames).map(([id,s])=>btn('tab',id,s,id===tab)).join('');
     const p=$('sPanel'),scroll=reset?0:p.scrollTop;
     box.dataset.sermon=tab;
+    if(tab==='early'&&(sample==='early'||sample==='meet'))$('sSource').textContent=opening.extended()?'N18 开局至首船':'N18 现身前防守';
     if(tab!=='fight')$('sMessage').textContent='拟送 '+z.plan.count+' 人 · 决战可用 '+z.final.length+' 人 · '+
       (z.need.need?'正面需留住奎隆至少 '+ft(z.need.need):z.need.hides.length?'部分触发点落在传送中':'按无阻挡路线校时');
     else $('sMessage').textContent=lab.summary()||('转场预估 '+fmt(z.plan.dp)+' 费 · '+(source.ore||0)+' 源石锭 · 只核算决战');
@@ -282,7 +283,23 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
       }
     }
 
-    if(teams)for(const q of teams.marks)marks+=dot(q.pos,q.glyph,q.med?'mMed':q.boat?'mOrder':q.glyph==='核'?'mCore':'mPlace',13);
+
+    if(teams)for(const q of teams.marks){
+      if(!teams.mobs){
+        marks+=dot(q.pos,q.glyph,q.med?'mMed':q.boat?'mOrder':q.glyph==='核'?'mCore':'mPlace',13);
+        continue;
+      }
+      const hp=q.health;
+      const percent=hp?Math.max(0,Math.min(1,hp.hp/hp.cap)):1;
+      const state=percent<=0?' out':q.shade?' spirit':q.active?' skill':'';
+      const label=q.shade?q.glyph:q.name.slice(0,1)+q.glyph;
+      const desc=q.name+' '+S.coord(q.pos)+q.glyph+(hp?' 生命 '+num(hp.hp)+' / '+num(hp.cap):'');
+      marks+=`<g class="emUnit${state}" transform="translate(${fmt(x(q.pos[0]))},${fmt(y(q.pos[1]))})" role="img" aria-label="${esc(desc)}">
+      <rect width="34" height="32" x="-17" y="-16" rx="7"/>
+      <text x="0" y="-2">${esc(label)}</text>
+      <path d="M-11 10h22" class="meter"/>
+      ${percent>0?`<path d="M-11 10h${fmt(22*percent)}" class="life${percent<.35?' low':''}"/>`:''}</g>`;
+    }
     if(guard){
       const p=guard.r.seat.pos;
       const kind=guard.live?'mHold':guard.up?'mPlace':'mGhost';
@@ -338,7 +355,7 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     $('sNow').textContent=ft(t);
     $('sMode').textContent=stage+(relative>0?' +'+ft(relative):'');
     $('sBar').innerHTML=group('zone',areas,zone)+`<span>${esc(note)}</span>`;
-    const msg=early?'咬 · 阿咬　妒 · 远程法术':tail?.rear?.second?'蓝线为莲座路线 · 进门不扣生命':zone?'C20 → C21 停 15 秒 → G21':'C7 → A7 传送 → D10 → F10 → F7';
+    const msg=early?'咬 · 阿咬　妒 · 法术　金框开技 · 血条为推演值':tail?.rear?.second?'蓝线为莲座路线 · 进门不扣生命':zone?'C20 → C21 停 15 秒 → G21':'C7 → A7 传送 → D10 → F10 → F7';
     const bar=early?'紫圈为圣杯保护范围 · 橙线为选中路线':fp?.cups?.shots?'紫圈为圣杯保护范围 · 绿格为所选射程':fp?.cups?'紫圈为圣杯保护范围 · 高亮为所选圣杯':fp?.status?'奎隆'+(fp.status==='束缚'?'被缚':fp.status)+' · 杂兵按无阻挡路线标出':fp?'箭头为朝向 · 红点按无阻挡路线标出':guard?'亮框可换格 · 箭头朝来路 · 红点按无阻挡标出':bolt?(bolt.heat?'红点为失守组合　黄点为新增倒下':'亮框为中心　角标为覆盖次数'):fight?'箭头为所选位置　红点为增援':tab==='end'?'数字为席位　箭头为朝向':tab==='ride'||tab==='crew'?'数字为登船顺序　亮框可登船':'红点为敌人　数字为同格数量';
     $('sMap').classList.toggle('sbBoard',!!bolt||!!(early&&opening.beam()));
     $('sMap').innerHTML=draw(zone,cursor,live,visible,boss,movie,k)+`<div><span>${msg}</span><span>${bar}</span></div>`;
@@ -635,8 +652,9 @@ window.LensSermonUI=function({$,esc,opts,read,example,make,roster,hand}){
     if(lab.action(k,v))return;
     if(k==='source'){
       if(tab==='early'){
-        if(sample){open(false);section('early');}
-        else open('early');
+        const extended=opening.extended();
+        if(sample){open(false,60,extended);section('early');}
+        else open(extended?'meet':'early');
       }else open(!sample);
       return;
     }

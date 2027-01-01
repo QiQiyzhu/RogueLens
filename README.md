@@ -15,6 +15,7 @@
 | 在失与得交出哪一件损失小 | [交换前看部署位、费用和个人属性](https://qiqiyzhu.github.io/RogueLens/#demo=exchange) |
 | 怎么让识图按难度选对强化版 | [从本机读藏品和支援道具](https://qiqiyzhu.github.io/RogueLens/#demo=belt) · [看复核结果](VISION.md#藏品识别复核) |
 | 以前的 N18 最常在哪关失利 | [用历史记录找练习重点](https://qiqiyzhu.github.io/RogueLens/#demo=history) |
+| 开局剩下的怪怎么接，何时能压到 75% | [授法 · 连续打到首船](https://qiqiyzhu.github.io/RogueLens/#demo=meet) |
 | 第一只阿咬何时进门，妒会瞄谁，双雷如何避开 | [授法 · 现身前 95 秒](https://qiqiyzhu.github.io/RogueLens/#demo=early) |
 | 一直漏飞行圣杯，左边给谁守 | [授法 · 能天使与逻各斯分路](https://qiqiyzhu.github.io/RogueLens/#demo=sky) |
 | 50% 后阿米娅该留还是送，转场能下几人 | [授法 · 两条生命联排与截图核费](https://qiqiyzhu.github.io/RogueLens/#demo=chain) |
@@ -35,6 +36,14 @@
 | 魂灵朝谒第二条血怎么打 | [熔毁与真伤队](https://qiqiyzhu.github.io/RogueLens/#demo=truth) |
 | 尊主倒下了，该留人在哪一路 | [清场 · 圣杯与涡流](https://qiqiyzhu.github.io/RogueLens/#demo=finish) |
 | 两座托生莲座能否都拦下 | [轻舟共渡 · 双莲座](https://qiqiyzhu.github.io/RogueLens/#demo=lotus) |
+
+[把「授法」从开局连续推到首船](https://qiqiyzhu.github.io/RogueLens/#demo=meet)。先看「五人留一位」示例。玛恩纳 **F8 朝上**，32 秒开三技能，102 秒再开。86 秒下逻各斯 **D9 朝下**。这套 90 锭、十一件收藏品的示例在 128.47 秒把奎隆压至 75%，清掉 28 只地面敌人，仍有一只飞行圣杯。点「首船」可追踪 95 秒时剩下的 8 只，核对夜莺和逻各斯何时可能误上船。
+
+![首船前的压血、干员血量和八只残敌的去向](media/meet.png)
+
+在「调阵」换成「右路重炮」，点「魂灵」查看维什戴尔三技能每发弹药、魂灵之影的落点和迷彩。四个相邻格都没有存活的影子时，妒仍能选中她。[看部署费用、四轮雷和 512 组扰动对照](METHODS.md#授法开局至首船)。实战请先核对自己的藏品和技能，演示只覆盖第一条生命的前四分之一。
+
+![查看召唤物在地图上的落点、存活时间与开火次数](media/shades.png)
 
 [试守「授法」前 95 秒](https://qiqiyzhu.github.io/RogueLens/#demo=early)。第一只阿咬 12.23 秒从 G12 出发。照搬对空站位，23.17 秒就会漏到 F7。换成「稳住两路」，先把玛恩纳放在 F8 朝左，18 秒开三技能。点「地面怪」选一只，地图会标出走过的路线、施法范围和它正在瞄准的干员。
 

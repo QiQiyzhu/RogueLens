@@ -2026,3 +2026,74 @@ scenario('授法开局 · 按路线查法弹、等双雷再下卡、复测可回
   await press('close');
   assert.equal(await snapshot(),initial);
 });
+
+scenario('授法首船 · 连续回放、残敌与四轮雷、查召唤物、换阵和返回开局',async({page,$,text})=>{
+  const snapshot=()=>page.evaluate(()=>JSON.stringify({...localStorage}));
+  const initial=await snapshot();
+  await page.goto(url+'#demo=meet');
+  const el=(k,v)=>$('#sermonBoard [data-sact="'+k+'"]'+(v==null?'':'[data-sv="'+v+'"]')).first();
+  const press=(k,v)=>el(k,v).click();
+  await $('.emHeadline').waitFor({timeout:20000});
+  assert.match(await text('.emHeadline'),/128\.47 秒 到 75%[\s\S]*五人留一位[\s\S]*28 \/ 28[\s\S]*无人倒下/);
+  assert.equal(await $('#sSeek').getAttribute('max'),'3854');
+  assert.match(await text('.eaList'),/玛恩纳 F8↑[\s\S]*能天使 E8←[\s\S]*夜莺 D7↓[\s\S]*伊桑 F6→[\s\S]*逻各斯 D9↓/);
+  await press('eaTab',6);
+  assert.match(await text('#sRead'),/奎隆 E10 · 75\.00%/);
+  assert.doesNotMatch(await text('#sRead'),/−0/);
+  assert.equal(await $('#sMap .emUnit').count(),5);
+  assert.equal(await $('#sMap .emUnit .life').count(),5);
+  assert.equal(await $('.emCheckpoint [data-sact="eaCarry"]').count(),8);
+  assert.match(await text('.eaPanel'),/夜莺 D7[\s\S]*155\.87 秒 接触[\s\S]*逻各斯 D9[\s\S]*165\.77 秒 接触/);
+  await press('cell','D9');
+  assert.match(await text('#sRead'),/逻各斯 D9 · [\d,]+ \/ [\d,]+/);
+  await press('eaAt','2851/');
+  assert.match(await text('#sRead'),/地面出场 24 · 击倒 16 · 进门 0/);
+  await press('eaCarry',13);
+  assert.match(await text('#sNow'),/104\.93/);
+  assert.match(await text('#sRead'),/第 14 只 · 击倒/);
+  await press('eaTab',3);await press('eaStorm',3);await press('cell','E10');
+  assert.match(await text('.eaPanel'),/125 秒 落雷[\s\S]*奎隆 E10 × 1[\s\S]*−1,500/);
+  assert.doesNotMatch(await text('.eaPanel'),/999,999,|1,000,000,000,/);
+  await press('eaClear');
+  await press('eaTab',4);await press('eaPlan',2);
+  await press('eaTab',7);
+  assert.match(await text('.emHeadline'),/123\.4 秒 到 75%[\s\S]*右路重炮/);
+  assert.equal(await $('#sMap .emUnit.spirit').count(),2);
+  assert.match(await text('#sRead'),/魂灵之影 3 D11 · 3,500 \/ 3,500/);
+  assert.match(await text('.eaPanel'),/魂灵之影 2 · F9[\s\S]*117\.63 秒 离场[\s\S]*魂灵之影 3 · D11[\s\S]*余 5 弹/);
+  await press('eaTab',5);await press('eaRun');
+  await $('.eaCases').waitFor({timeout:60000});
+  assert.equal(await $('.eaCases button').count(),32);
+  await $('.eaCases button.eaLost').first().click();
+  assert.match(await text('.eaPanel'),/复测 \d+[\s\S]*返回/);
+  await press('eaHome');
+  assert.match(await text('.emHeadline'),/123\.4 秒/);
+  await press('eaTab',4);await press('eaPlan',1);await press('eaCard',0);
+  const again=$('[data-sparam="eaAgain"]');
+  await again.fill('108');await again.blur();
+  assert.equal(await again.inputValue(),'108');
+  await press('eaShift',1);await press('eaRemove');
+  await press('eaAdd','玛恩纳');
+  assert.match(await text('.emHeadline'),/自定时刻/);
+  await press('eaPack',60);
+  assert.match(await text('.emHeadline'),/距首船差 24,134 伤害/);
+  await press('eaMore');
+  assert.equal(await $('#sSeek').getAttribute('max'),'2851');
+  assert.match(await text('#sSource'),/现身前防守/);
+  await press('eaMore');
+  assert.match(await text('#sSource'),/开局至首船/);
+  assert.match(await text('.emHeadline'),/124\.07 秒 奎隆进门/);
+  assert.equal(await $('#sSeek').getAttribute('max'),'3721');
+  await press('eaTab',4);await press('eaPack',90);
+  await page.setViewportSize({width:335,height:780});
+  for(let i=0;i<8;i++){
+    await press('eaTab',i);
+    for(const s of ['#sTabs','#sPanel','#sMap','.eaPanel','.emHeadline','#sFast']){
+      assert.ok(await $(s).evaluate(el=>el.scrollWidth<=el.clientWidth+1),s+' · '+i);
+    }
+  }
+  await press('source');
+  assert.match(await text('.eaPanel'),/缺少匹配|开技|按一倍速操作/);
+  await press('source');await press('close');
+  assert.equal(await snapshot(),initial);
+});

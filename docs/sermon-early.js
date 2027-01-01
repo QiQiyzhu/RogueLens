@@ -57,14 +57,15 @@ function book(model,plan,opts={}){
     if(care&&medic){fail('仅计算一位医疗');break;}
     let t=Math.max(fr(bound(at,0,300,0)),rows.length?last+step:0);
     if(money+eps<price)t=Math.max(t,set.rate>0?last+fr((price-money)/set.rate):Infinity);
-    if(!Number.isFinite(t)||t>=end||price>set.cap){fail('现身前费用不足或来不及部署');break;}
+    if(!Number.isFinite(t)||t>=end||price>set.cap){fail(model.engage?'本段费用不足或来不及部署':'现身前费用不足或来不及部署');break;}
     const late=opts.late?.[name]??opts.lag;
     t+=fr(bound(late,0,5,0));
-    if(t>=end){fail('部署晚于现身');break;}
+    if(t>=end){fail(model.engage?'部署晚于观察期':'部署晚于现身');break;}
     money=Math.min(set.cap,money+set.rate*sec(t-last))-price;
     last=t;used.add(name);taken.add(m.key);
     const depart=set.road.shut.has(m.key);
     const stamp=fr(bound(press,0,500,0));
+    const again=fr(bound(line.again,0,500,0));
     rows.push({name,at:t,key:m.key,off:end,label:where,price,bank:money,used:rows.length+1,
       kind:care?'medic':'unit',depart,press:stamp});
     if(care){
@@ -75,8 +76,8 @@ function book(model,plan,opts={}){
       const cast=spec.canPress&&spec.ready!=null?Math.max(begin,sec(t)+spec.ready):null;
       const manual=spec.manual&&stamp&&['liberator','multi','plain','ammo','agent'].includes(spec.kind);
       moves.push({...m,at:sec(t),start:begin,cast,chargeAt:cast,price,bank:money,notBefore:0,
-        press:manual?[sec(stamp)]:undefined});
-      tapFrom[name]=[stamp];
+        press:manual?(again?[sec(stamp),sec(again)]:[sec(stamp)]):undefined});
+      tapFrom[name]=again?[stamp,again]:[stamp];
     }
   }
   return {rows,moves,exits:[],faults,ok:!faults.length,medic,start,prayer,tapFrom,
@@ -92,15 +93,38 @@ function simulate(model,plan,opts={}){
   const path={build,age:0,until:end,position:()=>null,advance:()=>false,leak:null};
   const sky={spend:moves.map(m=>m.name)};
   const settings={...opts,trace:opts.trace!==false,street:opts.street||{},sky,cups:{},prayer,tapFrom};
-  const r=W.trial(current,moves,settings,path);
+  // The extended exercise is the same battle, including all projectiles
+  // already in flight, spent ammo, charges, HP, and existing blocks.
+  const encounter=model.engage?.(model,build,settings);
+  const r=W.trial(current,moves,settings,encounter?.path||path);
   const {shield}=r,e=shield.street;
+  if(encounter){
+    const issued=build.rows.filter(q=>q.at<=e.until);
+    const last=issued.at(-1);
+    build.issued=issued;
+    build.finish=Math.min(set.cap,(last?.bank??set.dp)+set.rate*sec(e.until+1-(last?.at??0)));
+    // The damage kernel uses a very large internal boss HP so that only
+    // the quarter gate can stop a run. Never expose that sentinel in a replay.
+    for(const w of e.bolts)for(const a of w.snapshot)if(a.type==='boss'){
+      const prior=r.strikes.findLast(s=>s.t<w.t)?.total??0;
+      const after=r.strikes.findLast(s=>s.t===w.t&&s.name==='阵雷')?.total??prior;
+      a.hp=set.ctx.enemy.health-prior;a.after=set.ctx.enemy.health-after;
+      a.lost=after-prior;
+    }
+  }
+  if(settings.spirits){
+    encounter.shades=settings.spirits.finish(e.until+1);
+    const busy=encounter.shades.conflict;
+    if(busy)return {ok:false,reason:busy.who+' 的位置已被'+busy.token+'占用',build,busy};
+  }
   const active=e.group.filter(q=>q.slot.at<=e.until);
   const left=active.filter(q=>q.death==null&&q.arrival==null);
   const deaths=r.all.filter(p=>p.death!=null).map(p=>({name:p.name,t:p.death,why:p.fallsTo}));
   if(r.fires.death!=null)deaths.push({name:medic.u.name,t:r.fires.death,
     why:r.fires.cause||'尼卢火'});
   deaths.sort((a,b)=>a.t-b.t);
-  return {ok:true,r,e,build,end,plan,deaths,left:left.length,total:active.length,
+  return {ok:true,r,e,build,end:encounter?e.until+1:end,plan,deaths,left:left.length,total:active.length,
+    ...(encounter||{}),
     cost:e.cost+shield.air.cost,remain:left.reduce((n,q)=>n+q.life,0)};
 }
 const order=['玛恩纳','夜莺','逻各斯','能天使','伊桑'];
@@ -128,7 +152,7 @@ function trial(seed,options={}){
   // weather warning see identical inputs on both sides of a comparison.
   for(const name of order)draw.late[name]=sec(int(0,20));
   const storms=[];
-  for(let i=0;i<3;i++){
+  for(let i=0;i<(options.extended?4:3);i++){
     const centres=new Set();
     while(centres.size<3){
       const u=int(0,199);
@@ -136,12 +160,18 @@ function trial(seed,options={}){
     }
     storms.push([...centres]);
   }
+  if(options.extended){
+    for(const name of ['维什戴尔','蕾缪安','煌','伊内丝'])draw.late[name]=sec(int(0,20));
+    draw.pattern=int(0,2);
+    draw.shadeSeed=int(1,4294967295);
+    draw.swapSP=!!int(0,1);
+  }
   const real=options.cells||[];
   const cells=storms.map((v,j)=>real[j]?.length?[...real[j]]:options.weather?v:[]);
   return {...draw,cells,merge:!!options.merge};
 }
 function draw(model,seed,options={}){
-  const batch=trial(seed,options);
+  const batch=trial(seed,model.engage?{...options,extended:true}:options);
   batch.bolts=bolts(model,batch.cells.slice(0,times(model).length),batch.merge);
   return batch;
 }
@@ -209,7 +239,7 @@ function select(model,idx=0){
 function actions(p){
   if(!p?.ok)return [];
   const {r,build}=p;
-  const at=build.rows.map(k=>({...k,t:k.at,type:'drop'}));
+  const at=build.rows.filter(k=>k.at<p.end).map(k=>({...k,t:k.at,type:'drop'}));
   for(const c of r.events)at.push({...c,type:'cast'});
   if(r.fires.cast!=null&&r.fires.cast<p.end){
     at.push({name:build.medic.u.name,t:r.fires.cast,type:'cast',key:build.medic.key});
@@ -225,6 +255,7 @@ function agenda(p){
   if(!p?.ok)return [];
   const events=[];
   for(const s of p.e.spells)if(s.damage!=null)events.push({...s,t:s.land,source:s.kind,from:s.code});
+  if(p.duel)events.push(...p.duel.hits);
   for(const s of p.r.fires.harm)events.push({...s,source:s.kind});
   for(const e of p.e.bolts)for(const a of e.snapshot)if(a.type==='ally'&&a.n){
     events.push({t:e.t,name:a.name,key:a.key,source:'阵雷',hp:a.after,damage:a.raw,before:a.hp,died:a.down});

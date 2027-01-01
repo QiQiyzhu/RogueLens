@@ -73,7 +73,7 @@ SPECS = {
         "gear": "max_dist min_dist damage_scale atk_scale value",
     },
     "维什戴尔": {
-        0: "attack@main_atk_scale attack@bomb_atk_scale attack@range_radius",
+        0: "attack@main_atk_scale attack@bomb_atk_scale attack@range_radius attack@stun attack@prob",
         "gear": "attack@append_atk_scale attack@enable_third_attack",
     },
     "玛恩纳": {0: "atk_scale_base cnt atk_scale_up damage_resistance", 1: "taunt_level atk_scale", "gear": "init_atk"},
@@ -96,7 +96,7 @@ SKILLS = {
     "蕾缪安3": "attack@trigger_time attack@aim_interval attack@emit_offset attack@proj_atk_scale_1 "
              "attack@proj_atk_scale_2 attack@dist_1 attack@dist_2",
     "提丰3": "base_attack_time attack@s3_atk_scale attack@s3_trigger_time attack@s3_max_hit_num",
-    "维什戴尔3": "attack@trigger_time",
+    "维什戴尔3": "attack@trigger_time max_cnt attack@prob sp",
     "玛恩纳3": "atk_scale per_kill_reduce",
     "阿米娅3": "atk max_hp",
     "维娜·维多利亚3": "atk base_attack_time attack@max_target",
@@ -175,7 +175,8 @@ def compile_data(cache):
                 assert all(len(r) == len(SKILLS[label].split()) for r in skill_rows[label])
     assert set(results) == set(SPECS) and set(skill_rows) == set(SKILLS)
     direct = {}
-    for kind, token_id in (("core", "token_10050_monstr_prosts"), ("oath", "token_10040_siege2_vlion")):
+    for kind, token_id in (("core", "token_10050_monstr_prosts"), ("oath", "token_10040_siege2_vlion"),
+                           ("shade", "token_10035_wisdel_wward")):
         unit = chars[token_id]
         phase = unit["phases"][2]
         low, high = phase["attributesKeyFrames"]
@@ -183,6 +184,10 @@ def compile_data(cache):
         direct[kind] = dict(low=a["maxHp"], high=b["maxHp"], level=high["level"],
                             cost=a["cost"], cool=a["respawnTime"], res=a["magicResistance"],
                             defense=b["def"], block=b["blockCnt"], attack=b["atk"], period=b["baseAttackTime"])
+        if kind == "shade":
+            skill = skills[unit["skills"][0]["skillId"]]["levels"][-1]
+            direct[kind].update(lowAttack=a["atk"], lowDefense=a["def"], need=skill["spData"]["spCost"])
+            direct[kind].update(extract(skill, "sluggish sp_min sp_max"))
         if kind == "core":
             direct[kind].update(extract(unit["trait"]["candidates"][-1], "damage_per_second"))
     direct["chain"] = extract(chars["char_4179_monstr"]["trait"]["candidates"][-1],

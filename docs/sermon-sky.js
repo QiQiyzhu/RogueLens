@@ -206,7 +206,7 @@ function flight(field,set,path,cfg,ward){
     }
     return result;
   }
-  return {attach,advance,sluggish,command,sort,targets,hit,split,absorb:street?.absorb,inRange:()=>false,lowest:true};
+  return {attach,advance,sluggish,command,sort,targets,hit,split,spirits:cfg.spirits,absorb:street?.absorb,inRange:()=>false,lowest:true};
 }
 const api={course,distance,walk,position,flight};
 if(node)module.exports=api;

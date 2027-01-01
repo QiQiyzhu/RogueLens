@@ -94,11 +94,18 @@ function route(set,build,opts={}){
     const bound=!!p&&t<hold;
     const slow=p&&rules&&ethan?.up&&opts.control!==false&&ethan.cover.has(p.key)?rules.slow:0;
     const paused=p&&t<state.slowUntil;
-    const step=bound?0:Math.round(units*(1-slow)*(paused?.2:1));
+    // A physical block and a successful bind overlap rather than adding
+    // their durations. A defender killed on this frame cannot keep holding.
+    const blocked=!!(p&&f.bound?.up&&!f.bound.dead&&!f.bound.withdrew);
+    const step=bound||blocked?0:Math.round(units*(1-slow)*(paused?.2:1));
     const key=p?.key??null;
-    const kind=!p?'传送':bound?'束缚':paused?'停顿':slow?'减速':'移动';
+    const kind=!p?'传送':blocked?'阻挡':bound?'束缚':paused?'停顿':slow?'减速':'移动';
     if(!p){w.hidden++;rows[i].hidden++;}
-    else if(bound){w.locked++;rows[i].hold++;}
+    else if(blocked){
+      w.blocked=(w.blocked||0)+1;
+      if(bound)w.together=(w.together||0)+1;
+      rows[i].hold++;
+    }else if(bound){w.locked++;rows[i].hold++;}
     else if(slow||paused)w.slowed++;
     else w.walk++;
     if(trace){
